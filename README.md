@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Open. Indexed. Navigable. Knowledge.</strong><br>
-  A local-first Hugo theme for engineering documentation.
+  A local-first Hugo theme for engineering documentation, blogs, books, albums, and API references.
 </p>
 
 <p align="center">
@@ -19,80 +19,109 @@
 
 <p align="center">
   <a href="https://oink.pgsty.com/docs/start/"><strong>Get started</strong></a> ·
-  <a href="https://github.com/pgsty/oink-starter"><strong>OINK Starter</strong></a> ·
+  <a href="https://oink.pgsty.com/book/"><strong>OINK Hands-On</strong></a> ·
+  <a href="https://github.com/pgsty/oink-starter">Starter</a> ·
   <a href="https://oink.pgsty.com/docs/components/">Components</a> ·
-  <a href="https://oink.pgsty.com/case/">Live cases</a> ·
-  <a href="https://oink.pgsty.com/docs/design/">Design</a>
+  <a href="https://oink.pgsty.com/case/">Live Cases</a> ·
+  <a href="https://oink.pgsty.com/skill.md">Agent Skill</a> ·
+  <a href="https://oink.pgsty.com/zh/">中文文档</a>
 </p>
 
 <a href="https://oink.pgsty.com/">
-  <img src="https://raw.githubusercontent.com/pgsty/oink/main/images/screenshot.png" alt="OINK documentation landing page in dark mode">
+  <img src="https://github.com/user-attachments/assets/85bca80f-b020-486f-944b-44847650c863" alt="OINK documentation homepage (oink.pgsty.com) in the Paper preset">
 </a>
 
-OINK turns native Markdown into a complete knowledge-publishing site with one
-Hugo build. Its fonts, icons, search, diagrams, and feature runtimes
-ship locally and load only where they are used. Consumer sites need no Node.js,
-npm, Sass, PostCSS, bundler, or CDN.
-
-The same content can serve people and tools: responsive HTML for readers,
-print and RSS for publication, semantic Markdown for reuse, and optional
-`llms.txt`, `llms-full.txt`, and `navigation.json` indexes for agents.
+**Write plain Markdown. Run `hugo`. Ship a complete knowledge site.** OINK is built for technical documentation that has outgrown a README—product manuals, engineering blogs, multi-chapter books, photo albums, OpenAPI specs, and landing pages—maintained by engineers rather than a front-end team. Everything it needs ships inside the Hugo Module: no Node.js, npm, Sass, bundler, or CDN.
 
 ## Why OINK
 
-- **One deterministic toolchain.** Resolve the Hugo Module once, then build and
-  preview with the Hugo binary alone. The theme assembles plain CSS with no
-  compiler.
-- **Complete publishing surfaces.** Docs, Blog, Book, Expo image albums, OpenAPI, releases,
-  downloads, and data-driven landing pages share one navigation and visual
-  system.
-- **Native Markdown authoring.** Tables, fenced code, lists, and attributes
-  become tabs, steps, cards, fields, galleries, diagrams, mathematics, charts,
-  and API references without introducing MDX.
-- **Local-first delivery.** Search, fonts, icons, syntax highlighting, and
-  interactive runtimes are vendored; a normal build performs no remote asset
-  fetch.
-- **Six visual styles.** Paper is the warm, reading-focused default; Slate
-  preserves the original look. GitHub (Markdown as GitHub renders it), Ink
-  (brush-written in Kai and Palatino), News (serif newspaper reading) and
-  Terminal (all mono, a phosphor screen at night) are explicit opt-ins.
-  Style and light/dark mode can be selected independently, each style with
-  a dark mode of its own, local fonts and saved reader preferences. See the [appearance guide](https://oink.pgsty.com/docs/customize/brand/#visual-presets).
-- **Multilingual by design.** Language-aware routing, translated-page peers,
-  RTL support, alternate-site links, and localized search work across large
-  documentation trees.
-- **Progressive by default.** Server-rendered content remains useful without
-  JavaScript; interaction, accessibility, responsive behavior, print, and
-  machine-readable outputs are tested as separate contracts.
+- **Hugo is the whole toolchain.** Stylesheets are plain CSS, and fonts, icons, search, and diagram runtimes are vendored, so offline and air-gapped builds just work.
+- **Markdown that reads anywhere.** Callouts (`> [!NOTE]`), tabs (`{tab="…"}`), parameter tables (`{.fields}`), steps, cards, and diagram fences still read as plain Markdown on GitHub and in editors.
+- **Six visual styles, each with its own dark mode.** Paper, Slate, GitHub, Ink, News, and Terminal; readers switch style (`T`) and color mode (`Y`) independently.
+- **One shell for many kinds of site.** Docs, Blog, Book, Expo albums, OpenAPI references, Releases & Downloads, and 22 data-driven Landing sections share one navigation and design.
+- **Search and keyboard built in.** Local BM25 full-text search (unspaced CJK, split indexes), a `Cmd/Ctrl + K` palette, single-key shortcuts, and 32 native interface locales.
+- **Outputs for readers and agents.** Progressive HTML, whole-section Print, RSS, per-page Markdown, `llms.txt`, and `navigation.json`; third-party network features stay off until configured.
 
-OINK 1.8.0 widens the visual system to six styles, each with a dark mode of
-its own: Paper returns to its 1.6.0 look, GitHub renders Markdown as GitHub
-does, News sets the printed page, Ink is redesigned as the written page, and
-dark Terminal becomes a restrained phosphor screen. Local audio and video play
-through one themed control row with a single three-color progress bar, and
-quoted social posts are native `> [!SOCIAL]` callouts: the `social` shortcode
-of 1.7.0 is removed, and `bin/migrations/oink06.py --only social` converts old
-calls. The theme no longer declares a minimum Hugo version. See the
-[release notes](https://oink.pgsty.com/release/1.8.0/) and
-[changelog](CHANGELOG.md) for the complete list.
+See [Highlights](https://oink.pgsty.com/docs/about/features/) for every capability and the setting that turns it on, and [how OINK compares](https://oink.pgsty.com/docs/about/#comparison) with Docsy and MDX-based tools.
 
-## Start a site
+## Components
 
-### Use OINK Starter
+<!-- readme-cards:components -->
+**27 components, loaded on demand.** Each component has its own guide across HTML, print, Markdown and RSS; scripts load only where used.
 
-The recommended path is the public
-[`pgsty/oink-starter`](https://github.com/pgsty/oink-starter) template. It is a
-small production baseline with Docs, Blog, Book, English/Chinese/French
-profiles, and GitHub Pages and Cloudflare Pages workflows—without this theme
-repository's internal fixtures.
+### Writing & structure
 
-[**Use this template on GitHub**](https://github.com/new?template_name=oink-starter&template_owner=pgsty)
-· [Live starter](https://pgsty.github.io/oink-starter/)
-· [Setup guide](https://oink.pgsty.com/docs/start/)
+<p align="center">
+<a href="https://oink.pgsty.com/docs/components/callout/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-callout-dark.svg"><img alt="Callouts: &gt; [!NOTE] · 10 types" src="https://oink.pgsty.com/readme/component-callout.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/code/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-code-dark.svg"><img alt="Code Blocks: Chroma · lines · copy · fold" src="https://oink.pgsty.com/readme/component-code.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/tabs/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-tabs-dark.svg"><img alt="Tabs: fences with {tab=}" src="https://oink.pgsty.com/readme/component-tabs.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/table/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-table-dark.svg"><img alt="Tables: captions · numbers · matrix" src="https://oink.pgsty.com/readme/component-table.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/fields/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-fields-dark.svg"><img alt="Fields: a table plus {.fields}" src="https://oink.pgsty.com/readme/component-fields.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/steps/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-steps-dark.svg"><img alt="Steps: a list plus {.steps}" src="https://oink.pgsty.com/readme/component-steps.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/badge/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-badge-dark.svg"><img alt="Badge: inline status, five tones" src="https://oink.pgsty.com/readme/component-badge.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/kbd/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-kbd-dark.svg"><img alt="Kbd: key names and chords" src="https://oink.pgsty.com/readme/component-kbd.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/include/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-include-dark.svg"><img alt="Includes: files, params, build notes" src="https://oink.pgsty.com/readme/component-include.svg" width="32%"></picture></a>
+</p>
 
-You need Git, Go, and Hugo; a site build needs no Node.js and no other tool.
-Only a site still pinned to OINK 1.5.1 or older needs Hugo's Extended edition.
-To evaluate the neutral template locally:
+### Diagrams, charts & math
+
+<p align="center">
+<a href="https://oink.pgsty.com/docs/components/mermaid/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-mermaid-dark.svg"><img alt="Mermaid: local diagram runtime" src="https://oink.pgsty.com/readme/component-mermaid.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/plantuml/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-plantuml-dark.svg"><img alt="PlantUML: local or server UML" src="https://oink.pgsty.com/readme/component-plantuml.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/drawio/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-drawio-dark.svg"><img alt="Draw.io: diagrams that stay editable" src="https://oink.pgsty.com/readme/component-drawio.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/echarts/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-echarts-dark.svg"><img alt="ECharts: echarts data fence" src="https://oink.pgsty.com/readme/component-echarts.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/infographic/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-infographic-dark.svg"><img alt="Infographic: declarative data fence" src="https://oink.pgsty.com/readme/component-infographic.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/markmap/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-markmap-dark.svg"><img alt="Markmap: mind maps from headings" src="https://oink.pgsty.com/readme/component-markmap.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/filetree/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-filetree-dark.svg"><img alt="FileTree: filetree data fence" src="https://oink.pgsty.com/readme/component-filetree.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/math/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-math-dark.svg"><img alt="Math: KaTeX at build time" src="https://oink.pgsty.com/readme/component-math.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/map/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-map-dark.svg"><img alt="Maps: map fence · local Leaflet" src="https://oink.pgsty.com/readme/component-map.svg" width="32%"></picture></a>
+</p>
+
+### Media & showcase
+
+<p align="center">
+<a href="https://oink.pgsty.com/docs/components/image/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-image-dark.svg"><img alt="Images: captions · sizing · zoom" src="https://oink.pgsty.com/readme/component-image.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/gallery/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-gallery-dark.svg"><img alt="Gallery: gallery data fence" src="https://oink.pgsty.com/readme/component-gallery.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/video/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-video-dark.svg"><img alt="Video: themed player · platform cards" src="https://oink.pgsty.com/readme/component-video.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/audio/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-audio-dark.svg"><img alt="Audio: themed player · single-active" src="https://oink.pgsty.com/readme/component-audio.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/asciinema/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-asciinema-dark.svg"><img alt="Asciinema: terminal casts, local player" src="https://oink.pgsty.com/readme/component-asciinema.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/social/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-social-dark.svg"><img alt="Social: &gt; [!SOCIAL] quoted post cards" src="https://oink.pgsty.com/readme/component-social.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/cards/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-cards-dark.svg"><img alt="Cards: a list plus {.cards}" src="https://oink.pgsty.com/readme/component-cards.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/timeline/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-timeline-dark.svg"><img alt="Timeline: definition list + {.timeline}" src="https://oink.pgsty.com/readme/component-timeline.svg" width="32%"></picture></a>
+<a href="https://oink.pgsty.com/docs/components/update/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://oink.pgsty.com/readme/component-update-dark.svg"><img alt="Update: heading + {.update}" src="https://oink.pgsty.com/readme/component-update.svg" width="32%"></picture></a>
+</p>
+<!-- /readme-cards:components -->
+
+## Quick start
+
+You need **Git**, **Go** (only to fetch the Hugo Module), and **Hugo** in any edition; see [Compatibility](#compatibility).
+
+```sh
+brew install git go hugo   # macOS; elsewhere see gohugo.io/installation and go.dev/dl
+```
+
+### Build a site with an AI coding agent
+
+Give a coding agent (Claude Code, Codex, or any agent that runs shell commands) the [`oink-site` skill](https://oink.pgsty.com/skill.md) ([中文](https://oink.pgsty.com/skill.zh.md)) and describe your site:
+
+```text
+Build a site with Hugo and the OINK theme, following the OINK site-building skill: https://oink.pgsty.com/skill.md
+Use the OINK docs (https://oink.pgsty.com/docs/) and their examples, and make full use of OINK's features.
+Site details: [name, directory, content and audience, topic, sections, format, style, domain, hosting…]
+```
+
+To install the skill once for every future session:
+
+```sh
+mkdir -p ~/.claude/skills/oink-site && curl -fsSL https://oink.pgsty.com/skill.md -o ~/.claude/skills/oink-site/SKILL.md   # Claude Code
+mkdir -p ~/.codex/skills/oink-site && curl -fsSL https://oink.pgsty.com/skill.md -o ~/.codex/skills/oink-site/SKILL.md     # Codex
+```
+
+[Build a site from one prompt](https://oink.pgsty.com/book/01-start/) has ready-made prompts modeled on a personal blog, an open-source project site, a CLI manual, and a book. To move an existing Docsy site, see [Migrating from Docsy](https://oink.pgsty.com/docs/admin/upgrade/#from-docsy).
+
+### Start from OINK Starter
+
+[**OINK Starter**](https://github.com/pgsty/oink-starter) is a clean production template with Docs, Blog, Book, English/Chinese/French home pages, and GitHub Pages and Cloudflare Pages workflows: [Use this template](https://github.com/new?template_name=oink-starter&template_owner=pgsty) · [Live starter](https://pgsty.github.io/oink-starter/).
 
 ```sh
 git clone https://github.com/pgsty/oink-starter.git
@@ -100,21 +129,18 @@ cd oink-starter
 hugo server
 ```
 
-Open <http://localhost:1313/>. Replace the site identity, home-page data, and
-sample content in that order; the starter already pins a tested OINK release
-and includes a production build.
+Open <http://localhost:1313/>, press `/` to search, `T` / `Y` to switch style and color mode, and `'` to list every keyboard shortcut. Clone [`pgsty/oink.pgsty.com`](https://github.com/pgsty/oink.pgsty.com) the same way to browse the full reference site locally.
 
 ### Add OINK to an existing Hugo site
 
-OINK is a Hugo Module. A site that does not already use modules can initialize
-one and resolve the latest release with:
+Initialize Hugo Modules (if your site does not already use them) and fetch the latest release:
 
 ```sh
 hugo mod init github.com/example/docs
 hugo mod get github.com/pgsty/oink@latest
 ```
 
-Import the module in the site's root `hugo.yaml`:
+Import OINK and enable the required Goldmark settings in your root `hugo.yaml`:
 
 ```yaml
 module:
@@ -130,139 +156,106 @@ markup:
       wrapStandAloneImageWithinParagraph: false
       attribute:
         block: true
+
+params:
+  offline_search: true
+  ui:
+    preset: paper
+    dark_mode: true
+    preset_menu: [paper, slate, github, ink, news, terminal]
 ```
 
-Those Goldmark settings enable OINK's native container shortcodes, block-image
-attributes, steps, fields, captions, and numbered Book targets. Select the
-HTML, RSS, Print, Markdown, LLMS, LLMSFULL, and NAVJSON outputs the site needs;
-the [configuration reference](https://oink.pgsty.com/docs/customize/config/)
-documents their defaults and scope.
-
-For production, commit `go.mod` and `go.sum`. Keep warnings visible and inspect
-representative routes after building:
+Those Goldmark settings unlock native container shortcodes, block-image captions and sizing, `{.steps}`, `{.fields}`, `{.cards}`, and numbered Book targets. Commit `go.mod` and `go.sum`, and build for production with warnings visible:
 
 ```sh
 hugo --cleanDestinationDir --gc --minify --environment production \
   --printPathWarnings
 ```
 
-See [Get started](https://oink.pgsty.com/docs/start/) for repository structure,
-language profiles, customization, and deployment. Existing Docsy sites should
-also read the [upgrade and migration guide](https://oink.pgsty.com/docs/admin/upgrade/).
-
-## What ships with the theme
-
-| Area | Included capabilities |
-| --- | --- |
-| Reading shells | Docs, Blog, Book, Expo, Swagger/Redoc, releases, downloads, Print |
-| Navigation | Single-line responsive navbar with overflow, sidebars, breadcrumbs, TOC rail, pager, version and language menus, 29 single-key shortcuts and browsing history |
-| Discovery | Scanning BM25 local search (split indexes, field anchors), command palette, taxonomies, backlinks |
-| Authoring | Code, tabs, steps, cards, fields, timelines, update entries, images, galleries, video, audio, social posts, maps, callouts, includes, typeset copy |
-| Technical content | Mermaid, PlantUML, Draw.io, Markmap, ECharts (with site themes), Infographic, KaTeX, Asciinema |
-| Landing pages | 22 server-rendered sections with progressive enhancement |
-| Outputs | HTML, RSS, Print, Markdown, LLMS, LLMSFULL, NAVJSON, Book manifest |
-| Operations | SEO, analytics hooks, Giscus, feedback events, sharing, deployment-safe URLs |
-
-Interactive features remain opt-in where they express site policy. The theme
-provides the implementation; the consuming site decides which outputs,
-analytics, comments, feedback, assistant links, and image behavior to enable.
-
-Since OINK 1.5.0, `params.ui.compare: true` adds Duo View to Docs, Book,
-and blog pages that have a same-origin HTML translation. The reader loads both
-existing pages on demand, supports shared-heading scroll sync, RTL pane order,
-responsive mobile switching, and keyboard navigation. It is off by default;
-print, Markdown, RSS, and sites that leave it disabled are unchanged. See the
-[Duo View guide](https://oink.pgsty.com/docs/customize/i18n/#bilingual-view).
-
-Since OINK 1.4.0, `params.plantuml: true` renders UML in the browser with two
-bundled scripts, loaded only on pages with PlantUML fences. No Java, Graphviz
-executable, npm installation, CDN or rendering service is needed. Explicit
-server endpoints remain supported. See the [PlantUML guide](https://oink.pgsty.com/docs/components/plantuml/)
-for supported inputs and fallback behavior.
-
-## Live sites
-
-OINK is exercised by 45 real sites, from a two-page utility to large
-documentation estates and multi-edition books. These are representative:
-
-| Site | Shape | Case study |
-| --- | --- | --- |
-| [pigsty.io](https://pigsty.io/) / [pigsty.cc](https://pigsty.cc/) | Large English and Chinese documentation, blog, catalogue, and landing pages | [EN](https://oink.pgsty.com/case/pigsty-io/) · [ZH](https://oink.pgsty.com/case/pigsty-cc/) |
-| [silo.pgsty.com](https://silo.pgsty.com/) | Large bilingual migration with manifest-generated navigation | [SILO](https://oink.pgsty.com/case/silo/) |
-| [pgsty.com](https://pgsty.com/) | Compact bilingual corporate and landing-page site | [PGSTY](https://oink.pgsty.com/case/pgsty-com/) |
-| [ddia.vonng.com](https://ddia.vonng.com/) | Multi-edition, multilingual Book with numbering and cross-references | [DDIA](https://oink.pgsty.com/case/ddia/) |
-| [tpme.vonng.com](https://tpme.vonng.com/) | Focused bilingual Book publication | [TPME](https://oink.pgsty.com/case/tpme/) |
-| [ext.pgsty.com](https://ext.pgsty.com/) | Data-driven PostgreSQL extension catalogue | [PGEXT](https://oink.pgsty.com/case/pgext-cloud/) |
-| [exp.pgsty.com](https://exp.pgsty.com/) | Bilingual product docs with a structured metrics catalogue | [PG Exporter](https://oink.pgsty.com/case/pg-exporter/) |
-| [caps.vonng.com](https://caps.vonng.com/) | Two-page bilingual project with an interactive configurator | [CapsLock](https://oink.pgsty.com/case/capslock/) |
-
-[Browse all case studies](https://oink.pgsty.com/case/).
+See [From scratch](https://oink.pgsty.com/docs/start/from-scratch/), [Add docs to a project](https://oink.pgsty.com/docs/start/add-docs/), and the [configuration reference](https://oink.pgsty.com/docs/customize/config/) for output formats and deployment.
 
 ## Documentation
 
-| Guide | Purpose |
+| Resource | Purpose |
 | --- | --- |
-| [Get started](https://oink.pgsty.com/docs/start/) | Install, understand the repository, and establish a working baseline |
-| [Authoring](https://oink.pgsty.com/docs/write/) | Write Docs, Blog, Book, Expo, release, and OpenAPI content |
-| [Components](https://oink.pgsty.com/docs/components/) | Source-first examples and parameter references |
-| [Customization](https://oink.pgsty.com/docs/customize/) | Brand, navigation, layout, languages, search, outputs, and integrations |
-| [Operations](https://oink.pgsty.com/docs/admin/) | Preview, deploy, upgrade, troubleshoot, analytics, and SEO |
-| [Design](https://oink.pgsty.com/docs/design/) | Maintainer contracts, decisions, research, and active proposals |
-| [Write Beautiful Docs](https://oink.pgsty.com/book/) | End-to-end tutorial in OINK's Book shell |
+| [Get started](https://oink.pgsty.com/docs/start/) | Prerequisites, local clone, AI agent workflow, from-scratch setup, and adding `docs/` to a repo |
+| [OINK Hands-On](https://oink.pgsty.com/book/) | A practical book: build a site from one prompt, then master every layer |
+| [Authoring](https://oink.pgsty.com/docs/write/) | Write Docs, Blog, Book, Expo albums, Releases/Downloads, and OpenAPI pages |
+| [Components](https://oink.pgsty.com/docs/components/) | Source-first examples and contracts across HTML, Print, Markdown, and RSS |
+| [Customization](https://oink.pgsty.com/docs/customize/) | Brand, [visual styles](https://oink.pgsty.com/docs/customize/brand/#visual-presets), navigation, landing pages, languages, search, keyboard, and AI outputs |
+| [Operations](https://oink.pgsty.com/docs/admin/) | Preview, deploy (GitHub Pages, Cloudflare, Read the Docs), upgrade, Docsy migration, SEO |
+| [Design](https://oink.pgsty.com/docs/design/) | Maintainer contracts, architecture decisions, research, and active proposals |
+| [Agent Skill](https://oink.pgsty.com/skill.md) | Machine-readable site-building skill for coding agents ([Simplified Chinese](https://oink.pgsty.com/skill.zh.md)) |
 
-The public documentation and regression site lives in
-[`pgsty/oink.pgsty.com`](https://github.com/pgsty/oink.pgsty.com). This theme
-repository owns implementation, defaults, vendored assets, focused checkers,
-and the narrow internal fixture under
-[`tests/site/`](https://github.com/pgsty/oink/tree/main/tests/site/).
+**Repositories:**
+- [`pgsty/oink`](https://github.com/pgsty/oink) *(this repository)* — The Hugo Module: templates, plain CSS, vendored runtimes, checkers, and the content migration toolkit.
+- [`pgsty/oink-starter`](https://github.com/pgsty/oink-starter) — Clean production template for new sites.
+- [`pgsty/oink.pgsty.com`](https://github.com/pgsty/oink.pgsty.com) — Public bilingual documentation, tutorials, and case library.
+- [`pgsty/oink-cli`](https://github.com/pgsty/oink-cli) — Optional Go CLI for site checks and upgrade previews; ordinary Hugo sites never require it.
+
+## Built with OINK
+
+OINK runs production sites ranging from two-page utilities to a 5,000-page eight-language hub. Each card opens the live site.
+
+<!-- readme-cards:cases -->
+### Community
+
+<p align="center">
+<a href="https://hugegraph.apache.org/"><img alt="Apache HugeGraph" src="https://oink.pgsty.com/readme/case-apache-hugegraph.svg" width="32%"></a>
+<a href="https://rh-aiservices-bu.github.io/cai/"><img alt="Red Hat CAI" src="https://oink.pgsty.com/readme/case-redhat-cai.svg" width="32%"></a>
+<a href="https://cortrix.ai/docs/"><img alt="Cortrix" src="https://oink.pgsty.com/readme/case-cortrix.svg" width="32%"></a>
+<a href="https://stashix.net/"><img alt="Stashix" src="https://oink.pgsty.com/readme/case-stashix.svg" width="32%"></a>
+<a href="https://gpuworks.readthedocs.io/release-26.12/"><img alt="GPUWorks" src="https://oink.pgsty.com/readme/case-gpuworks.svg" width="32%"></a>
+<a href="https://polla.dev/ssg-book/"><img alt="SSG Book" src="https://oink.pgsty.com/readme/case-ssg-book.svg" width="32%"></a>
+<a href="https://cassa.au/"><img alt="CASSA" src="https://oink.pgsty.com/readme/case-cassa.svg" width="32%"></a>
+<a href="https://agw-ai.dev/"><img alt="AGW" src="https://oink.pgsty.com/readme/case-agw.svg" width="32%"></a>
+<a href="https://ayusne.github.io/zhangmuchuan/"><img alt="Zhang Muchuan" src="https://oink.pgsty.com/readme/case-zhangmuchuan.svg" width="32%"></a>
+<a href="https://nekonull.me/"><img alt="Nekonull&#x27;s Garden" src="https://oink.pgsty.com/readme/case-nekonull.svg" width="32%"></a>
+<a href="https://sanbei101.github.io/blog/"><img alt="Sanbei&#x27;s Blog" src="https://oink.pgsty.com/readme/case-sanbei-blog.svg" width="32%"></a>
+<a href="https://blue126.github.io/IaC/"><img alt="Homelab IaC" src="https://oink.pgsty.com/readme/case-homelab-iac.svg" width="32%"></a>
+</p>
+
+### PGSTY Ecosystem
+
+<p align="center">
+<a href="https://doc.pg.center/"><img alt="PG.CENTER" src="https://oink.pgsty.com/readme/case-doc-pg-center.svg" width="32%"></a>
+<a href="https://cloudexit.org/"><img alt="Cloud Exit" src="https://oink.pgsty.com/readme/case-cloudexit.svg" width="32%"></a>
+<a href="https://pigsty.io/"><img alt="pigsty.io" src="https://oink.pgsty.com/readme/case-pigsty-io.svg" width="32%"></a>
+<a href="https://vonng.com/"><img alt="VONNG" src="https://oink.pgsty.com/readme/case-vonng-com.svg" width="32%"></a>
+<a href="https://piglet.run/"><img alt="Piglet" src="https://oink.pgsty.com/readme/case-piglet.svg" width="32%"></a>
+<a href="https://barn.pgsty.com/"><img alt="Barn" src="https://oink.pgsty.com/readme/case-barn.svg" width="32%"></a>
+<a href="https://vchord.pgsty.com/"><img alt="Vchord" src="https://oink.pgsty.com/readme/case-vchord.svg" width="32%"></a>
+<a href="https://mooncake.pgsty.com/"><img alt="Mooncake" src="https://oink.pgsty.com/readme/case-mooncake.svg" width="32%"></a>
+<a href="https://crib.pgsty.com/"><img alt="Crib" src="https://oink.pgsty.com/readme/case-crib.svg" width="32%"></a>
+<a href="https://fzb.vonng.com/"><img alt="Feng Zhenbiao Archive" src="https://oink.pgsty.com/readme/case-fzb.svg" width="32%"></a>
+<a href="https://ddia.vonng.com/"><img alt="DDIA" src="https://oink.pgsty.com/readme/case-ddia.svg" width="32%"></a>
+<a href="https://ext.pgsty.com/"><img alt="ext.pgsty.com" src="https://oink.pgsty.com/readme/case-pgext-cloud.svg" width="32%"></a>
+</p>
+
+[Browse all 79 case studies](https://oink.pgsty.com/case/) · [Find a reference site by shape](https://oink.pgsty.com/docs/about/showcase/)
+<!-- /readme-cards:cases -->
 
 ## OINK and Docsy
 
-OINK began from Docsy's mature Hugo content model and remains Apache-2.0 with
-explicit upstream attribution. It is now a separate theme rather than a Docsy
-skin: OINK owns its Docs, Blog, Book, Expo, Swagger, and Landing shells; local search
-and command palette; native-Markdown component model; responsive and
-accessibility behavior; and reader, print, Markdown, and agent-facing outputs.
-
-That difference is architectural as well as visual. OINK consumer sites do not
-run Docsy's Node/PostCSS pipeline, and OINK changes navigation, configuration,
-front matter, and extension contracts deliberately. Use the
-[migration guide](https://oink.pgsty.com/docs/admin/upgrade/) instead of
-assuming drop-in compatibility.
+OINK began as a fork of [Docsy](https://github.com/google/docsy) and keeps its Apache-2.0 lineage, attribution, and Hugo content model. It is now an independent theme: the reading shells, navigation, search, styling, components, and outputs are its own, and configuration keys and front matter differ. Content from a Docsy site carries over, but it is not a drop-in replacement; follow [Migrating from Docsy](https://oink.pgsty.com/docs/admin/upgrade/#from-docsy) and preview automated rewrites with `python3 bin/migrations/oink06.py report --sites <dir>`.
 
 ## Compatibility
 
 | Dependency | Policy |
 | --- | --- |
-| Hugo | Tested on Hugo `0.170+` (plain CSS; no Sass compiler or Extended edition). OINK 1.5.1 and older require the Extended edition |
-| Stylesheet | Plain CSS that Hugo concatenates. Nothing is compiled: no Sass, PostCSS or bundler, for a site or for the theme |
-| Go | Required only for Hugo Module resolution; not needed when using an offline archive or submodule |
+| Hugo | Any edition, tested on `0.170+`. Only sites pinned to OINK 1.5.1 or older need Hugo Extended |
+| Go | Only for Hugo Module resolution; not needed with an offline archive or Git submodule |
 | Node.js | Not required to build or run an OINK site |
 | Locales | Native OINK interface text for 32 locales, including generic `zh`. Each catalog has 274 keys and follows the schema and placeholders in `i18n/en.yaml`, with language-specific CLDR plural forms |
 
-Development, preview and checks use whichever Hugo is installed, and CI
-installs `latest` without testing older Hugo releases. Do not enable `--panicOnWarning` or `HUGO_PANICONWARNING`.
-Keep warnings visible and review them. Focused checks verify theme diagnostics
-and safe fallbacks directly.
-Dated release and research records retain their original tool versions.
-
-## Community and releases
+## Releases & license
 
 [Releases](https://github.com/pgsty/oink/releases) ·
-[Changelog](https://github.com/pgsty/oink/blob/main/CHANGELOG.md) ·
+[Release notes](https://oink.pgsty.com/release/) ·
+[Changelog](CHANGELOG.md) ·
 [Issues](https://github.com/pgsty/oink/issues) ·
 [Discussions](https://github.com/pgsty/oink/discussions)
 
-A local build, a committed change, a public tag, a consumer dependency update,
-and a deployed site are separate release states. Pin a release tag for
-production and verify the public routes after deployment.
+Pin an exact release tag in `go.mod` for production, and read the [upgrade guide](https://oink.pgsty.com/docs/admin/upgrade/) before moving to a new release.
 
-## License
-
-OINK is licensed under the
-[Apache License 2.0](https://github.com/pgsty/oink/blob/main/LICENSE) and
-derived from [Docsy](https://github.com/google/docsy). See
-[NOTICE](https://github.com/pgsty/oink/blob/main/NOTICE) for upstream
-attribution and
-[VENDOR.json](https://github.com/pgsty/oink/blob/main/VENDOR.json) for bundled
-third-party components.
+OINK is licensed under the [Apache License 2.0](https://github.com/pgsty/oink/blob/main/LICENSE) and derived from [Docsy](https://github.com/google/docsy). See [NOTICE](https://github.com/pgsty/oink/blob/main/NOTICE) for upstream attribution and [VENDOR.json](https://github.com/pgsty/oink/blob/main/VENDOR.json) for bundled third-party components, versions, licenses, and SHA-256 checksums.

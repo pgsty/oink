@@ -195,12 +195,21 @@
   {{ $leafletJS := resources.Get "third_party/leaflet/leaflet.js" -}}
   {{ if hugo.IsProduction }}{{ $leafletJS = $leafletJS | fingerprint }}{{ end -}}
   {{ $engines = merge $engines (dict "leaflet" (dict "src" $leafletJS.RelPermalink "integrity" ($leafletJS.Data.Integrity | default ""))) -}}
-<script type="application/json" data-td-map-config>{{ dict
+  {{/* A Protomaps basemap draws vector tiles on Leaflet's own canvas grid;
+       its renderer loads after Leaflet, only on sites that configured it. */ -}}
+  {{ if $mapConfig.protomaps -}}
+    {{ $protomapsJS := resources.Get "third_party/protomaps-leaflet/protomaps-leaflet.min.js" -}}
+    {{ if hugo.IsProduction }}{{ $protomapsJS = $protomapsJS | fingerprint }}{{ end -}}
+    {{ $engines = merge $engines (dict "protomaps" (dict "src" $protomapsJS.RelPermalink "integrity" ($protomapsJS.Data.Integrity | default ""))) -}}
+  {{ end -}}
+{{ $mapClient := dict
   "tiles" $mapConfig.tiles "darkTiles" $mapConfig.darkTiles "attribution" $mapConfig.attribution
   "attributionUrl" $mapConfig.attributionUrl "subdomains" $mapConfig.subdomains
   "maxZoom" $mapConfig.maxZoom "loading" $mapConfig.loading
   "zoomIn" (T "ui_diagram_zoom_in") "zoomOut" (T "ui_diagram_zoom_out")
-  "closePopup" (T "ui_search_close") "loadMap" (T "ui_map_load") | jsonify | safeJS }}</script>
+  "closePopup" (T "ui_search_close") "loadMap" (T "ui_map_load") -}}
+{{ with $mapConfig.protomaps }}{{ $mapClient = merge $mapClient (dict "protomaps" .) }}{{ end -}}
+<script type="application/json" data-td-map-config>{{ $mapClient | jsonify | safeJS }}</script>
 {{ end -}}
 {{ with $engines -}}
 <script type="application/json" data-td-component-engines>{{ . | jsonify | safeJS }}</script>

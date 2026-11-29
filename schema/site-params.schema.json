@@ -117,7 +117,7 @@
             "boolean",
             "object"
           ],
-          "description": "Interactive maps above ```map place lists. Off until a site names its tile service: `tiles` is an https:// template with {z}, {x} and {y} ({s}, {r} and {-y} allowed), and `attribution` is the text that service requires. Optional `attribution_url` links the attribution text, `subdomains` overrides Leaflet's default \"abc\" when `tiles` uses `{s}`, and `loading` is `lazy` (viewport) or `click` (button before any tile request). The theme names no tile service.",
+          "description": "Interactive maps above ```map place lists. Off until a site names its tile service: `tiles` is an https:// template with {z}, {x} and {y} ({s}, {r} and {-y} allowed), and `attribution` is the text that service requires. Optional `attribution_url` links the attribution text, `subdomains` overrides Leaflet's default \"abc\" when `tiles` uses `{s}`, and `loading` is `lazy` (viewport) or `click` (button before any tile request). The theme names no tile service. `protomaps.url` draws a vector basemap instead of `tiles`: an https:// PMTiles archive (path ending in .pmtiles) or a {z}/{x}/{y} vector-tile template, such as the Protomaps API. `flavor` and `dark_flavor` are light, dark, white, grayscale or black; `lang` picks label names (blank: the site language); `max_data_zoom` is the deepest zoom the tiles hold.",
           "additionalProperties": true,
           "properties": {
             "enable": {
@@ -157,6 +157,48 @@
                 "lazy",
                 "click"
               ]
+            },
+            "protomaps": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "default": ""
+                },
+                "flavor": {
+                  "type": "string",
+                  "default": "light",
+                  "enum": [
+                    "light",
+                    "dark",
+                    "white",
+                    "grayscale",
+                    "black"
+                  ]
+                },
+                "dark_flavor": {
+                  "type": "string",
+                  "default": "dark",
+                  "enum": [
+                    "light",
+                    "dark",
+                    "white",
+                    "grayscale",
+                    "black"
+                  ]
+                },
+                "lang": {
+                  "type": "string",
+                  "default": ""
+                },
+                "max_data_zoom": {
+                  "type": "integer",
+                  "default": 15,
+                  "minimum": 1,
+                  "maximum": 22
+                }
+              }
             }
           }
         },

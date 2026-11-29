@@ -160,6 +160,9 @@ ACCEPTED_SITE_CASES = [
     "video_embeds: [bilibili, youtube]\nmap:\n  enable: true\n  tiles: https://{s}.tile.example.org/{z}/{x}/{y}{r}.png\n  attribution: Example tiles\n  attribution_url: https://example.org/copyright\n  dark_tiles: https://{s}.tile.example.org/dark/{z}/{x}/{-y}.png\n  subdomains: abcd\n  max_zoom: 18\n  loading: click",
     # Surrounding whitespace in map values is trimmed, not rejected.
     "map:\n  enable: true\n  tiles: ' https://tile.example.org/{z}/{x}/{y}.png '\n  attribution: Example\n  attribution_url: ' https://example.org/copyright '\n  subdomains: ' abc '",
+    # A Protomaps basemap, archive or template, completes the map without tiles.
+    "map:\n  enable: true\n  attribution: Protomaps © OpenStreetMap\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles\n    flavor: grayscale\n    dark_flavor: black\n    lang: zh-Hans\n    max_data_zoom: 14",
+    "map:\n  enable: true\n  attribution: Protomaps\n  loading: click\n  protomaps:\n    url: ' https://api.example.org/tiles/v4/{z}/{x}/{y}.mvt?key=abc '",
     "ui:\n  dark_mode: true\n  feedback: true\n  page_context_menu: false",
     "ui:\n  dark_mode: {enable: true, show_menu: true}\n  expo: {mode: cards, size: 200}",
     "ui:\n  share: [x, bluesky, mastodon, whatsapp, line, pinterest, chatgpt, claude, email, copy]",
@@ -225,6 +228,18 @@ INVALID_SITE_CASES = [
     # Leaflet throws on a placeholder it cannot fill, wherever it appears.
     ("map:\n  enable: true\n  tiles: https://tile.example.org/{z}/{x}/{y}.png?key={apikey}\n  attribution: Example", "params.map.tiles may use only the {s}, {z}, {x}, {y}, {-y} and {r} placeholders; got {apikey}"),
     ("map:\n  enable: true\n  tiles: https://tile.example.org/{z}/{x}/{y}.png\n  dark_tiles: https://api.example.org/styles/{id}/{z}/{x}/{y}\n  attribution: Example", "params.map.dark_tiles may use only the {s}, {z}, {x}, {y}, {-y} and {r} placeholders; got {id}"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: http://tiles.example.org/world.pmtiles", "params.map.protomaps.url must be an https:// URL"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.mvt", "params.map.protomaps.url must be a .pmtiles archive or a template with {z}, {x} and {y}"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/{z}/{x}/{y}.mvt?key={key}", "params.map.protomaps.url may use only {z}, {x} and {y}"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://{z}.example.org/{x}/{y}.mvt", "params.map.protomaps.url may use only {z}, {x} and {y}, and only in the path"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/{z}/world.pmtiles", "params.map.protomaps.url names a .pmtiles archive"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles\n    flavor: sepia", "params.map.protomaps.flavor must be one of light, dark, white, grayscale, black"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles\n    lang: 'zh Hans'", "params.map.protomaps.lang must be a language tag"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles\n    max_data_zoom: 30", "params.map.protomaps.max_data_zoom must be a whole number from 1 to 22"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles\n    style: dark", 'params.map.protomaps has unknown key "style"'),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps: https://tiles.example.org/world.pmtiles", "params.map.protomaps must be a map"),
+    ("map:\n  enable: true\n  tiles: https://tile.example.org/{z}/{x}/{y}.png\n  attribution: Example\n  protomaps:\n    url: https://tiles.example.org/world.pmtiles", "params.map.protomaps.url replaces params.map.tiles"),
+    ("map:\n  enable: true\n  attribution: Example\n  protomaps:\n    url: ''", "params.map.enable requires params.map.tiles"),
     # Discord publishes no share-intent URL, so it stays outside the set no
     # matter how often it is asked for; WeChat below is the same case.
     ("ui:\n  share: [x, discord]", 'invalid params.ui.share entry "discord"'),
@@ -517,8 +532,8 @@ def site_config(params: str) -> str:
     )
 
 
-def build_case(hugo: str, name: str, params: str, front_matter: str) -> tuple[int, str, bool]:
-    """Build a one-page site; return its exit code, log, and page presence.
+def build_case(hugo: str, name: str, params: str, front_matter: str) -> tuple[int, str, str | None]:
+    """Build a one-page site; return its exit code, log, and page HTML (None if absent).
 
     An invalid parameter no longer stops a build: it warns and falls back, so a
     case is judged on what the output says rather than on whether Hugo exited.
@@ -537,7 +552,8 @@ def build_case(hugo: str, name: str, params: str, front_matter: str) -> tuple[in
                    "--destination", str(source / "public"), "--logLevel", "warn"]
         result = run_hugo_process(command, capture_output=True, text=True, check=False)
         page = source / "public/docs/page/index.html"
-        return result.returncode, (result.stdout + result.stderr), page.is_file()
+        html = page.read_text(encoding="utf-8") if page.is_file() else None
+        return result.returncode, (result.stdout + result.stderr), html
 
 
 def check_builds(hugo: str) -> list[str]:
@@ -556,12 +572,13 @@ def check_builds(hugo: str) -> list[str]:
     def run(job: tuple[str, str, str, str | None]):
         name = job[0]
         origin = "page" if name.startswith("invalid-page-") else "site"
-        code, output, page_exists = build_case(hugo, name, job[1], job[2])
+        code, output, html = build_case(hugo, name, job[1], job[2])
         # Every invalid value must warn and keep building.
-        return job, origin, code, output, page_exists
+        return job, origin, code, output, html
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for (name, params, front, expected), origin, code, output, page_exists in pool.map(run, jobs):
+        for (name, params, front, expected), origin, code, output, html in pool.map(run, jobs):
+            page_exists = html is not None
             label = (params or front).replace("\n", " ")
             if expected is None:
                 require(code == 0, f"accepted shape failed to build ({label}): {output[-400:]}", errors)
@@ -572,6 +589,15 @@ def check_builds(hugo: str) -> list[str]:
                     # A complete map configuration, placeholders included, is silent.
                     require("params.map" not in output,
                             f"a complete params.map warned ({label}): {output[-400:]}", errors)
+                    # A Protomaps basemap publishes its renderer beside Leaflet
+                    # and names it in the page config; raster maps do neither.
+                    vector = "protomaps:" in params
+                    page = html or ""
+                    require(("third_party/protomaps-leaflet/" in page) == vector
+                            and ('"protomaps":{"' in page) == vector
+                            and "third_party/leaflet/" in page,
+                            f"params.map {'with' if vector else 'without'} protomaps published the wrong map engines ({label})",
+                            errors)
                 continue
             if name.startswith("invalid-"):
                 require(code == 0,

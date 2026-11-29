@@ -6,8 +6,17 @@
        the attribution text, `subdomains` selects {s} values (default "abc"),
        and `loading` is "lazy" (viewport) or "click" (explicit button).
        Anything incomplete warns and leaves maps off; a map fence then renders
-       only its place list. Returns dict: enable, tiles, darkTiles,
-       attribution, attributionUrl, subdomains, maxZoom, loading. */ -}}
+       only its place list.
+       `protomaps` draws a vector basemap instead of raster tiles: its `url`
+       is an https:// PMTiles archive (a path ending in .pmtiles, read with
+       HTTP range requests) or a {z}/{x}/{y} vector-tile template, such as a
+       self-hosted extract or the Protomaps API. `flavor` and `dark_flavor`
+       name the basemap's light and dark looks, `lang` picks label names
+       (default: the site language), and `max_data_zoom` is the deepest zoom
+       the tiles hold. It replaces `tiles`; `attribution` is still required.
+       Returns dict: enable, tiles, darkTiles, attribution, attributionUrl,
+       subdomains, maxZoom, loading, protomaps (empty, or url, flavor,
+       darkFlavor, lang, maxDataZoom). */ -}}
 {{- $value := site.Params.map -}}
 {{- $enabled := partial "config-enabled.html" (dict "value" $value "key" "params.map") -}}
 {{- $tiles := "" -}}
@@ -17,10 +26,11 @@
 {{- $subdomains := "" -}}
 {{- $maxZoom := 19 -}}
 {{- $loading := "lazy" -}}
+{{- $protomaps := dict -}}
 {{- if $enabled -}}
   {{- $map := dict -}}
   {{- if reflect.IsMap $value }}{{ $map = $value }}{{ end -}}
-  {{- $knownKeys := slice "enable" "tiles" "dark_tiles" "attribution" "attribution_url" "subdomains" "max_zoom" "loading" -}}
+  {{- $knownKeys := slice "enable" "tiles" "dark_tiles" "attribution" "attribution_url" "subdomains" "max_zoom" "loading" "protomaps" -}}
   {{- range $key, $_ := $map -}}
     {{- if not (in $knownKeys $key) }}{{ warnf "params.map has unknown key %q (allowed: %s); ignoring it" $key (delimit $knownKeys ", ") }}{{ end -}}
   {{- end -}}
@@ -109,9 +119,105 @@
       {{- warnf "params.map.loading must be lazy or click; got %v; using lazy" . -}}
     {{- end -}}
   {{- end -}}
-  {{- if not (and $tiles $attribution) -}}
-    {{- warnf "params.map.enable requires params.map.tiles (an https:// template with {z}, {x} and {y}) and params.map.attribution; the theme names no tile service, so maps stay off and map fences show their place lists" -}}
+  {{- with index $map "protomaps" -}}
+    {{- if not (reflect.IsMap .) -}}
+      {{- warnf "params.map.protomaps must be a map with url, flavor, dark_flavor, lang and max_data_zoom; got %v; ignoring it" . -}}
+    {{- else -}}
+      {{- $pm := . -}}
+      {{- $pmKeys := slice "url" "flavor" "dark_flavor" "lang" "max_data_zoom" -}}
+      {{- range $key, $_ := $pm -}}
+        {{- if not (in $pmKeys $key) }}{{ warnf "params.map.protomaps has unknown key %q (allowed: %s); ignoring it" $key (delimit $pmKeys ", ") }}{{ end -}}
+      {{- end -}}
+      {{- $pmUrl := "" -}}
+      {{- $rawUrl := index $pm "url" | default "" -}}
+      {{- if ne (printf "%T" $rawUrl) "string" -}}
+        {{- warnf "params.map.protomaps.url must be a string; got %v; ignoring it" $rawUrl -}}
+      {{- else if strings.TrimSpace $rawUrl -}}
+        {{- $raw := strings.TrimSpace $rawUrl -}}
+        {{- /* protomaps-leaflet reads a URL whose path ends in .pmtiles as an
+               archive and anything else as a template; it fills only {z},
+               {x} and {y}, so no other placeholder may appear, and none in
+               the host. */ -}}
+        {{- $path := index (split (index (split $raw "#") 0) "?") 0 -}}
+        {{- $archive := strings.HasSuffix (lower $path) ".pmtiles" -}}
+        {{- $probe := $raw -}}
+        {{- range slice "{z}" "{x}" "{y}" }}{{ $probe = replace $probe . "0" }}{{ end -}}
+        {{- $hostBrace := false -}}
+        {{- with findRE `(?i)^https://[^/?#]*` $raw 1 }}{{ $hostBrace = or (strings.Contains (index . 0) "{") (strings.Contains (index . 0) "}") }}{{ end -}}
+        {{- if or (strings.Contains $probe "{") (strings.Contains $probe "}") $hostBrace -}}
+          {{- warnf "params.map.protomaps.url may use only {z}, {x} and {y}, and only in the path; got %q; ignoring it" $raw -}}
+        {{- else -}}
+          {{- $url := partial "content/url.html" (dict "label" "params.map" "parameter" "protomaps.url" "position" "site configuration" "value" $probe "kind" "web") -}}
+          {{- if not $url.valid -}}
+          {{- else if ne $url.scheme "https" -}}
+            {{- warnf "params.map.protomaps.url must be an https:// URL; got %q; ignoring it" $raw -}}
+          {{- else if and (not $archive) (not (and (strings.Contains $raw "{z}") (strings.Contains $raw "{x}") (strings.Contains $raw "{y}"))) -}}
+            {{- warnf "params.map.protomaps.url must be a .pmtiles archive or a template with {z}, {x} and {y}; got %q; ignoring it" $raw -}}
+          {{- else if and $archive (strings.Contains $raw "{") -}}
+            {{- warnf "params.map.protomaps.url names a .pmtiles archive, which takes no {z}, {x} or {y}; got %q; ignoring it" $raw -}}
+          {{- else -}}
+            {{- $pmUrl = $raw -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $flavors := slice "light" "dark" "white" "grayscale" "black" -}}
+      {{- $flavor := "light" -}}
+      {{- $darkFlavor := "dark" -}}
+      {{- range $key := slice "flavor" "dark_flavor" -}}
+        {{- with index $pm $key -}}
+          {{- $raw := "" -}}
+          {{- if eq (printf "%T" .) "string" }}{{ $raw = lower (strings.TrimSpace .) }}{{ end -}}
+          {{- if in $flavors $raw -}}
+            {{- if eq $key "flavor" }}{{ $flavor = $raw }}{{ else }}{{ $darkFlavor = $raw }}{{ end -}}
+          {{- else -}}
+            {{- warnf "params.map.protomaps.%s must be one of %s; got %v; using %s" $key (delimit $flavors ", ") . (cond (eq $key "flavor") "light" "dark") -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- /* Label names come from name:<lang> with the local name as the
+             fallback. The basemap writes Chinese as zh-Hans and zh-Hant and
+             every other language by its primary subtag. */ -}}
+      {{- $siteLang := lower site.Language.Lang -}}
+      {{- $lang := index (split $siteLang "-") 0 -}}
+      {{- if eq $lang "zh" -}}
+        {{- $lang = cond (findRE `^zh-(tw|hk|mo|hant)` $siteLang) "zh-Hant" "zh-Hans" -}}
+      {{- end -}}
+      {{- with index $pm "lang" -}}
+        {{- if and (eq (printf "%T" .) "string") (findRE `^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$` (strings.TrimSpace .)) -}}
+          {{- $lang = strings.TrimSpace . -}}
+        {{- else -}}
+          {{- warnf "params.map.protomaps.lang must be a language tag such as en, ja or zh-Hans; got %v; using %s" . $lang -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $maxDataZoom := 15 -}}
+      {{- if isset $pm "max_data_zoom" -}}
+        {{- $rawVal := index $pm "max_data_zoom" -}}
+        {{- if ne $rawVal nil -}}
+          {{- $raw := printf "%v" $rawVal -}}
+          {{- if and (findRE `^[1-9][0-9]?$` $raw) (ge (int $raw) 1) (le (int $raw) 22) -}}
+            {{- $maxDataZoom = int $raw -}}
+          {{- else -}}
+            {{- warnf "params.map.protomaps.max_data_zoom must be a whole number from 1 to 22; got %v; using 15" $rawVal -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $pmUrl -}}
+        {{- $protomaps = dict "url" $pmUrl "flavor" $flavor "darkFlavor" (cond (eq $darkFlavor $flavor) "" $darkFlavor) "lang" $lang "maxDataZoom" $maxDataZoom -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $protomaps -}}
+    {{- if or $tiles $darkTiles -}}
+      {{- warnf "params.map.protomaps.url replaces params.map.tiles and dark_tiles; ignoring the raster tiles" -}}
+    {{- end -}}
+    {{- $tiles = "" -}}
+    {{- $darkTiles = "" -}}
+    {{- $subdomains = "" -}}
+  {{- end -}}
+  {{- if not (and (or $tiles $protomaps) $attribution) -}}
+    {{- warnf "params.map.enable requires params.map.tiles (an https:// template with {z}, {x} and {y}) or params.map.protomaps.url (an https:// .pmtiles archive or vector-tile template), and params.map.attribution; the theme names no tile service, so maps stay off and map fences show their place lists" -}}
     {{- $enabled = false -}}
+    {{- $protomaps = dict -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "enable" $enabled "tiles" $tiles "darkTiles" $darkTiles "attribution" $attribution "attributionUrl" $attributionUrl "subdomains" $subdomains "maxZoom" $maxZoom "loading" $loading) -}}
+{{- return (dict "enable" $enabled "tiles" $tiles "darkTiles" $darkTiles "attribution" $attribution "attributionUrl" $attributionUrl "subdomains" $subdomains "maxZoom" $maxZoom "loading" $loading "protomaps" $protomaps) -}}

@@ -10,12 +10,14 @@
     "@markmap/view": "1.1.1",
     "pako": "3.0.3",
     "external-svg-loader": "1.7.1",
-    "idb-keyval": "6.3.0"
+    "idb-keyval": "6.3.0",
+    "protomaps-leaflet": "5.1.0"
   },
   "overrides": {
     "idb-keyval": "6.3.0",
     "katex": "0.19.1",
-    "highlight.js": "11.12.0"
+    "highlight.js": "11.12.0",
+    "color2k": "2.0.3"
   },
   "name": "oink-vendor-build",
   "version": "1.0.0"

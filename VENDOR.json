@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "generated": "2026-11-28",
+  "generated": "2026-11-29",
   "hash": "sha256",
   "trees": [
     {
       "path": "assets/third_party",
-      "files": 131,
-      "sha256": "bebaa6c3d82905d89f831220cf967ec90477875a4b789faf2d42f56c9433bdc0"
+      "files": 133,
+      "sha256": "1cfb993689d3569a48d26cd0cd1b9584a9c9867ac47bd4de6c9431cee786c7d5"
     },
     {
       "path": "static/webfonts",
@@ -615,6 +615,24 @@
         }
       ],
       "integrity": "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA=="
+    },
+    {
+      "name": "protomaps-leaflet",
+      "version": "5.1.0",
+      "source": "https://registry.npmjs.org/protomaps-leaflet/-/protomaps-leaflet-5.1.0.tgz",
+      "integrity": "sha512-N0YY1Gbw5nZ9n8VUOvwHKm/w3zhTTuaZEeMZl8doHemeM4ujGPp2otI6t4Sgqrz8iM4svx2rpG1Q17rHkOWSaA==",
+      "license": "BSD-3-Clause AND ISC AND MIT",
+      "licenseFiles": [
+        "assets/third_party/protomaps-leaflet/LICENSES.txt"
+      ],
+      "build": "bin/vendor/build.mjs",
+      "lockfile": "bin/vendor/package-lock.json",
+      "artifacts": [
+        {
+          "path": "assets/third_party/protomaps-leaflet/protomaps-leaflet.min.js",
+          "sha256": "bec647d021df05b448019e515fb823aad781898d1196777f4200add90955ec16"
+        }
+      ]
     }
   ]
 }

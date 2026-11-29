@@ -109,7 +109,7 @@
     if (!component || component.begun) return;
     component.begun = true;
     if (observer) observer.unobserve(root);
-    loadEngine(component.engine, component.ready).then(
+    (component.load ? component.load() : loadEngine(component.engine, component.ready)).then(
       function () {
         unmounted.delete(root);
         component.mount(root);
@@ -395,10 +395,12 @@
   }
 
   // The hosts a click-to-load map may contact: light and dark tiles alike, with
-  // `{s}` shown as `*` because the request rotates through every subdomain.
+  // `{s}` shown as `*` because the request rotates through every subdomain,
+  // or the one host a Protomaps basemap reads its vector tiles from.
   function tileHosts(site) {
     var hosts = [];
-    [site && site.tiles, site && site.darkTiles].forEach(function (template) {
+    var protomaps = site && site.protomaps;
+    [site && site.tiles, site && site.darkTiles, protomaps && protomaps.url].forEach(function (template) {
       if (!template) return;
       try {
         var host = new URL(template.replace(/\{s\}/g, '*')).host.replace(/%2a/gi, '*');
@@ -470,11 +472,16 @@
     var data = configOf(root, '[data-td-map-source]');
     var site = configOf(document, '[data-td-map-config]');
     var canvas = root.querySelector('[data-td-map-canvas]');
-    if (!L || !data || !site || !site.tiles || !canvas) return;
+    // A Protomaps basemap is one vector source drawn in a light and a dark
+    // flavor; protomaps-leaflet renders it on Leaflet's canvas grid.
+    var vector = site && site.protomaps && site.protomaps.url ? site.protomaps : null;
+    if (vector && !(window.protomapsL && typeof window.protomapsL.leafletLayer === 'function')) return;
+    if (!L || !data || !site || !(site.tiles || vector) || !canvas) return;
     var places = Array.isArray(data.places) ? data.places : [];
     if (!places.length) return;
     canvas.hidden = false;
-    if (!site.darkTiles && typeof canvas.setAttribute === 'function') {
+    var hasDark = vector ? !!vector.darkFlavor : !!site.darkTiles;
+    if (!hasDark && typeof canvas.setAttribute === 'function') {
       canvas.setAttribute('data-td-map-light-tiles', '');
     }
     var reduced = !!(
@@ -543,34 +550,78 @@
         if (typeof map.remove === 'function') map.remove();
       }, 0);
     }
+    // protomaps-leaflet logs a failed vector tile and still paints the
+    // flavor's background, so Leaflet sees no tile error. Count the source's
+    // answers instead; an aborted request (a zoom moved on) is neither.
+    function countVectorTiles(current, counts) {
+      var views = current && current.views;
+      if (!views || typeof views.forEach !== 'function') return;
+      views.forEach(function (view) {
+        var get = view && view.getDisplayTile;
+        if (typeof get !== 'function') return;
+        view.getDisplayTile = function () {
+          return get.apply(view, arguments).then(
+            function (value) {
+              counts.loaded += 1;
+              return value;
+            },
+            function (error) {
+              if (!error || error.name !== 'AbortError') counts.failed += 1;
+              throw error;
+            },
+          );
+        };
+      });
+    }
     function tiles() {
       if (hidden) return;
-      var dark = currentTheme() === 'dark' && !!site.darkTiles && !darkFailed;
-      var nextUrl = dark ? site.darkTiles : site.tiles;
+      var dark = currentTheme() === 'dark' && hasDark && !darkFailed;
+      var nextUrl = vector
+        ? dark
+          ? vector.darkFlavor
+          : vector.flavor || 'light'
+        : dark
+          ? site.darkTiles
+          : site.tiles;
       if (layer && nextUrl === currentUrl) return;
       if (layer) map.removeLayer(layer);
       currentUrl = nextUrl;
-      var tileOpts = { maxZoom: site.maxZoom || 19 };
-      if (site.subdomains) tileOpts.subdomains = site.subdomains;
-      var loaded = 0;
-      var failed = 0;
-      var current = L.tileLayer(nextUrl, tileOpts);
+      var counts = { loaded: 0, failed: 0 };
+      var current;
+      if (vector) {
+        current = window.protomapsL.leafletLayer({
+          url: vector.url,
+          flavor: nextUrl,
+          lang: vector.lang || 'en',
+          maxDataZoom: vector.maxDataZoom || 15,
+          maxZoom: site.maxZoom || 19,
+          // The map's own control carries the site's attribution.
+          attribution: '',
+        });
+        countVectorTiles(current, counts);
+      } else {
+        var tileOpts = { maxZoom: site.maxZoom || 19 };
+        if (site.subdomains) tileOpts.subdomains = site.subdomains;
+        current = L.tileLayer(nextUrl, tileOpts);
+      }
       layer = current;
       if (typeof current.on === 'function') {
-        current.on('tileload', function () {
-          loaded += 1;
-        });
-        current.on('tileerror', function () {
-          failed += 1;
-        });
+        if (!vector) {
+          current.on('tileload', function () {
+            counts.loaded += 1;
+          });
+          current.on('tileerror', function () {
+            counts.failed += 1;
+          });
+        }
         current.on('load', function () {
-          if (!hidden && current === layer && loaded === 0 && failed > 0) layerFailed(dark);
+          if (!hidden && current === layer && counts.loaded === 0 && counts.failed > 0) layerFailed(dark);
         });
       }
       current.addTo(map);
     }
     tiles();
-    if (site.darkTiles) watchTheme(tiles);
+    if (hasDark) watchTheme(tiles);
     var points = [];
     var markers = [];
     places.forEach(function (place, index) {
@@ -766,14 +817,27 @@
     var mapSite = configOf(document, '[data-td-map-config]');
     var mapClickOnly = !!(mapSite && mapSite.loading === 'click');
     var mapHost = mapClickOnly ? tileHosts(mapSite).join(', ') : '';
+    var mapVector = !!(mapSite && mapSite.protomaps && mapSite.protomaps.url);
+    function leafletReady() {
+      return !!window.L;
+    }
+    function protomapsReady() {
+      return !!window.protomapsL;
+    }
     document.querySelectorAll('[data-td-map]').forEach(function (root) {
       var component = {
         engine: 'leaflet',
-        ready: function () {
-          return !!window.L;
-        },
+        ready: leafletReady,
         mount: initMap,
       };
+      // protomaps-leaflet extends Leaflet's grid layer, so it loads second.
+      if (mapVector) {
+        component.load = function () {
+          return loadEngine('leaflet', leafletReady).then(function () {
+            return loadEngine('protomaps', protomapsReady);
+          });
+        };
+      }
       if (mapClickOnly) {
         var canvas = root.querySelector('[data-td-map-canvas]');
         if (!canvas || typeof root.insertBefore !== 'function') return;

@@ -282,6 +282,17 @@ def build(check_params) -> dict[str, str]:
     map_props["loading"]["enum"] = re.findall(r'"([a-z]+)"', map_loading[1])
     map_props["max_zoom"]["minimum"] = int(map_zoom[1])
     map_props["max_zoom"]["maximum"] = int(map_zoom[2])
+    map_flavors = re.search(r'\$flavors\s*:=\s*slice((?:\s+"[a-z]+")+)', map_resolver)
+    map_data_zoom = re.search(
+        r'max_data_zoom".*?\(ge\s+\(int\s+\$raw\)\s+(\d+)\)\s+\(le\s+\(int\s+\$raw\)\s+(\d+)\)',
+        map_resolver, re.S)
+    if not (map_flavors and map_data_zoom):
+        raise SystemExit("map-config resolver has no Protomaps flavor slice or max_data_zoom bounds")
+    protomaps_props = map_props["protomaps"]["properties"]
+    for key in ("flavor", "dark_flavor"):
+        protomaps_props[key]["enum"] = re.findall(r'"([a-z]+)"', map_flavors[1])
+    protomaps_props["max_data_zoom"]["minimum"] = int(map_data_zoom[1])
+    protomaps_props["max_data_zoom"]["maximum"] = int(map_data_zoom[2])
 
     for key, reason in FRONT_SCHEMA_EXCLUDES.items():
         if key not in page_keys:

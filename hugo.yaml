@@ -44,6 +44,11 @@ params:
   # `attribution_url` links the attribution text, `subdomains` overrides Leaflet's
   # default "abc" when `tiles` uses `{s}`, and `loading` is `lazy` (viewport) or
   # `click` (button before any tile request). The theme names no tile service.
+  # `protomaps.url` draws a vector basemap instead of `tiles`: an https://
+  # PMTiles archive (path ending in .pmtiles) or a {z}/{x}/{y} vector-tile
+  # template, such as the Protomaps API. `flavor` and `dark_flavor` are light,
+  # dark, white, grayscale or black; `lang` picks label names (blank: the site
+  # language); `max_data_zoom` is the deepest zoom the tiles hold.
   map:
     enable: false
     tiles: ""
@@ -53,6 +58,12 @@ params:
     subdomains: ""
     max_zoom: 19
     loading: lazy # lazy | click
+    protomaps:
+      url: ""
+      flavor: light # light | dark | white | grayscale | black
+      dark_flavor: dark
+      lang: ""
+      max_data_zoom: 15
   print:
     toc: true # section print views start with a table of contents
     section_break_wordcount: 50 # pages longer than this start a new print page

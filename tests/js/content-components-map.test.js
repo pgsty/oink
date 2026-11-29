@@ -8,7 +8,9 @@
 // dragging until a mouse or pen enters, reduced motion disables animations,
 // keyboard-opened popups take and return focus, click-to-load defers engine
 // loading until clicked and focuses the map it loads, and hidden containers
-// frame once visible.
+// frame once visible. A Protomaps basemap draws through protomaps-leaflet in
+// its light and dark flavors, loads after Leaflet, and counts failed vector
+// tiles itself because the renderer never reports them to Leaflet.
 // Rendered tiles belong to the documentation site's browser suite.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -314,6 +316,34 @@ function mount(source, opts = {}) {
   const docListeners = new Map();
   const requests = [];
   const L = opts.preload === false ? null : stubLeaflet(calls, { touch: !!opts.touch });
+  const vectorLayers = [];
+  const protomapsL =
+    opts.preload === false || !opts.vector
+      ? null
+      : {
+          leafletLayer(options) {
+            calls.push(['vector', options]);
+            const listeners = new Map();
+            const view = { getDisplayTile: opts.vectorTile || (() => Promise.resolve([])) };
+            const layer = {
+              options,
+              views: new Map([['', view]]),
+              view,
+              on(name, fn) {
+                const list = listeners.get(name) || [];
+                list.push(fn);
+                listeners.set(name, list);
+                return layer;
+              },
+              fire(name) {
+                (listeners.get(name) || []).forEach((fn) => fn({}));
+              },
+              addTo: () => layer,
+            };
+            vectorLayers.push(layer);
+            return layer;
+          },
+        };
 
   const document = {
     readyState: opts.readyState,
@@ -326,7 +356,9 @@ function mount(source, opts = {}) {
     },
     createElement: element,
     querySelector(selector) {
-      if (selector === '[data-td-component-engines]') return { textContent: '{"leaflet":{"src":"/l.js"}}' };
+      if (selector === '[data-td-component-engines]') {
+        return { textContent: '{"leaflet":{"src":"/l.js"},"protomaps":{"src":"/p.js"}}' };
+      }
       if (selector === '[data-td-map-config]') return { textContent: JSON.stringify(site) };
       return null;
     },
@@ -339,6 +371,7 @@ function mount(source, opts = {}) {
   };
   const window = {
     L,
+    protomapsL,
     addEventListener() {},
     matchMedia: (query) => ({
       matches: query === '(prefers-reduced-motion: reduce)' ? !!opts.reducedMotion : false,
@@ -384,7 +417,9 @@ function mount(source, opts = {}) {
     listItems,
     root,
     L,
+    vectorLayers,
     requests,
+    window,
     observed: () => observed,
     setTheme(next) {
       theme = next;
@@ -765,4 +800,88 @@ test('multiple places with explicit zoom call setView once and validate popup li
   const popups = page.calls.filter((call) => call[0] === 'popup');
   assert.equal(popups[0][2], '<a href="https://example.org/place" rel="external">External</a>');
   assert.equal(popups[1][2], '<strong>Unsafe</strong>', 'unsafe href and thumb are both dropped');
+});
+
+const VECTOR = {
+  url: 'https://tiles.example.org/world.pmtiles',
+  flavor: 'light',
+  darkFlavor: 'dark',
+  lang: 'ja',
+  maxDataZoom: 15,
+};
+const ONE_PLACE = { places: [{ name: 'A', lat: 35, lng: 135, text: '', thumb: '', href: '' }], route: false, zoom: 0 };
+
+test('a Protomaps basemap draws vector flavors instead of raster tiles and follows the theme', async () => {
+  const page = mount(ONE_PLACE, { vector: true, site: { tiles: '', protomaps: VECTOR } });
+  await page.due();
+  assert.equal(page.canvas.hidden, false);
+  assert.equal(page.calls.some((call) => call[0] === 'tiles'), false, 'no raster layer');
+  assert.equal(page.canvas.hasAttribute('data-td-map-light-tiles'), false, 'the dark flavor is its own look');
+  const first = page.calls.find((call) => call[0] === 'vector')[1];
+  assert.equal(
+    JSON.stringify(first),
+    JSON.stringify({
+      url: 'https://tiles.example.org/world.pmtiles',
+      flavor: 'light',
+      lang: 'ja',
+      maxDataZoom: 15,
+      maxZoom: 19,
+      attribution: '',
+    }),
+  );
+  assert.deepEqual(page.calls.find((call) => call[0] === 'attribution'), ['attribution', '&lt;b&gt;© Example&lt;/b&gt;']);
+  page.setTheme('dark');
+  const vectors = page.calls.filter((call) => call[0] === 'vector');
+  assert.equal(vectors.length, 2);
+  assert.equal(vectors[1][1].flavor, 'dark');
+  page.setTheme('dark');
+  assert.equal(page.calls.filter((call) => call[0] === 'vector').length, 2, 'the same flavor is not redrawn');
+});
+
+test('a Protomaps basemap without a dark flavor keeps its light look and marks it', async () => {
+  const page = mount(ONE_PLACE, { vector: true, theme: 'dark', site: { tiles: '', protomaps: { ...VECTOR, darkFlavor: '' } } });
+  await page.due();
+  assert.equal(page.canvas.hasAttribute('data-td-map-light-tiles'), true);
+  assert.equal(page.calls.find((call) => call[0] === 'vector')[1].flavor, 'light');
+});
+
+test('failing vector tiles hide the canvas; aborted requests do not count', async () => {
+  const aborted = mount(ONE_PLACE, {
+    vector: true,
+    site: { tiles: '', protomaps: { ...VECTOR, darkFlavor: '' } },
+    vectorTile: () => Promise.reject(Object.assign(new Error('zoom moved'), { name: 'AbortError' })),
+  });
+  await aborted.due();
+  await aborted.vectorLayers[0].view.getDisplayTile().catch(() => {});
+  aborted.vectorLayers[0].fire('load');
+  assert.equal(aborted.canvas.hidden, false, 'an aborted tile is not a failure');
+
+  const page = mount(ONE_PLACE, {
+    vector: true,
+    site: { tiles: '', protomaps: { ...VECTOR, darkFlavor: '' } },
+    vectorTile: () => Promise.reject(new Error('404')),
+  });
+  await page.due();
+  const layer = page.vectorLayers[0];
+  await layer.view.getDisplayTile().catch(() => {});
+  await layer.view.getDisplayTile().catch(() => {});
+  layer.fire('load');
+  assert.equal(page.canvas.hidden, true);
+  await page.tick();
+  assert.deepEqual(page.calls.filter((call) => call[0] === 'mapRemove'), [['mapRemove', false]]);
+});
+
+test('click-to-load names the Protomaps host and loads its renderer after Leaflet', async () => {
+  const page = mount(ONE_PLACE, {
+    preload: false,
+    site: { loading: 'click', tiles: '', protomaps: { ...VECTOR, url: 'https://api.example.org/tiles/v4/{z}/{x}/{y}.mvt' } },
+  });
+  const button = page.root.children.find((child) => child.tag === 'button');
+  assert.equal(button.textContent, 'Karte laden (\u2066api.example.org\u2069)');
+  button.dispatch('click');
+  assert.deepEqual(page.requests.map((script) => script.src), ['/l.js'], 'Leaflet first');
+  page.window.L = stubLeaflet(page.calls);
+  page.requests[0].onload();
+  await page.settle();
+  assert.deepEqual(page.requests.map((script) => script.src), ['/l.js', '/p.js']);
 });

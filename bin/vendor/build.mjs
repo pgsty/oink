@@ -19,6 +19,12 @@ export { mathContent, remarkMath } from '@markmap/plugin-math';`, resolveDir: pr
     stdin: { contents: `export { deflateRaw } from 'pako';`, resolveDir: process.cwd() },
     format: 'iife', globalName: 'pako', outfile: 'out/pako/pako_deflate.min.js',
   }],
+  // Leaflet stays the page's own global `L`; protomaps-leaflet reads it only
+  // when a layer is created, so the bundle imports nothing from it.
+  ['protomaps-leaflet', {
+    stdin: { contents: `export { leafletLayer } from 'protomaps-leaflet';`, resolveDir: process.cwd() },
+    format: 'iife', globalName: 'protomapsL', outfile: 'out/protomaps-leaflet/protomaps-leaflet.min.js',
+  }],
   ['external-svg-loader', {
     entryPoints: ['node_modules/external-svg-loader/svg-loader.js'],
     format: 'iife', outfile: 'out/external-svg-loader/svg-loader.min.js',

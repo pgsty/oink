@@ -90,14 +90,8 @@
   (resources.Get "js/clipboard.js")
   (resources.Get "js/surface-coordinator.js")
   (resources.Get "js/action-registry.js")
-  (resources.Get "js/page-actions.js")
-  | resources.Concat "js/actions.js" -}}
-{{ if hugo.IsProduction -}}
-  {{ $actions = $actions | minify | fingerprint -}}
-  <script src="{{ $actions.RelPermalink }}" integrity="{{ $actions.Data.Integrity }}" crossorigin="anonymous"></script>
-{{ else -}}
-  <script src="{{ $actions.RelPermalink }}"></script>
-{{ end -}}
+  (resources.Get "js/page-actions.js") -}}
+{{ partialCached "script-resource.html" (dict "target" "js/actions.js" "members" $actions) .Site.BaseURL "js/actions.js" }}
 {{ if $interactiveOutput -}}
   {{ if or $hasKeyboardNav $localSearch -}}
   <label class="td-shortcut-preference d-print-none" data-td-shortcut-preference="{{ (urls.Parse .Site.BaseURL).EscapedPath }}" hidden><input type="checkbox" checked> {{ T "ui_single_key_shortcuts" }}</label>
@@ -106,14 +100,8 @@
     (resources.Get "js/base.js")
     (resources.Get "js/navbar-menu.js")
     (resources.Get "js/sidebar-state.js")
-    (resources.Get "js/sidebar-nav.js")
-    | resources.Concat "js/core.js" -}}
-  {{ if hugo.IsProduction -}}
-    {{ $core = $core | minify | fingerprint -}}
-    <script src="{{ $core.RelPermalink }}" integrity="{{ $core.Data.Integrity }}" crossorigin="anonymous"></script>
-  {{ else -}}
-    <script src="{{ $core.RelPermalink }}"></script>
-  {{ end -}}
+    (resources.Get "js/sidebar-nav.js") -}}
+  {{ partialCached "script-resource.html" (dict "target" "js/core.js" "members" $core) .Site.BaseURL "js/core.js" }}
 {{ end -}}
 
 {{/* Optional first-party runtimes publish as stable capability chunks. Page

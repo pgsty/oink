@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bin"))
 SPEC = importlib.util.spec_from_file_location("book_pdf", ROOT / "bin/book-pdf.py")
 pdf = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pdf)
@@ -54,6 +55,55 @@ class PublicationSafety(unittest.TestCase):
         if CHROME:
             command += ["--chrome", CHROME]
         return subprocess.run(command, capture_output=True, text=True, timeout=30)
+
+    def test_encoded_deployment_prefix_matches_hugo_print_route(self):
+        self.document.write_text("print document")
+        base = "/%E4%B9%A6"
+        manifest = {"baseURL": f"https://example.org{base}/", "book": {"print": "/书/"}}
+        document, route, prefix = pdf.print_document(self.public, manifest)
+        self.assertEqual((document, route, prefix), (self.document.resolve(), "/书/", base))
+        self.assertEqual(pdf.public_file(self.public, base + "/index.html", base), self.document.resolve())
+        origin = self.serve(partial(pdf.QuietHandler, directory=str(self.public), base_path=base))
+        with urlopen(origin + base + "/") as response:
+            self.assertEqual(response.read(), b"print document")
+        resource = self.public / "100% #1.txt"
+        resource.write_text("resource")
+        encoded = base + "/100%25%20%231.txt"
+        self.assertEqual(pdf.public_file(self.public, encoded, base), resource.resolve())
+        with urlopen(origin + encoded) as response:
+            self.assertEqual(response.read(), b"resource")
+
+    def test_manifest_accepts_pdf_pages_without_chapter_ids(self):
+        manifest = json.loads(self.manifest.read_text())
+        manifest["pages"] = [{"title": "Chapter"}]
+        self.manifest.write_text(json.dumps(manifest))
+        self.assertEqual(pdf.load_manifest(self.manifest, epub=False), manifest)
+        with self.assertRaisesRegex(ValueError, "invalid page"):
+            pdf.load_manifest(self.manifest, epub=True)
+        manifest["pages"] = [None]
+        self.manifest.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "invalid page"):
+            pdf.load_manifest(self.manifest, epub=False)
+        manifest["pages"] = [{}]
+        manifest["baseURL"] = "https:///books/"
+        self.manifest.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "absolute HTTP"):
+            pdf.load_manifest(self.manifest, epub=False)
+
+    def test_epub_packager_and_checker_agree_on_page_fields(self):
+        manifest = json.loads(self.manifest.read_text())
+        for field, value in (("path", None), ("path", " "), ("aggregateId", ["chapter"]),
+                             ("targets", [{}]), ("headings", [{}])):
+            with self.subTest(field=field, value=value):
+                manifest["pages"] = [{"path": "/chapter", "aggregateId": "chapter", field: value}]
+                self.manifest.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, field):
+                    pdf.load_manifest(self.manifest, epub=True)
+                result = subprocess.run([sys.executable, str(ROOT / "bin/check-book-epub.py"),
+                    str(self.root / "book.epub"), "--manifest", str(self.manifest)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(field, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
 
     def test_refresh_is_rejected_even_with_remote_opt_in(self):
         for attributes in ('http-equiv="REFRESH"', 'http-equiv="refresh" http-equiv="ignored"'):

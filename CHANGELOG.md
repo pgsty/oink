@@ -12,6 +12,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   to enabled across the keyboard runtime, shortcut hints and browsing history.
   An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
 
+- Book publication resolves percent-encoded deployment prefixes in both
+  formats and reports invalid page records and missing base URL hosts.
+
 ## [1.8.0] — 2026-11-28
 
 Paper looks as it did in 1.6.0 again. Its 1.7.0 refresh grows into a preset

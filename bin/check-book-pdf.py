@@ -12,6 +12,8 @@ import subprocess
 import sys
 import unicodedata
 
+from book_publication import manifest_pages
+
 
 def normalized_text(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).split())
@@ -28,10 +30,10 @@ def main() -> int:
     errors: list[str] = []
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        pages = manifest.get("pages", [])
-        if manifest.get("schemaVersion") != 1 or not isinstance(pages, list) or not pages:
+        pages = manifest_pages(manifest, epub=False)
+        if manifest.get("schemaVersion") != 1:
             errors.append("BookManifest schemaVersion/pages are invalid")
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:
         print(f"PDF validation failed: cannot read BookManifest: {error}", file=sys.stderr)
         return 1
 

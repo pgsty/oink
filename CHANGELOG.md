@@ -15,6 +15,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 - Book publication resolves percent-encoded deployment prefixes in both
   formats and reports invalid page records and missing base URL hosts.
 
+- Migration checks explicit file selections for a Markdown suffix, checks
+  discovered files against the site boundary, and deduplicates overlapping paths.
+
 ## [1.8.0] — 2026-11-28
 
 Paper looks as it did in 1.6.0 again. Its 1.7.0 refresh grows into a preset

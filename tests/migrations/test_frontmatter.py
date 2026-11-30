@@ -965,6 +965,44 @@ class FrontMatterCliCase(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertIn("no Markdown content files", result.stderr)
 
+    def test_target_selection_uses_markdown_and_deduplicates_overlapping_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content = site / "content"
+            content.mkdir(parents=True)
+            config = content / "settings.yaml"
+            page = content / "legacy.md"
+            original = "---\nhide_feedback: true\n---\nBody\n"
+            for path in (config, page):
+                path.write_text(original)
+            args = [sys.executable, str(CLI), "migrate", "--site", str(site), "--write", "--paths"]
+            result = subprocess.run([*args, "content", "content/settings.yaml"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("not a Markdown file", result.stderr)
+            self.assertEqual(config.read_text(), original)
+            self.assertEqual(page.read_text(), original)
+            result = subprocess.run([*args, "content", "content/legacy.md"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("files scanned: 1", result.stdout)
+            self.assertIn("feedback: false", page.read_text())
+            self.assertEqual(config.read_text(), original)
+
+    def test_discovered_markdown_must_resolve_within_the_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content = site / "content"
+            content.mkdir(parents=True)
+            outside = Path(tmp) / "other.md"
+            outside.write_text("Unrelated document")
+            (content / "linked.md").symlink_to(outside)
+            for args in (["report", "--sites", str(site)], ["migrate", "--site", str(site), "--write"],
+                         ["check", "--site", str(site)]):
+                result = subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("outside the site", result.stderr)
+            self.assertTrue((content / "linked.md").is_symlink())
+            self.assertEqual(outside.read_text(), "Unrelated document")
+
     def test_check_fails_on_non_utf8_content(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp) / "site"

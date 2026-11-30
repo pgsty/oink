@@ -13,7 +13,7 @@ import tempfile
 
 from .base import Finding
 from .report import build_report, render_markdown
-from .site import FileOutcome, content_files, process_site, read_text, residual_findings, validate_scan_targets
+from .site import FileOutcome, process_site, read_text, residual_findings, scan_files
 
 
 def atomic_write(path: Path, text: str) -> None:
@@ -79,13 +79,13 @@ def print_diff(outcome: FileOutcome, limit: int) -> None:
 # ------------------------------------------------------------------- commands
 def cmd_migrate(args: argparse.Namespace) -> int:
     site = args.site.resolve()
-    target_errors = validate_scan_targets(site, args.paths)
+    files, target_errors = scan_files(site, args.paths)
     if target_errors:
         for error in target_errors:
             print(error, file=sys.stderr)
         return 2
     only = args.only.split(",") if args.only else None
-    outcomes = process_site(site, only, args.paths)
+    outcomes = process_site(site, only, files)
     changed = [o for o in outcomes if o.changed]
     totals: Counter = Counter()
     for outcome in outcomes:
@@ -131,14 +131,14 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
 def cmd_check(args: argparse.Namespace) -> int:
     site = args.site.resolve()
-    target_errors = validate_scan_targets(site, args.paths)
+    files, target_errors = scan_files(site, args.paths)
     if target_errors:
         for error in target_errors:
             print(error, file=sys.stderr)
         return 2
     findings: list[Finding] = []
     errors: list[str] = []
-    for path in content_files(site, args.paths):
+    for path in files:
         try:
             text = read_text(path)
         except OSError as exc:
@@ -160,8 +160,12 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    sites = [p.resolve() for p in args.sites]
-    target_errors = [error for site in sites for error in validate_scan_targets(site)]
+    sites = {}
+    target_errors = []
+    for path in args.sites:
+        site = path.resolve()
+        sites[site], errors = scan_files(site)
+        target_errors.extend(errors)
     if target_errors:
         for error in target_errors:
             print(error, file=sys.stderr)

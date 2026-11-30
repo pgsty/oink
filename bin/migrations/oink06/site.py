@@ -40,42 +40,33 @@ def content_dir(site: Path) -> str:
     return "content"
 
 
-def content_files(site: Path, paths: list[str] | None = None) -> list[Path]:
-    roots = [site / p for p in paths] if paths else [site / content_dir(site)]
-    files: list[Path] = []
-    for root in roots:
-        if root.is_file():
-            files.append(root)
-            continue
-        if not root.is_dir():
-            continue
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
-            for name in sorted(filenames):
-                if name.endswith(CONTENT_SUFFIXES):
-                    files.append(Path(dirpath) / name)
-    return sorted(files)
-
-
-def validate_scan_targets(site: Path, paths: list[str] | None = None) -> list[str]:
-    """Return fail-closed target errors before a report/check/migration run."""
-
+def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], list[str]]:
+    """Select each Markdown source once and report target errors before writing."""
     if not site.is_dir():
-        return [f"site directory not found: {site}"]
+        return [], [f"site directory not found: {site}"]
     roots = [site / p for p in paths] if paths else [site / content_dir(site)]
-    errors: list[str] = []
+    files: set[Path] = set()
+    errors = []
     for root in roots:
-        resolved = root.resolve()
-        try:
-            resolved.relative_to(site)
-        except ValueError:
+        if not root.is_relative_to(site) or not root.resolve().is_relative_to(site):
             errors.append(f"scan target is outside the site: {root}")
-            continue
-        if not resolved.exists():
+        elif root.is_dir():
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+                files.update(Path(dirpath) / name for name in filenames if name.endswith(CONTENT_SUFFIXES))
+        elif not root.is_file():
             errors.append(f"scan target not found: {root}")
-    if not errors and not content_files(site, paths):
+        elif not root.name.endswith(CONTENT_SUFFIXES):
+            errors.append(f"scan target is not a Markdown file: {root}")
+        else:
+            files.add(root)
+    selected = sorted(files)
+    for path in selected:
+        if not path.resolve().is_relative_to(site):
+            errors.append(f"scan target is outside the site: {path}")
+    if not errors and not selected:
         errors.append(f"no Markdown content files found under {', '.join(str(root) for root in roots)}")
-    return errors
+    return selected, errors
 
 
 def read_text(path: Path) -> str | None:
@@ -111,10 +102,10 @@ def migrate_text(rel: str, text: str, classes: list[type]) -> tuple[str, Counter
     return current, counts, findings
 
 
-def process_site(site: Path, only: list[str] | None, paths: list[str] | None = None) -> list[FileOutcome]:
+def process_site(site: Path, only: list[str] | None, files: list[Path]) -> list[FileOutcome]:
     classes = load(only)
     outcomes: list[FileOutcome] = []
-    for path in content_files(site, paths):
+    for path in files:
         rel = str(path.relative_to(site))
         outcome = FileOutcome(path, rel)
         try:

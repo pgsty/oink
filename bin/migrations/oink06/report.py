@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 import datetime as dt
 from pathlib import Path
 
-from .cli import process_site, residual_findings
+from .site import process_site, residual_findings
 from .transforms import load
 
 MAX_FINDINGS_PER_REASON = 40

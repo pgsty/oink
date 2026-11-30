@@ -16,7 +16,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin" / "migrations"))
 
-from oink06.cli import migrate_text, residual_findings  # noqa: E402
+from oink06.site import migrate_text, residual_findings  # noqa: E402
 from oink06.transforms import load  # noqa: E402
 
 CLI = ROOT / "bin" / "migrations" / "oink06.py"
@@ -933,6 +933,13 @@ class FrontMatterCase(unittest.TestCase):
 
 
 class FrontMatterCliCase(unittest.TestCase):
+    def test_report_import_does_not_load_command_line(self):
+        result = subprocess.run(
+            [sys.executable, "-c", "import sys; import oink06.report; assert 'oink06.cli' not in sys.modules"],
+            cwd=CLI.parent, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_check_and_report_fail_closed_on_missing_or_empty_sites(self):
         with tempfile.TemporaryDirectory() as tmp:
             missing = Path(tmp) / "missing"

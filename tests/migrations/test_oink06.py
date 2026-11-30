@@ -854,6 +854,51 @@ class TransformationCase(unittest.TestCase):
             ["gallery"],
         )
 
+    def test_marker_on_child_list_preserves_parent_and_siblings(self):
+        for name, item in (("gallery", "![A](a.png)"), ("filetree", "a.txt")):
+            row = item if name == "gallery" else "- " + item
+            for indent in ("  ", "    "):
+                with self.subTest(name=name, indent=indent):
+                    before = f"- Parent\n{indent}- {item}\n{indent}{{.{name}}}\n- Sibling\n"
+                    after = f"- Parent\n{indent}```{name}\n{indent}{row}\n{indent}```\n- Sibling\n"
+                    counts, _ = self.assertMigrates(before, after, [name])
+                    self.assertEqual(counts[f"{name}.list"], 1)
+
+    def test_marked_lists_leave_ambiguous_blocks_intact(self):
+        for name, item in (("gallery", "![Photo](a.png)"), ("filetree", "src/")):
+            marker = "{." + name + "}"
+            for body in (
+                f"* {item}\n- {item}\n{marker}",
+                f"- {item}\n\n- {item}\n{marker}",
+                f"- {item}\ncontinuation\n- {item}\n{marker}",
+                f"    - {item}\n    {marker}",
+                f"- {item}\n\n  > a quote\n  > continued\n\n- {item}\n{marker}",
+                f"- {item}\n  > a quote\n| lazy continuation\n\n- {item}\n{marker}",
+                f"- {item}\n<span>continued</span>\n\n- {item}\n{marker}",
+                f"- {item}\n\n  ~~~text\n  - example\n  ~~~\n\n- {item}\n{marker}",
+                f"- parent\n  - {item}\n\n    second paragraph\n  - {item}\n  {marker}",
+                f"- {item}\n\n-\n\n- {item}\n{marker}",
+                f"    - code\n      - {item}\n      {marker}",
+                f"- parent\n  - {item}\n    {marker}",
+                f"- {item}\n      - {item}\n{marker}",
+            ):
+                with self.subTest(name=name, body=body):
+                    source = "Intro.\n\n" + body + "\n"
+                    counts, found = self.assertMigrates(source, source, [name], findings=1)
+                    self.assertFalse(counts)
+                    self.assertEqual(found[0].line, len(source.splitlines()))
+
+    def test_marked_list_after_separate_block_converts(self):
+        for name, item in (("gallery", "![A](a.png)"), ("filetree", "a.txt")):
+            row = item if name == "gallery" else "- " + item
+            for boundary in ("Independent paragraph.", "# Heading", "~~~text\n- example\n~~~"):
+                prefix = f"- Earlier list\n\n{boundary}\n\n"
+                with self.subTest(name=name, boundary=boundary):
+                    self.assertMigrates(
+                        prefix + f"- {item}\n{{.{name}}}\n",
+                        prefix + f"```{name}\n{row}\n```\n", [name],
+                    )
+
     def test_gallery_list_without_alt_is_reported(self):
         source = """\
             - ![](a.webp) — no alt

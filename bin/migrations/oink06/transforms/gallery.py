@@ -24,8 +24,6 @@ from ..base import Result, Transformation, ensure_blank_around
 from ..scanner import Document, Tag
 
 
-MARKER_RE = re.compile(r"^[ \t]*\{\.gallery\}[ \t]*$")
-LIST_ITEM_RE = re.compile(r"^(?P<indent>[ \t]*)[-*+][ \t]+(?P<text>\S.*)$")
 IMAGE_RE = re.compile(r"^!\[(?P<alt>[^\]]*)\]\((?P<src>[^)\s]+)\)(?P<rest>.*)$")
 
 
@@ -55,8 +53,9 @@ class GalleryTransformation(Transformation):
                 continue
             if self._convert(path, doc, result, open_tag, close_tag):
                 changed = True
-        if self._convert_lists(path, doc, result):
-            changed = True
+        for marker, items in self.marked_lists(path, doc, result):
+            if self._convert_list(path, doc, result, marker, items):
+                changed = True
         if changed:
             result.text = doc.render()
 
@@ -113,32 +112,11 @@ class GalleryTransformation(Transformation):
         return True
 
     # --- interim {.gallery} list form -------------------------------------
-    def _convert_lists(self, path: str, doc: Document, result: Result) -> bool:
-        markers = [i for i, line in enumerate(doc.lines) if i >= doc.front_matter_end and not doc.in_fence[i] and MARKER_RE.match(line)]
-        changed = False
-        for marker in reversed(markers):
-            if self._convert_list(path, doc, result, marker):
-                changed = True
-        return changed
-
-    def _convert_list(self, path: str, doc: Document, result: Result, marker: int) -> bool:
+    def _convert_list(
+        self, path: str, doc: Document, result: Result, marker: int, items: list[tuple[str, str]],
+    ) -> bool:
         lines = doc.lines
-        start = marker - 1
-        items: list[tuple[str, str]] = []  # (indent, text) bottom-up
-        while start >= doc.front_matter_end and lines[start].strip():
-            match = LIST_ITEM_RE.match(lines[start])
-            if not match:
-                if items and lines[start].startswith((" ", "\t")):
-                    self.note(result, path, start, self.key, "{.gallery} list item spans several lines", lines[start])
-                    return False
-                break
-            items.append((match.group("indent").replace("\t", "    "), match.group("text")))
-            start -= 1
-        start += 1
-        if not items:
-            self.note(result, path, marker, self.key, "{.gallery} marker without a list above it", lines[marker])
-            return False
-        items.reverse()
+        start = marker - len(items)
         indent = items[0][0]
         rows = []
         for line_index, (_, text) in zip(range(start, marker), items):

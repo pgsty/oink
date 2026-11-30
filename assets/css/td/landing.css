@@ -2185,7 +2185,9 @@
 }
 
 .td-landing-code-plate-section .td-landing-codeplate .highlight,
-.td-landing-code-plate-section .td-landing-codeplate .chroma {
+.td-landing-code-plate-section .td-landing-codeplate .chroma,
+.td-landing-capabilities .td-landing-codeplate .highlight,
+.td-landing-capabilities .td-landing-codeplate .chroma {
   margin: 0;
   border: 0;
   background: transparent;

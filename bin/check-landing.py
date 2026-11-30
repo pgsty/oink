@@ -372,6 +372,8 @@ INVALID_CASES = (
     ("zero-capabilities-columns", "sections:\n  - type: capabilities\n    data:\n      items:\n        - title: Bad\n          visual:\n            type: components\n            columns: 0\n            items: [{title: A, icon: fa-solid fa-star}]\n", "capabilities visual columns must be at least 1"),
     ("bad-capabilities-rules", "sections:\n  - type: capabilities\n    data:\n      items:\n        - title: Bad\n          visual:\n            type: shell\n            rules: not-a-list\n", "rules must be an array"),
     ("bad-capabilities-rule-width", "sections:\n  - type: capabilities\n    data:\n      items:\n        - title: Bad\n          visual:\n            type: shell\n            rules: ['88%', 'nope']\n", "is not a CSS length"),
+    ("capabilities-code-and-lines", "sections:\n  - type: capabilities\n    data:\n      items:\n        - title: Bad\n          visual:\n            type: code\n            lang: python\n            code: print(1)\n            lines: [{text: print(1)}]\n", "code visual requires exactly one of code or lines"),
+    ("capabilities-code-empty", "sections:\n  - type: capabilities\n    data:\n      items:\n        - title: Bad\n          visual: {type: code, title: Empty}\n", "code visual requires exactly one of code or lines"),
     ("bad-marquee-rows", "sections:\n  - type: logo-wall\n    data:\n      layout: marquee\n      rows: nope\n      items: [{title: Logo}]\n", 'marquee rows "nope" is not a whole number'),
 )
 
@@ -648,6 +650,41 @@ def check_code_focus(hugo: str) -> list[str]:
     return errors
 
 
+def check_capabilities_highlight(hugo: str) -> list[str]:
+    """A capabilities code visual with `code` goes through Chroma, as code-plate does."""
+    errors: list[str] = []
+    data = """sections:
+  - type: capabilities
+    data:
+      items:
+        - title: Python
+          visual:
+            type: code
+            title: Python
+            lang: python
+            code: |
+              import pystac
+              cat = pystac.Catalog.from_file("catalog.json")
+"""
+    with tempfile.TemporaryDirectory(prefix="td-landing-capabilities-highlight-") as temp:
+        site = Path(temp)
+        create_site(site, data)
+        result = run(hugo, site)
+        if result.returncode != 0:
+            return [f"capabilities highlight fixture failed: {result.stdout}{result.stderr}"]
+        source = (site / "public/test/index.html").read_text(encoding="utf-8")
+        module = source[source.find("td-landing-capabilities"):]
+        require('class="chroma"' in module,
+                "capabilities code visual with code was not highlighted", errors)
+        require('data-lang="python"' in module or "language-python" in module,
+                "capabilities code visual lost its language", errors)
+        require('<span class="kn">import</span>' in module,
+                "capabilities code visual lost its Chroma tokens", errors)
+        require("must not be empty" not in result.stdout + result.stderr,
+                "capabilities code visual warned on non-empty code", errors)
+    return errors
+
+
 def check_rss(hugo: str) -> list[str]:
     errors: list[str] = []
     with tempfile.TemporaryDirectory(prefix="td-landing-components-landing-rss-") as temp:
@@ -877,6 +914,7 @@ def main() -> int:
         + check_rss(args.hugo)
         + check_markdown_scopes(args.hugo)
         + check_code_focus(args.hugo)
+        + check_capabilities_highlight(args.hugo)
         + check_capabilities_preset_buttons(args.hugo)
     )
     if errors:

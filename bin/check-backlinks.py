@@ -29,14 +29,12 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from test_site import ROOT, TEST_SITE, build_fixture_public, fixture_config
+from test_site import ROOT, TEST_SITE, build_fixture_public, fixture_config, run_hugo_process
 
-BUILD_TIMEOUT = 120
 
 # page -> exact expected (href, label) entries, in order.
 EXPECTED = {
@@ -142,8 +140,8 @@ def check_invalid_config(hugo: str, errors: list[str]) -> None:
             "--config", fixture_config(override),
             "--logLevel", "warn",
         ]
-        result = subprocess.run(command, capture_output=True, text=True,
-                                check=False, timeout=BUILD_TIMEOUT)
+        result = run_hugo_process(command, capture_output=True, text=True,
+                                check=False)
         output = result.stdout + result.stderr
         expected = "params.ui.backlinks must be true or false"
         require(expected in output,

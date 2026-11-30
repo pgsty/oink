@@ -12,11 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from test_site import fixture_config
-
-
-ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = ROOT / "tests/site"
+from test_site import ROOT, TEST_SITE, fixture_config, run_hugo_process
 
 
 def require(condition: bool, message: str, errors: list[str]) -> None:
@@ -27,25 +23,6 @@ def require(condition: bool, message: str, errors: list[str]) -> None:
 def write(path: Path, source: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
-
-
-# A hard ceiling per build. A wedged Hugo subprocess once idled a CI job for
-# six hours before cancellation; the ceiling that replaced that idling did not
-# cause the failures that followed, it revealed them, because a six-hour hang
-# reads as a stuck runner while a bounded one reads as a bug. Two minutes is
-# roughly twenty times the slowest scenario build observed on a cold CI cache,
-# and it keeps a wedge cheap enough to be worth retrying.
-BUILD_TIMEOUT = 120
-
-
-def run_build(
-    command: list[str], *, env: dict[str, str]
-) -> subprocess.CompletedProcess[str]:
-    """Build with visible warnings and a finite timeout."""
-    return subprocess.run(
-        command, cwd=ROOT, capture_output=True, text=True, check=False,
-        env=env, timeout=BUILD_TIMEOUT,
-    )
 
 
 def build(
@@ -73,14 +50,16 @@ def build(
     ]
     if layout_dir is not None:
         command.extend(["--layoutDir", str(layout_dir)])
-    if source == FIXTURE:
+    if source == TEST_SITE:
         command.extend(["--config", fixture_config(*([config] if config else []))])
     elif config is not None:
         command.extend(["--config", f"{source / 'hugo.yaml'},{config}"])
     process_env = os.environ.copy()
     if env:
         process_env.update(env)
-    return run_build(command, env=process_env)
+    return run_hugo_process(
+        command, cwd=ROOT, capture_output=True, text=True, check=False, env=process_env,
+    )
 
 
 def check_example(public: Path) -> list[str]:
@@ -303,7 +282,7 @@ def check_development_robots(hugo: str) -> list[str]:
     errors: list[str] = []
     with tempfile.TemporaryDirectory(prefix="oink-components-robots-") as temp:
         public = Path(temp) / "public"
-        result = build(hugo, FIXTURE, public, environment="development")
+        result = build(hugo, TEST_SITE, public, environment="development")
         if result.returncode != 0:
             return [f"development robots fixture failed: {result.stdout}{result.stderr}"]
         source = (public / "robots.txt").read_text(encoding="utf-8")
@@ -339,7 +318,7 @@ def check_invalid_config(hugo: str) -> list[str]:
             temp_path = Path(temp)
             override = temp_path / "override.yaml"
             write(override, "params:\n  ui:\n" + value)
-            result = build(hugo, FIXTURE, temp_path / "public", config=override)
+            result = build(hugo, TEST_SITE, temp_path / "public", config=override)
             output = result.stdout + result.stderr
             require(expected in output, f"invalid {name} config did not report {expected!r}", errors)
 
@@ -350,7 +329,7 @@ def check_invalid_config(hugo: str) -> list[str]:
         temp_path = Path(temp)
         override = temp_path / "override.yaml"
         write(override, "params:\n  offline_search_on_serve: 0\n")
-        result = build(hugo, FIXTURE, temp_path / "public", config=override)
+        result = build(hugo, TEST_SITE, temp_path / "public", config=override)
         output = result.stdout + result.stderr
         expected = "params.offline_search_on_serve must be a boolean"
         require(expected in output, f"invalid offline_search_on_serve config did not report {expected!r}", errors)
@@ -562,7 +541,7 @@ def main() -> int:
     if args.public is None:
         with tempfile.TemporaryDirectory(prefix="oink-components-misc-") as temp:
             public = Path(temp) / "public"
-            result = build(args.hugo, FIXTURE, public)
+            result = build(args.hugo, TEST_SITE, public)
             if result.returncode != 0:
                 print("shared scenario fixture failed to build:")
                 print(result.stdout + result.stderr)

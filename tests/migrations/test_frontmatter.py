@@ -981,7 +981,9 @@ class FrontMatterCliCase(unittest.TestCase):
             self.assertIn("not a Markdown file", result.stderr)
             self.assertEqual(config.read_text(), original)
             self.assertEqual(page.read_text(), original)
-            result = subprocess.run([*args, "content", "content/legacy.md"], capture_output=True, text=True)
+            (content / "section").mkdir()
+            selection = ["content", "content/legacy.md", "content/section/../legacy.md"]
+            result = subprocess.run([*args, *selection], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("files scanned: 1", result.stdout)
             self.assertIn("feedback: false", page.read_text())

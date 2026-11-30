@@ -60,13 +60,18 @@ def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], 
             errors.append(f"scan target is not a Markdown file: {root}")
         else:
             files.add(root)
-    selected = sorted(files)
-    for path in selected:
-        if not path.resolve().is_relative_to(site):
+    # An atomic rewrite replaces the directory entry, including a final symlink.
+    # Resolve its parent to identify aliases without changing which entry is written.
+    selected = {}
+    for path in sorted(files):
+        entry = path.parent.resolve() / path.name
+        if not entry.is_relative_to(site) or not entry.resolve().is_relative_to(site):
             errors.append(f"scan target is outside the site: {path}")
+        else:
+            selected.setdefault(entry, path)
     if not errors and not selected:
         errors.append(f"no Markdown content files found under {', '.join(str(root) for root in roots)}")
-    return selected, errors
+    return list(selected.values()), errors
 
 
 def read_text(path: Path) -> str | None:

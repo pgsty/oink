@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 from html import unescape
 import json
 import re
@@ -11,14 +10,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
-from runtime_assets import referenced_chunks
-from test_site import theme_warnings
+from action_fixture import action_config, build_action_site, manifest_from
+from navigation_fixture import LANGUAGES
+from runtime_assets import required_chunk_sources
+from test_site import ROOT, theme_warnings
 
 
-ROOT = Path(__file__).resolve().parents[1]
-ACTIONS_SCRIPT = ROOT / "bin" / "check-actions.py"
 
 
 def require(condition: bool, message: str) -> None:
@@ -26,48 +24,28 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def load_actions() -> Any:
-    spec = importlib.util.spec_from_file_location("actions_check", ACTIONS_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load action fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def referenced_bundles(output: Path, html: str) -> list[str]:
-    chunks = referenced_chunks(output, html)
-    for item in chunks:
-        require(item.path.is_file(), f"referenced Palette chunk is missing: {item.src}")
-    require(chunks, "page references no runtime chunks")
-    return [item.path.read_text(encoding="utf-8") for item in chunks]
-
-
 def main() -> int:
     try:
-        actions = load_actions()
-        helper = actions.load_contract_module()
         with tempfile.TemporaryDirectory(prefix="oink-palette-") as temporary:
             workspace = Path(temporary)
             for deployment, subpath, prefix in (
                 ("root", False, "/"),
                 ("subpath", True, "/preview/"),
             ):
-                output, log = actions.build(
-                    helper,
+                output, log = build_action_site(
                     workspace,
                     f"palette-{deployment}",
-                    actions.action_config(helper, subpath),
+                    action_config(subpath),
                 )
                 require(
                     all("invalid search_boost" in line for line in theme_warnings(log)),
                     f"{deployment} Palette fixture emitted an unrelated warning",
                 )
-                for lang in helper.LANGUAGES:
+                for lang in LANGUAGES:
                     html = (output / lang / "docs" / "guides" / "tutorial" / "index.html").read_text(
                         encoding="utf-8"
                     )
-                    manifest = actions.manifest_from(html)
+                    manifest = manifest_from(html)
                     quick = manifest.get("quickLinks")
                     require(isinstance(quick, list) and len(quick) == 2, f"{deployment}/{lang} quick links changed")
                     require(
@@ -101,7 +79,7 @@ def main() -> int:
                         and unescape(close.group(2)).casefold() in unescape(close.group(1)).casefold(),
                         f"{deployment}/{lang} Palette close name omits its visible key label",
                     )
-                    bundles = referenced_bundles(output, html)
+                    bundles = required_chunk_sources(output, html)
                     require(
                         any("OinkPaletteModel" in bundle for bundle in bundles),
                         f"{deployment}/{lang} referenced bundle omitted the result model",
@@ -118,17 +96,16 @@ def main() -> int:
                         f"{deployment}/{lang} page still loads the retired Lunr runtime",
                     )
 
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "palette-off",
-                actions.action_config(helper, True, offline_search=False),
+                action_config(True, offline_search=False),
             )
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
             require('id="td-shell-search"' not in html, "search-off page emitted Palette markup")
-            for bundle in referenced_bundles(output, html):
+            for bundle in required_chunk_sources(output, html):
                 require("OinkPaletteModel =" not in bundle, "search-off page loaded Palette model")
                 # keyboard-nav.js may *reference* the palette global as a
                 # consumer; only the controller's own definition is barred.

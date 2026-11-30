@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import html as html_module
 import json
 import os
@@ -16,13 +15,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from test_site import TEST_SITE, fixture_config, run_hugo_process
+from action_fixture import action_config, build_action_site, manifest_from
+from navigation_fixture import LANGUAGES, SITE_FIXTURE_PATH, config_text
+from test_site import ROOT, TEST_SITE, fixture_config, run_hugo_process, theme_warnings
 
-from test_site import theme_warnings
 
-
-ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_SCRIPT = ROOT / "bin" / "check-navigation-contract.py"
 # Order is part of the contract: the title menu renders these in sequence, so
 # this list is also the reading order a visitor sees. The choice trio mirrors
 # the navbar control order — version, language, theme (keyboard-nav contract).
@@ -65,116 +62,6 @@ ACTION_FIELDS = {
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise RuntimeError(message)
-
-
-def load_contract_module() -> Any:
-    spec = importlib.util.spec_from_file_location("navigation_contract", CONTRACT_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load the navigation fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def action_config(helper: Any, subpath: bool, offline_search: bool = True) -> str:
-    config = helper.config_text("flat", offline_search, subpath)
-    config = config.replace(
-        "  github_project_repo: https://github.com/pgsty/oink\n",
-        "  github_project_repo: https://github.com/acme/project\n"
-        "  github_repo: https://github.com/acme/docs\n"
-        "  github_branch: release\n"
-        "  github_subdir: website\n"
-        "  version_menu: Version v1\n"
-        "  version: v1\n"
-        "  version_menu_pagelinks: true\n"
-        "  versions:\n"
-        "    - name: Version 1\n"
-        "      version: v1\n"
-        "      url: https://v1.example.com\n"
-        "    - name: ---\n"
-        "    - name: Future\n"
-        "      version: v2\n",
-    )
-    config = config.replace(
-        "    feedback:\n      enable: false\n",
-        "    dark_mode:\n"
-        "      show_menu: true\n"
-        "    page_context_menu:\n"
-        "      assistant_links: true\n"
-        "    feedback:\n      enable: false\n",
-    )
-    en_commands = (
-        "    params:\n"
-        "      ui:\n"
-        "        command_palette:\n"
-        "          commands:\n"
-        "            - id: status\n"
-        "              title: Service status\n"
-        "              description: Current service health\n"
-        "              url: https://status.example.com/\n"
-        "              icon: fa-solid fa-signal\n"
-        "              keywords: [uptime, incident]\n"
-        "            - id: print_now\n"
-        "              title: Print now\n"
-        "              action: print\n"
-        "              keywords: [paper]\n"
-        "            - id: theme_now\n"
-        "              title: Choose theme\n"
-        "              action: switch_theme\n"
-        "            - id: language_now\n"
-        "              title: Choose language\n"
-        "              action: switch_language\n"
-        "            - id: version_now\n"
-        "              title: Choose version\n"
-        "              action: switch_version\n"
-        "            - id: escaped\n"
-        "              title: '</script><script>alert(1)</script>'\n"
-        "              url: /safe/\n"
-    )
-    zh_commands = (
-        "    params:\n"
-        "      ui:\n"
-        "        command_palette:\n"
-        "          commands:\n"
-        "            - id: print_now\n"
-        "              title: 立即打印\n"
-        "              keywords: [纸张]\n"
-        "            - id: status\n"
-        "              title: 服务状态\n"
-        "              description: 当前服务健康状态\n"
-        "              keywords: [可用性, 事故]\n"
-    )
-    config = config.replace("    weight: 1\n  zh:\n", "    weight: 1\n" + en_commands + "  zh:\n")
-    config = config.replace("    weight: 2\nmenus:\n", "    weight: 2\n" + zh_commands + "menus:\n")
-    return config
-
-
-def build(
-    helper: Any,
-    workspace: Path,
-    name: str,
-    config: str,
-    page_front_matter: str = "",
-) -> tuple[Path, str]:
-    site = workspace / f"site-{name}"
-    output = workspace / f"public-{name}"
-    shutil.copytree(helper.SITE_FIXTURE_PATH, site)
-    (site / "hugo.yaml").write_text(config, encoding="utf-8")
-    if page_front_matter:
-        page = site / "content" / "docs" / "guides" / "tutorial.md"
-        source = page.read_text(encoding="utf-8")
-        marker = "\n---\n\n"
-        require(marker in source, "action fixture has no closing front matter marker")
-        page.write_text(
-            source.replace(
-                marker,
-                f"\n{page_front_matter.rstrip()}\n---\n\n",
-                1,
-            ),
-            encoding="utf-8",
-        )
-    log = helper.run_hugo(site, output, workspace / "cache")
-    return output, log
 
 
 def validate_assistant_off(output: Path, label: str) -> None:
@@ -347,20 +234,6 @@ def validate_source_paths(workspace: Path) -> None:
                 f"{name} lost its project issue action")
 
 
-def manifest_from(html: str) -> dict[str, Any]:
-    match = re.search(
-        r'<script type="application/json" id="td-action-manifest">(.*?)</script>',
-        html,
-        re.DOTALL,
-    )
-    require(match is not None, "page omitted the action manifest")
-    payload = match.group(1)
-    require("</script" not in payload.lower(), "manifest contains an executable closing tag")
-    value = json.loads(payload)
-    require(isinstance(value, dict), "manifest is not a JSON object")
-    return value
-
-
 def map_by_id(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {record["id"]: record for record in records}
 
@@ -501,7 +374,6 @@ def validate_manifest(
 
 
 def run_invalid_build(
-    helper: Any,
     workspace: Path,
     name: str,
     command_yaml: str,
@@ -509,8 +381,8 @@ def run_invalid_build(
 ) -> None:
     site = workspace / f"invalid-{name}"
     output = workspace / f"invalid-public-{name}"
-    shutil.copytree(helper.SITE_FIXTURE_PATH, site)
-    config = helper.config_text("flat", True, True)
+    shutil.copytree(SITE_FIXTURE_PATH, site)
+    config = config_text("flat", True, True)
     addition = (
         "    params:\n"
         "      ui:\n"
@@ -561,13 +433,13 @@ def run_invalid_build(
         require(not leaked, f"invalid {name} command leaked its unsafe URL into {leaked[:3]}")
 
 
-def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
+def validate_custom_url_policy(workspace: Path) -> None:
     """params.ui.page_context_menu.links and params.url_latest_version reach an
     href, so both run through the shared URL policy: a bad entry warns and is
     dropped, never repaired, and its value reaches no rendered page. A build
     that dies takes the whole site down over one config line, so the drop is a
     warning; the checker verifies the dropped output directly."""
-    base = action_config(helper, True)
+    base = action_config(True)
     marker = "    page_context_menu:\n      assistant_links: true\n"
     require(marker in base, "action config lost the page_context_menu block")
 
@@ -584,7 +456,7 @@ def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
         "        - name: '   '\n"
         "          url: https://blank-name.example.com/\n")
     site = workspace / "site-custom-links"
-    output, log = build(helper, workspace, "custom-links", mixed)
+    output, log = build_action_site(workspace, "custom-links", mixed)
     html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(encoding="utf-8")
     require('href="https://handbook.example.com/"' in html and "Handbook" in html,
             "a valid custom link was not rendered")
@@ -603,13 +475,13 @@ def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
         "      links:\n"
         "        - name: Danger\n"
         "          url: 'javascript:alert(1)'\n")
-    output_bad, _ = build(helper, workspace, "custom-links-all-bad", all_bad)
+    output_bad, _ = build_action_site(workspace, "custom-links-all-bad", all_bad)
     html_bad = (output_bad / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(encoding="utf-8")
     require(html_bad.count("td-page-actions__separator") == 1,
             "the custom-link separator rendered with no valid link to precede")
 
     not_array = base.replace(marker, marker.rstrip("\n") + "\n      links: nope\n")
-    _, log_na = build(helper, workspace, "custom-links-not-array", not_array)
+    _, log_na = build_action_site(workspace, "custom-links-not-array", not_array)
     require("links must be an array" in log_na,
             f"a non-array links value did not warn:\n{log_na}")
 
@@ -620,7 +492,7 @@ def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
         1,
     )
     site_arch = workspace / "site-archived"
-    output_arch, log_arch = build(helper, workspace, "archived", archived)
+    output_arch, log_arch = build_action_site(workspace, "archived", archived)
     banner_pages = [p for p in output_arch.rglob("index.html")
                     if "td-page-notice--primary" in p.read_text(errors="ignore")]
     require(banner_pages, "the archived-version banner never rendered")
@@ -642,7 +514,7 @@ def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
         "  archived_version: true\n",
         1,
     )
-    output_bare, log_bare = build(helper, workspace, "archived-unversioned", unversioned)
+    output_bare, log_bare = build_action_site(workspace, "archived-unversioned", unversioned)
     require(log_bare.count("params.archived_version is true but params.version is empty") == 1,
             f"an archived site without params.version did not warn exactly once:\n{log_bare[-800:]}")
     require(not [p for p in output_bare.rglob("index.html")
@@ -652,7 +524,6 @@ def validate_custom_url_policy(helper: Any, workspace: Path) -> None:
 
 def main() -> int:
     try:
-        helper = load_contract_module()
         validate_external_mount_actions()
         with tempfile.TemporaryDirectory(prefix="oink-actions-") as temp:
             workspace = Path(temp)
@@ -661,11 +532,10 @@ def main() -> int:
                 ("root", False, "/"),
                 ("subpath", True, "/preview/"),
             ):
-                output, log = build(
-                    helper,
+                output, log = build_action_site(
                     workspace,
                     deployment,
-                    action_config(helper, subpath),
+                    action_config(subpath),
                 )
                 require(
                     all("invalid search_boost" in line for line in theme_warnings(log)),
@@ -680,7 +550,7 @@ def main() -> int:
                     ".fa-openai" in compiled_css and ".fa-claude" in compiled_css,
                     f"{deployment} stylesheet omitted Font Awesome assistant icons",
                 )
-                for lang in helper.LANGUAGES:
+                for lang in LANGUAGES:
                     path = output / lang / "docs" / "guides" / "tutorial" / "index.html"
                     html = path.read_text(encoding="utf-8")
                     manifest = manifest_from(html)
@@ -832,11 +702,10 @@ def main() -> int:
                     f"{deployment} print output lost its print control",
                 )
 
-            output, _ = build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "search-off",
-                action_config(helper, True, offline_search=False),
+                action_config(True, offline_search=False),
             )
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(encoding="utf-8")
             require("td-action-manifest" in html, "search-off page omitted action data")
@@ -858,20 +727,18 @@ def main() -> int:
                 "search-off page omitted the page-action controller",
             )
 
-            assistant_off_config = action_config(helper, True).replace(
+            assistant_off_config = action_config(True).replace(
                 "      assistant_links: true\n",
                 "      assistant_links: false\n",
             )
-            output, _ = build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "assistant-off",
                 assistant_off_config,
             )
             validate_assistant_off(output, "site assistant opt-out")
 
-            output, _ = build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "assistant-page-cannot-opt-in",
                 assistant_off_config,
@@ -882,11 +749,10 @@ def main() -> int:
                 "page assistant override without site opt-in",
             )
 
-            output, _ = build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "assistant-page-opt-out",
-                action_config(helper, True),
+                action_config(True),
                 "page_context_menu:\n  assistant_links: false",
             )
             validate_assistant_off(output, "page assistant opt-out")
@@ -944,14 +810,13 @@ def main() -> int:
             }
             for name, (yaml, expected) in invalid_cases.items():
                 run_invalid_build(
-                    helper,
                     workspace,
                     name,
                     yaml,
                     expected,
                 )
 
-            validate_custom_url_policy(helper, workspace)
+            validate_custom_url_policy(workspace)
 
         for script in (
             "action-registry.test.js",

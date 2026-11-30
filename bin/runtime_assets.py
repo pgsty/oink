@@ -58,3 +58,14 @@ def combined_source(public: Path, source: str) -> str:
         for item in referenced_chunks(public, source)
         if item.path.is_file()
     )
+
+
+def required_chunk_sources(public: Path, source: str) -> list[str]:
+    """Read all referenced chunks for checks that require an interactive page."""
+    chunks = referenced_chunks(public, source)
+    if not chunks:
+        raise RuntimeError("page references no runtime chunks")
+    for item in chunks:
+        if not item.path.is_file():
+            raise RuntimeError(f"referenced runtime chunk is missing: {item.src}")
+    return [item.path.read_text(encoding="utf-8") for item in chunks]

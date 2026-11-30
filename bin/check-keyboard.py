@@ -3,19 +3,17 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
-from runtime_assets import referenced_chunks
+from action_fixture import action_config, build_action_site
+from runtime_assets import required_chunk_sources
+from test_site import ROOT
 
-ROOT = Path(__file__).resolve().parents[1]
-ACTIONS_SCRIPT = ROOT / "bin" / "check-actions.py"
 
 # Every key binds must appear in the runtime, and the runtime must not
 # grow keys the contract table does not document. ArrowLeft/ArrowRight bind through
@@ -46,23 +44,6 @@ SHEET_ROWS = [
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise RuntimeError(message)
-
-
-def load_actions() -> Any:
-    spec = importlib.util.spec_from_file_location("actions_check", ACTIONS_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load action fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def referenced_bundles(output: Path, html: str) -> list[str]:
-    chunks = referenced_chunks(output, html)
-    for item in chunks:
-        require(item.path.is_file(), f"referenced runtime chunk is missing: {item.src}")
-    require(chunks, "page references no runtime chunks")
-    return [item.path.read_text(encoding="utf-8") for item in chunks]
 
 
 def check_sources() -> None:
@@ -318,18 +299,16 @@ def invalid_value(config: str) -> str:
 def main() -> int:
     try:
         check_sources()
-        actions = load_actions()
-        helper = actions.load_contract_module()
         with tempfile.TemporaryDirectory(prefix="oink-keyboard-") as temporary:
             workspace = Path(temporary)
-            config = actions.action_config(helper, False)
+            config = action_config(False)
 
-            output, _ = actions.build(helper, workspace, "kbd-on", config)
+            output, _ = build_action_site(workspace, "kbd-on", config)
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
             require(
-                any("OinkKeyboardNav" in bundle for bundle in referenced_bundles(output, html)),
+                any("OinkKeyboardNav" in bundle for bundle in required_chunk_sources(output, html)),
                 "default bundle omitted the keyboard-nav runtime",
             )
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
@@ -337,7 +316,7 @@ def main() -> int:
             require(
                 any(
                     "OinkKeyboardNav" in bundle
-                    for bundle in referenced_bundles(output, home_html)
+                    for bundle in required_chunk_sources(output, home_html)
                 ),
                 "homepage bundle omitted the keyboard-nav runtime",
             )
@@ -346,9 +325,9 @@ def main() -> int:
                 "homepage omitted the navbar route-cycle hooks",
             )
 
-            subpath_config = actions.action_config(helper, True)
+            subpath_config = action_config(True)
             for label, path in (("subpath", "/preview/"), ("unicode", "/%E7%8C%AA/")):
-                output, _ = actions.build(helper, workspace, f"kbd-{label}", subpath_config.replace(
+                output, _ = build_action_site(workspace, f"kbd-{label}", subpath_config.replace(
                     "baseURL: https://example.org/preview/", f"baseURL: https://example.org{path}"
                 ))
                 for lang in ("en", "zh"):
@@ -358,24 +337,23 @@ def main() -> int:
                     require(f'data-td-shortcut-preference="{path}"' in page,
                             f"{lang} shortcut preference should use the site's base path {path}")
 
-            output, _ = actions.build(helper, workspace, "kbd-off", toggle_off(config))
+            output, _ = build_action_site(workspace, "kbd-off", toggle_off(config))
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in referenced_bundles(output, html):
+            for bundle in required_chunk_sources(output, html):
                 require(
                     "OinkKeyboardNav" not in bundle,
                     "disabled site still bundles the keyboard-nav runtime",
                 )
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
-            for bundle in referenced_bundles(output, home_html):
+            for bundle in required_chunk_sources(output, home_html):
                 require(
                     "OinkKeyboardNav" not in bundle,
                     "disabled site still bundles keyboard-nav on the homepage",
                 )
 
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-page-off",
                 config,
@@ -384,14 +362,13 @@ def main() -> int:
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in referenced_bundles(output, html):
+            for bundle in required_chunk_sources(output, html):
                 require(
                     "OinkKeyboardNav" not in bundle,
                     "front matter opt-out still bundles the runtime",
                 )
 
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-footer-none",
                 footer_none(config),
@@ -413,8 +390,7 @@ def main() -> int:
                 'id="td-shell-history"' in html and "data-td-history-scope=" in html,
                 "a keyboard page omitted the browsing history overlay",
             )
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-footer-none-off",
                 toggle_off(footer_none(config)),
@@ -437,7 +413,7 @@ def main() -> int:
                 ("site", invalid_value(config), ""),
                 ("page", toggle_off(config), 'keyboard_nav: ["x y"]'),
             ):
-                output, log = actions.build(helper, workspace, f"kbd-invalid-{name}", settings, front)
+                output, log = build_action_site(workspace, f"kbd-invalid-{name}", settings, front)
                 warnings = [line for line in log.splitlines() if line.startswith("WARN")]
                 require(sum("params.ui.keyboard_nav must be a boolean" in line for line in warnings) == 1,
                         f"invalid {name} keyboard_nav must warn once")

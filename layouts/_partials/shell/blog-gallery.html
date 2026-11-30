@@ -1,6 +1,6 @@
 {{- $page := .page -}}
 {{- $config := partial "shell/blog-gallery-config.html" $page -}}
-{{- $keyboardNav := ne (partial "ui-param.html" (dict "page" $page "key" "keyboard_nav")) false -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" $page -}}
 {{- $page.Store.Set "hasBlogGallery" true -}}
 <section class="td-blog-gallery" data-td-blog-form="gallery" data-td-blog-gallery data-td-mode="{{ $config.mode }}" data-td-size="{{ $config.size }}" aria-label="{{ $page.Title }}">
   <div class="td-expo-toolbar" data-gallery-controls hidden>

@@ -12,15 +12,10 @@
 {{ $hasMarkmap := and $markmapEnabled (.Page.Store.Get "hasMarkmap") (eq (lower (.Page.Store.Get "tdOutputFormat" | default "html")) "html") -}}
 {{ $hasGiscus := .Page.Store.Get "hasGiscus" | default false -}}
 {{ $interactiveOutput := eq (lower (.Page.Store.Get "tdOutputFormat" | default "html")) "html" -}}
-{{ $keyboardNavParam := (partial "ui-param.html" (dict "page" . "key" "keyboard_nav")) -}}
-{{ if and (ne $keyboardNavParam nil) (ne (printf "%T" $keyboardNavParam) "bool") -}}
-  {{ warnidf (printf "validate:bool:params.ui.keyboard_nav:%v" $keyboardNavParam) "params.ui.keyboard_nav must be a boolean; got %v; using true" $keyboardNavParam -}}
-  {{ $keyboardNavParam = nil -}}
-{{ end -}}
 {{/* Global action keys (language/theme/navbar/search) also belong on landing
      and ordinary pages; keyboard-nav.js keeps tree, pager, and zen bindings
      scoped to shell chrome at runtime. */ -}}
-{{ $hasKeyboardNav := and $interactiveOutput (ne $keyboardNavParam false) -}}
+{{ $hasKeyboardNav := and $interactiveOutput (partial "shell/keyboard-enabled.html" .) -}}
 {{ $richCopyParam := (partial "ui-param.html" (dict "page" . "key" "rich_copy")) -}}
 {{ if and (ne $richCopyParam nil) (ne (printf "%T" $richCopyParam) "bool") -}}
   {{ warnidf (printf "validate:bool:params.ui.rich_copy:%v" $richCopyParam) "params.ui.rich_copy must be a boolean; got %v; using true" $richCopyParam -}}

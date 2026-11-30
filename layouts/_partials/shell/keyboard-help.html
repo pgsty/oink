@@ -76,7 +76,7 @@
   </div>
 </div>
 {{- else -}}
-{{- $keyboardNav := ne (partial "ui-param.html" (dict "page" . "key" "keyboard_nav")) false -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- if eq $mode "template" -}}
 {{- if $keyboardNav }}<template data-td-keyboard-help-source>{{ partialCached "shell/keyboard-help.html" (dict "page" . "mode" "sheet") .Site.Language.Lang }}</template>{{ end -}}

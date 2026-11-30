@@ -6,6 +6,12 @@ sites keep the `github.com/pgsty/oink` module path instead of moving to a
 `/v2` path. Version 1.6.0 retired several in this way, and 1.8.0 replaces
 the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
+## Unreleased
+
+- Invalid site and page `keyboard_nav` values now warn and fall back
+  to enabled across the keyboard runtime, shortcut hints and browsing history.
+  An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
+
 ## [1.8.0] — 2026-11-28
 
 Paper looks as it did in 1.6.0 again. Its 1.7.0 refresh grows into a preset

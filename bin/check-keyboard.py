@@ -84,10 +84,6 @@ def check_sources() -> None:
         "keyboard-nav is not gated as its stable capability chunk",
     )
     require(
-        "params.ui.keyboard_nav must be a boolean" in scripts,
-        "scripts.html lost the keyboard_nav warning/fallback validation",
-    )
-    require(
         "$hasKeyboardNav := and $interactiveOutput" in scripts,
         "keyboard-nav is still restricted to shell layouts",
     )
@@ -437,15 +433,21 @@ def main() -> int:
                 "keyboard_nav off still emitted the browsing history overlay",
             )
 
-            try:
-                actions.build(helper, workspace, "kbd-invalid", invalid_value(config))
-            except Exception as exc:  # noqa: BLE001 - the helper's error type is dynamic
-                require(
-                    "params.ui.keyboard_nav must be a boolean" in str(exc),
-                    "invalid keyboard_nav value failed for the wrong reason",
-                )
-            else:
-                raise RuntimeError("invalid keyboard_nav value did not fail the build")
+            for name, settings, front in (
+                ("site", invalid_value(config), ""),
+                ("page", toggle_off(config), 'keyboard_nav: ["x y"]'),
+            ):
+                output, log = actions.build(helper, workspace, f"kbd-invalid-{name}", settings, front)
+                warnings = [line for line in log.splitlines() if line.startswith("WARN")]
+                require(sum("params.ui.keyboard_nav must be a boolean" in line for line in warnings) == 1,
+                        f"invalid {name} keyboard_nav must warn once")
+                if name == "page":
+                    require(any('["x y"]' in line and "/docs/guides/tutorial" in line for line in warnings),
+                            "page warning must identify the source and preserve the invalid value's structure")
+                page = (output / "en/docs/guides/tutorial/index.html").read_text(encoding="utf-8")
+                require('src="/js/chunks/keyboard.js"' in page and 'id="td-shell-history"' in page
+                        and 'data-td-page-shortcut aria-keyshortcuts="Y"' in page,
+                        f"invalid {name} keyboard_nav must enable the runtime, history and shortcut hints")
 
         for test in ("keyboard-nav.test.js", "history.test.js"):
             result = subprocess.run(

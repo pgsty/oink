@@ -127,6 +127,8 @@ def main():
 
     cases = [
         ('default', '', 'paper', False, False),
+        ('invalid-enable-on', '    dark_mode: {enable: invalid, show_menu: true}\n', 'paper', False, True),
+        ('invalid-enable-off', '    dark_mode: {enable: invalid, show_menu: false}\n', 'paper', False, False),
         ('slate', '    preset: slate\n    dark_mode: true\n    preset_menu: true\n', 'slate', True, True),
         ('style-only', '    preset_menu: [paper, slate]\n    typography: system\n    fonts:\n      brand: serif\n', 'paper', True, False),
         ('main-face', '    fonts: {ui: serif}\n', 'paper', False, False),
@@ -148,6 +150,8 @@ def main():
             (site/'hugo.yaml').write_text('baseURL: https://example.org/sub/\ntitle: Presets\ntheme: oink\noutputs:\n  section: [HTML, print]\nparams:\n  ui:\n'+(config or '    preset_menu: false\n'))
             result = run_hugo_process(['hugo', '--source', str(site), '--themesDir', str(ROOT.parent), '--destination', str(site/'public'), '--printPathWarnings'],capture_output=True,text=True)
             assert result.returncode == 0, result.stdout+result.stderr
+            if name.startswith('invalid-enable-'):
+                assert 'params.ui.dark_mode.enable must be a boolean' in result.stdout + result.stderr, name
             for path in ('index.html', 'docs/index.html', '404.html', '_print/docs/index.html'):
                 html = (site/'public'/path).read_text()
                 assert f'data-td-preset="{preset}"' in html, (name, path)
@@ -155,6 +159,9 @@ def main():
             html = (site/'public/docs/index.html').read_text()
             assert ('data-td-preset-value=' in html) == menu, name
             assert ('data-bs-theme-value=' in html) == dark, name
+            if name.startswith('invalid-enable-'):
+                assert ('/js/chunks/dark-mode.' in html) == dark, name
+                assert ('<meta name="color-scheme" content="light dark">' in html) == dark, name
             assert ("getItem('td-preset')" in html) == menu, name
             offered = set(re.findall(r'data-td-preset-value="([a-z]+)"', html))
             expected = {'paper', 'slate', 'ink', 'terminal'} if name == 'experiments' else set(ALL) if name == 'all' else (

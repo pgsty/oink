@@ -104,7 +104,7 @@
 {{- $browseTitle := T "ui_shortcut_history" -}}
 {{- /* The browsing-history overlay ships with the keyboard runtime. */ -}}
 {{- $keyboardNav := and
-  (ne (partial "ui-param.html" (dict "page" $p "key" "keyboard_nav")) false)
+  (partial "shell/keyboard-enabled.html" $p)
   (eq (lower ($p.Store.Get "tdOutputFormat" | default "html")) "html") -}}
 {{- $historyTitle := T "ui_view_history" -}}
 {{- $askKeyword := T "ui_open_in_prompt_label" -}}

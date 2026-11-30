@@ -63,7 +63,7 @@
     {{- /* Hidden until the runtime can honor the index switch. */ -}}
     {{- if $indexToggle }}
     {{- $p.Store.Set "hasBlogIndexToggle" true -}}
-    {{- $keyboardNav := ne (partial "ui-param.html" (dict "page" $p "key" "keyboard_nav")) false -}}
+    {{- $keyboardNav := partial "shell/keyboard-enabled.html" $p -}}
     <button type="button" class="td-page-actions__primary td-page-actions__form" hidden
       data-td-blog-index-toggle
       {{- if $keyboardNav }} data-td-page-shortcut aria-keyshortcuts="L"{{ end }}

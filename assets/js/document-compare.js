@@ -267,12 +267,11 @@
     // under the same guards as the page shortcut: no modifiers, composition
     // or editable target.
     function isToggleKey(event) {
-      const target = event.target;
       return Boolean(shortcut) && typeof event.key === 'string' && event.key.toLowerCase() === shortcut &&
         !document.documentElement.hasAttribute('data-td-shortcuts-off') &&
         !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
         !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey &&
-        !target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+        !window.OinkIsTypingTarget(event);
     }
 
     // The session lives on the reader's own history entry, so a reload or a

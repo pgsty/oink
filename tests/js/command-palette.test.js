@@ -535,6 +535,10 @@ function setup({ controlledAnimationFrame = false, dataset = {} } = {}) {
     assert.equal(slash.controller.isOpen(), false, `${key} opened while typing in a field`);
     assert.notEqual(ignoredField.defaultPrevented, true, `${key} stole a literal character`);
 
+    const shadowKey = pressKey(slash, { key, composedPath: () => [field, slash.root] });
+    assert.equal(slash.controller.isOpen(), false, `${key} opened from a shadow input`);
+    assert.notEqual(shadowKey.defaultPrevented, true);
+
     const ignoredModifier = pressKey(slash, { key, ctrlKey: true });
     assert.equal(slash.controller.isOpen(), false, `ctrl+${key} opened the Palette`);
     assert.notEqual(ignoredModifier.defaultPrevented, true, `ctrl+${key} was swallowed`);

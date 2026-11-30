@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from action_fixture import action_config, build_action_site
-from runtime_assets import required_chunk_sources
+from runtime_assets import referenced_chunks
 from test_site import ROOT
 
 
@@ -296,6 +296,20 @@ def invalid_value(config: str) -> str:
     )
 
 
+def check_keyboard_chunk(output: Path, html: str, enabled: bool, label: str) -> None:
+    chunks = referenced_chunks(output, html)
+    require(bool(chunks), f"{label}: page references no runtime chunks")
+    require(sum(chunk.name == "keyboard" for chunk in chunks) == int(enabled),
+            f"{label}: unexpected number of keyboard chunk references")
+    for chunk in chunks:
+        lines = {line.strip() for line in chunk.path.read_text(encoding="utf-8").splitlines()}
+        # These fixtures publish unminified scripts. Match the module's export,
+        # so a helper or comment mentioning its public API is harmless.
+        for export in ("global.OinkKeyboardNav = api;", "global.OinkHistory = api;"):
+            require((export in lines) == (chunk.name == "keyboard"),
+                    f"{label}: {chunk.src} {'contains' if export in lines else 'is missing'} {export!r}")
+
+
 def main() -> int:
     try:
         check_sources()
@@ -307,19 +321,10 @@ def main() -> int:
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            require(
-                any("OinkKeyboardNav" in bundle for bundle in required_chunk_sources(output, html)),
-                "default bundle omitted the keyboard-nav runtime",
-            )
+            check_keyboard_chunk(output, html, True, "default docs page")
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
             require('data-td-history-scope="/"' in home_html, "root site lost its history scope")
-            require(
-                any(
-                    "OinkKeyboardNav" in bundle
-                    for bundle in required_chunk_sources(output, home_html)
-                ),
-                "homepage bundle omitted the keyboard-nav runtime",
-            )
+            check_keyboard_chunk(output, home_html, True, "default homepage")
             require(
                 "data-td-navbar-route" in home_html,
                 "homepage omitted the navbar route-cycle hooks",
@@ -341,17 +346,9 @@ def main() -> int:
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in required_chunk_sources(output, html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "disabled site still bundles the keyboard-nav runtime",
-                )
+            check_keyboard_chunk(output, html, False, "site opt-out docs page")
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
-            for bundle in required_chunk_sources(output, home_html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "disabled site still bundles keyboard-nav on the homepage",
-                )
+            check_keyboard_chunk(output, home_html, False, "site opt-out homepage")
 
             output, _ = build_action_site(
                 workspace,
@@ -362,11 +359,7 @@ def main() -> int:
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in required_chunk_sources(output, html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "front matter opt-out still bundles the runtime",
-                )
+            check_keyboard_chunk(output, html, False, "page opt-out")
 
             output, _ = build_action_site(
                 workspace,

@@ -24,7 +24,7 @@ PANE_RUNS = {
     'action-registry', 'appearance', 'asset-list', 'authored-a11y', 'base', 'blog-gallery',
     'clipboard', 'code-block', 'content-components', 'dark-mode', 'diagram', 'drawio', 'expo',
     'expo-geometry', 'filetree', 'image-zoom', 'landing', 'markmap', 'media', 'mermaid', 'palette-model',
-    'plantuml', 'plantuml-browser', 'search-engine', 'surface-coordinator', 'swagger-init',
+    'plantuml', 'plantuml-browser', 'search-engine', 'shortcut-input', 'surface-coordinator', 'swagger-init',
     'table-reader', 'tabs', 'redoc-frame', 'rich-copy',
 }
 HOST_ONLY = {'compare-scroll', 'document-compare'}
@@ -70,6 +70,8 @@ def check_pane_guards(errors: list[str]) -> None:
                 f'assets/js/document-compare.js must remeasure on {event} from assets/js/tabs.js', errors)
     require(bool(tab_events), 'assets/js/tabs.js no longer announces a td:tab-* event the reader can follow', errors)
     compare_source = runtimes.get('document-compare', '')
+    require('OinkIsTypingTarget(event)' in compare_source,
+            'the reader toggle must use the shared shortcut input guard for host and pane events', errors)
     require('baseVal' in compare_source and '[role="dialog"]' in compare_source,
             'assets/js/document-compare.js must handle SVG anchor links and yield to open ARIA dialogs', errors)
     for name, source in runtimes.items():
@@ -170,6 +172,10 @@ def check_case(hugo: str, name: str, setting: str, enabled: bool, options: dict,
             if not options.get('cross_origin'):
                 require(all(target['url'].startswith('/manual/') for target in targets), f'{label}: target URLs lose the deployment subpath', errors)
             require('document-compare' in data['src'], f'{label}: manifest does not name the lazy reader runtime', errors)
+            if name == 'on' and page == 'docs/chapter':
+                reader = public / 'js/chunks' / Path(data['src']).name
+                require(reader.is_file() and re.search(r'\.OinkIsTypingTarget\s*=', reader.read_text()) is not None,
+                        f'{label}: lazy reader bundle omitted the shared shortcut input guard', errors)
             require(not re.search(r'<script[^>]+src="[^"]*document-compare', html), f'{label}: the reader runtime loads eagerly', errors)
             require('compare-entry' in html and 'data-td-compare-open' in html, f'{label}: entry or entry runtime missing', errors)
             keyboard = options.get('keyboard', True)

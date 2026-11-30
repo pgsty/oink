@@ -1,6 +1,6 @@
 {{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
-{{- $runtime := slice (resources.Get "js/compare-scroll.js") (resources.Get "js/document-compare.js") | resources.Concat "js/chunks/document-compare.js" -}}
+{{- $runtime := slice (resources.Get "js/shortcut-input.js") (resources.Get "js/compare-scroll.js") (resources.Get "js/document-compare.js") | resources.Concat "js/chunks/document-compare.js" -}}
 {{- if hugo.IsProduction }}{{ $runtime = $runtime | minify | fingerprint }}{{ end -}}
 {{- $labels := dict
   "title" (T "ui_compare_view") "sync" (T "ui_compare_sync")

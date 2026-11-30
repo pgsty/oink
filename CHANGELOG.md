@@ -12,6 +12,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   to enabled across the keyboard runtime, shortcut hints and browsing history.
   An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
 
+- Single-key shortcuts yield to open shadow-root text fields. In comparison
+  panes the close shortcut also works on radios and range sliders.
 - Book publication resolves percent-encoded deployment prefixes in both
   formats and reports invalid page records and missing base URL hosts.
 

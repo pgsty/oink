@@ -542,6 +542,7 @@ function press(harness, values) {
     { key: 'j', altKey: true },
     { key: 'j', shiftKey: true },
     { key: 'j', target: input },
+    { key: 'j', target: plain, composedPath: () => [input, plain] },
   ]) {
     press(guard, values);
     assert.equal(guard.win.scrolled.length, 0, `guard failed for ${JSON.stringify(values)}`);

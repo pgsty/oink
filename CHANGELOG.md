@@ -19,8 +19,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   literal percent escapes in local filenames when embedding media.
 - Migration checks explicit file selections for a Markdown suffix, checks
   discovered files against the site boundary, and deduplicates overlapping paths.
-- Gallery and FileTree migration leaves ambiguous list boundaries and indented
-  code samples in place, with a finding identifying the marker.
+- Gallery and FileTree migration converts only the marked list, including a
+  child list separated from its parent by a blank line. Ambiguous blocks and
+  indented code stay in place with a finding identifying the marker.
 
 ## [1.8.0] — 2026-11-28
 

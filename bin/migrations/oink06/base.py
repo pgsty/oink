@@ -14,6 +14,23 @@ LIST_ITEM = re.compile(r"^(?P<indent>[ \t]*)(?P<bullet>[-*+])[ \t]+(?P<text>\S.*
 
 
 @dataclass
+class MarkedList:
+    """Inclusive source span, fence indentation and (relative depth, text) rows."""
+
+    start: int
+    marker: int
+    indent: str
+    rows: list[tuple[int, str]]
+
+
+@dataclass
+class _ListLevel:
+    first: int  # index of the first row of this list
+    bullet: str
+    content_column: int  # where children of the current item may start
+
+
+@dataclass
 class Finding:
     """One thing a transformation refused to rewrite (or wants a human to see)."""
 
@@ -74,41 +91,23 @@ class Transformation:
 
     def marked_lists(
         self, path: str, doc: Document, result: Result,
-    ) -> Iterator[tuple[int, list[tuple[str, str]]]]:
-        """Yield list markers and their rows from the bottom so callers can edit in place."""
+    ) -> Iterator[MarkedList]:
+        """Visit markers bottom-up so replacing a list preserves earlier source offsets."""
         marker_text = "{." + self.key + "}"
-        markers = [i for i in range(doc.front_matter_end, len(doc.lines))
-                   if not doc.in_fence[i] and doc.lines[i].strip(" \t") == marker_text]
-        for marker in reversed(markers):
-            marker_indent = len(doc.indent_of(marker).expandtabs(4))
-            matches = []
-            before = marker - 1
-            while before >= doc.front_matter_end and not doc.in_fence[before]:
-                match = LIST_ITEM.match(doc.lines[before])
-                if not match:
-                    break
-                matches.append(match)
-                before -= 1
-            if not matches:
-                self.note(result, path, marker, self.key, f"{marker_text} marker without a list above it", doc.lines[marker])
+        for marker in reversed(range(doc.front_matter_end, len(doc.lines))):
+            if doc.in_fence[marker] or doc.lines[marker].strip(" \t") != marker_text:
                 continue
-
-            matches.reverse()
-            if len(matches[0]["indent"].expandtabs(4)) >= 4:
-                reason = "list may be indented code"
-            elif _list_before_gap(doc, before):
-                reason = "list contains a blank, continuation, or multi-line child block"
+            block = _marked_list(doc, marker)
+            if isinstance(block, MarkedList):
+                yield block
             else:
-                items = _marked_list_items(matches, marker_indent)
-                if not items:
-                    reason = "list or marker indentation is ambiguous"
-                elif len({m["bullet"] for m in items
-                          if m["indent"].expandtabs(4) == items[0]["indent"].expandtabs(4)}) > 1:
-                    reason = "adjacent lists use different bullet markers"
-                else:
-                    yield marker, [(m["indent"].expandtabs(4), m["text"]) for m in items]
-                    continue
-            self.note(result, path, marker, self.key, f"{marker_text} {reason}", doc.lines[marker])
+                self.note(result, path, marker, self.key, f"{marker_text} {block}", doc.lines[marker])
+
+    def replace_marked_list(self, doc: Document, block: MarkedList, lines: list[str]) -> None:
+        self.replace_lines(doc, block.start, block.marker, lines)
+        # A blank around an indented fence can make its enclosing list loose.
+        if not block.indent:
+            ensure_blank_around(doc, block.start, block.start + len(lines) - 1)
 
     @staticmethod
     def replace_lines(doc: Document, start: int, end: int, new_lines: list[str]) -> None:
@@ -118,28 +117,64 @@ class Transformation:
         doc.rescan()
 
 
-def _marked_list_items(matches: list[re.Match[str]], marker_indent: int) -> list[re.Match[str]]:
-    """Select the list at the marker's indentation, leaving its ancestors in place."""
-    start = 0
-    previous_indent = previous_content = 0
-    for index, match in enumerate(matches):
-        indent = len(match["indent"].expandtabs(4))
-        content = len(match.string[:match.start("text")].expandtabs(4))
-        # A nested bullet must reach the parent's content column. Four extra
-        # spaces there (or after the bullet's padding) can introduce code.
-        if content - indent > 5 or (index and indent > previous_indent
-                                    and not previous_content <= indent < previous_content + 4):
-            return []
-        if indent < marker_indent:
-            start = index + 1
-        previous_indent, previous_content = indent, content
-    items = matches[start:]
-    if start and items and len(items[0]["indent"].expandtabs(4)) != marker_indent:
-        return []
-    return items
+def _marked_list(doc: Document, marker: int) -> MarkedList | str:
+    """Recognize single-line bullet items; inspect blanks but never rewrite a loose list."""
+    matches = []
+    line = marker - 1
+    while line >= doc.front_matter_end and not doc.in_fence[line]:
+        match = LIST_ITEM.match(doc.lines[line])
+        if match:
+            matches.append((line, match))
+        elif doc.lines[line].strip() or not matches:
+            break
+        line -= 1
+    if not matches:
+        return "marker without a list above it"
+    matches.reverse()
+    if _list_before_gap(doc, line, nested=bool(matches[0][1]["indent"])):
+        return "list may continue an earlier item or multi-line child block"
+
+    # A bullet before the current item's content column starts a sibling.
+    # At that level a different bullet starts a separate list.
+    levels: list[_ListLevel] = []
+    rows = []
+    for index, (_, match) in enumerate(matches):
+        content = match.start("text")
+        if "\t" in match.string[:content]:
+            return "list uses tabs for bullet indentation or padding"
+        indent = len(match["indent"])
+        if re.fullmatch(r"([-*])(?:[ \t]*\1){2,}", match.string.strip()):
+            return "list boundary may be a thematic break"
+        if re.match(r"(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|$)", match["text"]):
+            return "list item starts another list on the same line"
+        sibling = None
+        while levels and indent < levels[-1].content_column:
+            sibling = levels.pop()
+        parent_column = levels[-1].content_column if levels else 0
+        if indent >= parent_column + 4 or content - indent > 5:
+            return "list may contain indented code"
+        first = sibling.first if sibling and sibling.bullet == match["bullet"] else index
+        levels.append(_ListLevel(first, match["bullet"], content))
+        rows.append((len(levels) - 1, match["text"]))
+
+    marker_prefix = doc.indent_of(marker)
+    if "\t" in marker_prefix:
+        return "marker indentation contains a tab"
+    marker_indent = len(marker_prefix)
+    depth = sum(level.content_column <= marker_indent for level in levels)
+    parent_column = levels[depth - 1].content_column if depth else 0
+    if depth == len(levels) or marker_indent >= parent_column + 4:
+        return "marker indentation has no matching list"
+    first = levels[depth].first
+    start, root = matches[first]
+    # Only blanks outside the selected source span are safe to skip.
+    if marker - start != len(rows) - first:
+        return "list contains a blank or continuation line"
+    return MarkedList(start, marker, root["indent"],
+                      [(level - depth, text) for level, text in rows[first:]])
 
 
-def _list_before_gap(doc: Document, line: int) -> bool:
+def _list_before_gap(doc: Document, line: int, *, nested: bool) -> bool:
     """Could the rows below this gap be the tail of a loose or continued list?"""
     while line >= doc.front_matter_end:
         if doc.in_fence[line]:
@@ -147,6 +182,8 @@ def _list_before_gap(doc: Document, line: int) -> bool:
         text = doc.lines[line]
         if LIST_ITEM.match(text) or text.strip() in {"-", "*", "+"}:
             return True
+        if nested and re.match(r"^[ \t]*[0-9]{1,9}[.)](?:[ \t]|$)", text):
+            return True  # an indented bullet could belong to this ordered item
         if text.strip() and not doc.indent_of(line):
             # A pipe or inline HTML can start a lazy continuation. Stop only
             # at a fresh paragraph or an identifiable top-level block.

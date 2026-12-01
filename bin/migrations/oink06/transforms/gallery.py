@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 
-from ..base import Result, Transformation, ensure_blank_around
+from ..base import MarkedList, Result, Transformation, ensure_blank_around
 from ..scanner import Document, Tag
 
 
@@ -53,8 +53,8 @@ class GalleryTransformation(Transformation):
                 continue
             if self._convert(path, doc, result, open_tag, close_tag):
                 changed = True
-        for marker, items in self.marked_lists(path, doc, result):
-            if self._convert_list(path, doc, result, marker, items):
+        for block in self.marked_lists(path, doc, result):
+            if self._convert_list(path, doc, result, block):
                 changed = True
         if changed:
             result.text = doc.render()
@@ -113,13 +113,12 @@ class GalleryTransformation(Transformation):
 
     # --- interim {.gallery} list form -------------------------------------
     def _convert_list(
-        self, path: str, doc: Document, result: Result, marker: int, items: list[tuple[str, str]],
+        self, path: str, doc: Document, result: Result, block: MarkedList,
     ) -> bool:
         lines = doc.lines
-        start = marker - len(items)
-        indent = items[0][0]
+        indent = block.indent
         rows = []
-        for line_index, (_, text) in zip(range(start, marker), items):
+        for line_index, (_, text) in enumerate(block.rows, block.start):
             image = IMAGE_RE.match(text.strip())
             if not image:
                 self.note(result, path, line_index, self.key, "{.gallery} item is not a Markdown image", lines[line_index])
@@ -143,6 +142,5 @@ class GalleryTransformation(Transformation):
         out = [f"{indent}```gallery"] + rows + [f"{indent}```"]
         result.counts["gallery.list"] += 1
         result.counts["gallery.images"] += len(rows)
-        self.replace_lines(doc, start, marker, out)
-        ensure_blank_around(doc, start, start + len(out) - 1)
+        self.replace_marked_list(doc, block, out)
         return True

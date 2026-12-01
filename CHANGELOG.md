@@ -12,8 +12,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 - **Highlighted `capabilities` code visuals.** A `visual.type: code` panel
   takes `code` and `lang` as `code-plate` does, and Chroma highlights it.
-  `lines` keeps its per-line prefix colours. A visual with both or neither
-  warns and is dropped, so the item keeps its text.
+  `lines` keeps its per-line prefix colours. Conflicting inputs and missing,
+  blank or non-string source warn and drop the visual. Print shows the source
+  as plain text. Custom shells get the dark syntax palette in the Landing stylesheet.
 
 ## [1.8.0] — 2026-11-28
 

@@ -804,6 +804,7 @@
 .td-landing-codeplate pre {
   margin: 0;
   padding: clamp(20px, 4vw, 34px);
+  overflow-x: auto;
   border: 0;
   background: transparent;
   color: #c9d6e8;
@@ -812,15 +813,15 @@
   line-height: 1.9;
 }
 
-.td-landing-codeplate .c {
-  color: #64748b;
+.td-landing-codeplate pre > code > .c {
+  color: #94a3b8;
 }
 
-.td-landing-codeplate .p {
+.td-landing-codeplate pre > code > .p {
   color: #7fd39a;
 }
 
-.td-landing-codeplate .ok {
+.td-landing-codeplate pre > code > .ok {
   color: #55c98a;
 }
 
@@ -2184,13 +2185,11 @@
   max-width: 920px;
 }
 
-.td-landing-code-plate-section .td-landing-codeplate .highlight,
-.td-landing-code-plate-section .td-landing-codeplate .chroma,
-.td-landing-capabilities .td-landing-codeplate .highlight,
-.td-landing-capabilities .td-landing-codeplate .chroma {
+.td-landing-codeplate[data-bs-theme='dark'] :is(.highlight, .chroma) {
   margin: 0;
   border: 0;
   background: transparent;
+  color: #c9d6e8;
 }
 
 /* `preview`: the Markdown an author writes beside what the theme renders
@@ -2684,6 +2683,22 @@
 }
 
 @media print {
+  .td-landing-codeplate {
+    background: #fff;
+    box-shadow: none;
+  }
+  .td-landing-codeplate[data-bs-theme='dark'] :is(pre, code, span, b) {
+    color: var(--td-print-ink, #171717) !important;
+  }
+  .td-landing-codeplate pre,
+  .td-landing-codeplate pre > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+  .td-landing-codeplate .chroma .line {
+    display: block;
+  }
   .td-landing-marquee {
     overflow: visible;
     mask-image: none;

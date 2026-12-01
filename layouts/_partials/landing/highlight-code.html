@@ -1,0 +1,14 @@
+{{- $source := strings.TrimRight "\r\n" .code -}}
+{{- $lang := "text" -}}
+{{- if isset .data "lang" -}}
+  {{- if eq (printf "%T" .data.lang) "string" -}}
+    {{- $lang = strings.TrimSpace .data.lang | default "text" -}}
+  {{- else -}}
+    {{- warnf "%s.lang must be a string; using plain text" .position -}}
+  {{- end -}}
+{{- end -}}
+{{- if .interactive -}}
+  {{- transform.Highlight $source $lang (dict "noClasses" false) -}}
+{{- else -}}
+  <pre><code>{{ $source }}</code></pre>
+{{- end -}}

@@ -397,6 +397,9 @@ def check_invalid(hugo: str) -> list[str]:
             require(page.is_file(), f"invalid landing case {name} emitted no safe page output", errors)
             if page.is_file():
                 rendered = page.read_text(encoding="utf-8")
+                if name.startswith("capabilities-code-"):
+                    require("td-landing-codeplate" not in rendered and "<h3>Bad</h3>" in rendered,
+                            f"{name} must drop only the invalid visual and keep its item", errors)
                 if name == "bad-preview-source":
                     require("td-landing-preview-section" not in rendered,
                             "non-string preview.source still rendered its section", errors)
@@ -651,7 +654,7 @@ def check_code_focus(hugo: str) -> list[str]:
 
 
 def check_capabilities_highlight(hugo: str) -> list[str]:
-    """A capabilities code visual with `code` goes through Chroma, as code-plate does."""
+    """Exercise highlighted source, invalid inputs and static Print in the same item list."""
     errors: list[str] = []
     data = """sections:
   - type: capabilities
@@ -664,24 +667,47 @@ def check_capabilities_highlight(hugo: str) -> list[str]:
             lang: python
             code: |
               import pystac
-              cat = pystac.Catalog.from_file("catalog.json")
+              cat = pystac.Catalog.from_file("<catalog>")
+        - title: Plain fallback
+          visual: {type: code, code: "  a < b", lang: [python]}
+        - title: Map input
+          visual: {type: code, code: {foo: bar}}
+        - title: Null input
+          visual: {type: code, code: null}
+        - title: Blank input
+          visual: {type: code, code: "   "}
 """
     with tempfile.TemporaryDirectory(prefix="td-landing-capabilities-highlight-") as temp:
         site = Path(temp)
         create_site(site, data)
+        config = site / "hugo.yaml"
+        write(config, config.read_text().replace("page: [HTML]", "page: [HTML, print]"))
         result = run(hugo, site)
         if result.returncode != 0:
             return [f"capabilities highlight fixture failed: {result.stdout}{result.stderr}"]
         source = (site / "public/test/index.html").read_text(encoding="utf-8")
-        module = source[source.find("td-landing-capabilities"):]
+        module = source.partition('<article class="td-landing-module">')[2].partition("</article>")[0]
         require('class="chroma"' in module,
                 "capabilities code visual with code was not highlighted", errors)
         require('data-lang="python"' in module or "language-python" in module,
                 "capabilities code visual lost its language", errors)
         require('<span class="kn">import</span>' in module,
                 "capabilities code visual lost its Chroma tokens", errors)
-        require("must not be empty" not in result.stdout + result.stderr,
-                "capabilities code visual warned on non-empty code", errors)
+        diagnostics = result.stdout + result.stderr
+        for item, message in ((2, "visual.lang must be a string"), (3, "visual.code must be a string"),
+                              (4, "visual.code must be a string"), (5, "visual.code must not be blank")):
+            require(f"capabilities item {item} {message}" in diagnostics,
+                    f"capabilities item {item} lost its input diagnostic", errors)
+        printed = (site / "public/_print/test/index.html").read_text(encoding="utf-8")
+        for label, html in (("HTML", source), ("Print", printed)):
+            require(html.count('class="td-landing-codeplate"') == 2 and
+                    all(title in html for title in ("Map input", "Null input", "Blank input")),
+                    f"{label} must keep the invalid items' text and omit their plates", errors)
+            require("&lt;catalog&gt;" in html and "  a &lt; b" in html,
+                    f"{label} lost escaped source or indentation", errors)
+        require('<pre><code>import pystac' in printed and
+                all("tabindex=" not in tag for tag in re.findall(r"<pre\b[^>]*>", printed)),
+                "Print must preserve source without an interactive focus target", errors)
     return errors
 
 

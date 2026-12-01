@@ -17,7 +17,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin" / "migrations"))
 
-from oink06.cli import migrate_text, residual_findings  # noqa: E402
+from oink06.site import migrate_text, residual_findings  # noqa: E402
 from oink06.transforms import load  # noqa: E402
 
 CLI = ROOT / "bin" / "migrations" / "oink06.py"
@@ -853,6 +853,147 @@ class TransformationCase(unittest.TestCase):
             """,
             ["gallery"],
         )
+
+    def test_marker_on_child_list_preserves_parent_and_siblings(self):
+        for name, item in (("gallery", "![A](a.png)"), ("filetree", "a.txt")):
+            row = item if name == "gallery" else "- " + item
+            for indent in ("  ", "    "):
+                with self.subTest(name=name, indent=indent):
+                    before = f"- Parent\n{indent}- {item}\n{indent}{{.{name}}}\n- Sibling\n"
+                    after = f"- Parent\n{indent}```{name}\n{indent}{row}\n{indent}```\n- Sibling\n"
+                    counts, _ = self.assertMigrates(before, after, [name])
+                    self.assertEqual(counts[f"{name}.list"], 1)
+
+    def test_marked_list_replaces_only_its_source_span(self):
+        for name, a, b in (("gallery", "![A](A.png)", "![B](B.png)"), ("filetree", "a.txt", "b.txt")):
+            row = b if name == "gallery" else "- " + b
+            for prefix, indent, suffix in (
+                ("- Parent\n\n", "  ", "- Sibling\n"),
+                ("- Parent\n\n", "    ", "- Sibling\n"),
+                ("- Parent\n  - First child\n\n- Next parent\n", "  ", "- Sibling\n"),
+                (f"* {a}\n\n", "", ""),
+                (f"* {a}\n", "", ""),
+                (f"  * {a}\n", "", ""),
+                (f"- Parent\n  * {a}\n\n", "  ", "- Sibling\n"),
+            ):
+                with self.subTest(name=name, prefix=prefix, indent=indent):
+                    before = prefix + f"{indent}- {b}\n{indent}{{.{name}}}\n" + suffix
+                    after = prefix + f"{indent}```{name}\n{indent}{row}\n{indent}```\n" + suffix
+                    self.assertMigrates(before, after, [name])
+
+    def test_raw_html_preserves_literal_markers_and_following_lists_still_convert(self):
+        for key, item in (("filetree", "src/"), ("gallery", "![Photo](a.png)")):
+            marker = "{." + key + "}"
+            marked = f"- {item}\n{marker}\n"
+            for opener, closer, gap in (("<!--", "-->", "\n"), ('<PRE class="sample">', "</pre>", "\n"),
+                                        ("<textarea>", "</textarea>", "\n"), ("<div>", "</div>", ""),
+                                        ("<example-note>", "</example-note>", "")):
+                with self.subTest(key=key, opener=opener):
+                    example = opener + "\n" + gap + marked + gap + closer + "\n\n"
+                    final, counts, findings = run(example + marked, [key])
+                    self.assertTrue(final.startswith(example), final)
+                    self.assertEqual(counts[key + ".list"], 1)
+                    self.assertFalse(findings)
+                    self.assertFalse(residual_findings("test.md", final))
+            for prefix in ("<pre>inline</pre>\n", "<div>\n\n", "```html\n<pre>\n```\n\n",
+                           "    <pre>\n\n", "<pre>\n```sample\n</pre>\n\n"):
+                with self.subTest(key=key, prefix=prefix):
+                    _, counts, _ = run(prefix + marked, [key])
+                    self.assertEqual(counts[key + ".list"], 1)
+
+            nested = "- <pre>\n" + "".join("  " + line for line in marked.splitlines(keepends=True)) + "  </pre>\n"
+            self.assertEqual(run(nested, [key]), (nested, {}, []))
+            quoted = "".join("> " + line for line in marked.splitlines(keepends=True))
+            source = "> <pre>\n" + quoted + "> </pre>\n\n" + quoted
+            final, counts, findings = run(source, [key])
+            self.assertEqual(final, source)
+            self.assertFalse(counts)
+            for results in (findings, residual_findings("test.md", final)):
+                self.assertEqual([(f.kind, f.line) for f in results], [(key, 7)])
+
+    def test_marked_child_before_continuation_keeps_parent_list_tight(self):
+        for name, item in (("gallery", "![C](C.png)"), ("filetree", "C")):
+            with self.subTest(name=name):
+                prefix = "- A\n - B\n"
+                suffix = "   continuation\n"
+                row = item if name == "gallery" else "- C"
+                self.assertMigrates(
+                    prefix + f"   - {item}\n   {{.{name}}}\n" + suffix,
+                    prefix + f"   ```{name}\n   {row}\n   ```\n" + suffix, [name],
+                )
+
+    def test_marker_between_bullet_and_content_columns(self):
+        self.assertMigrates("- a\n- b\n {.filetree}\n", "```filetree\n- a\n- b\n```\n", ["filetree"])
+
+    def test_marked_lists_leave_ambiguous_blocks_intact(self):
+        for name, item in (("gallery", "![Photo](a.png)"), ("filetree", "src/")):
+            marker = "{." + name + "}"
+            for body in (
+                f"- {item}\n\n- {item}\n{marker}",
+                f"- {item}\ncontinuation\n- {item}\n{marker}",
+                f"    - {item}\n    {marker}",
+                f"- {item}\n\n  > a quote\n  > continued\n\n- {item}\n{marker}",
+                f"- {item}\n  > a quote\n| lazy continuation\n\n- {item}\n{marker}",
+                f"- {item}\n<span>continued</span>\n\n- {item}\n{marker}",
+                f"- {item}\n\n  ~~~text\n  - example\n  ~~~\n\n- {item}\n{marker}",
+                f"- parent\n  - {item}\n\n    second paragraph\n  - {item}\n  {marker}",
+                f"- {item}\n\n-\n\n- {item}\n{marker}",
+                f"    - code\n      - {item}\n      {marker}",
+                f"- parent\n  - {item}\n    {marker}",
+                f"- {item}\n      - {item}\n{marker}",
+                f"   - {item}\n    - {item}\n{marker}",
+                f"   - {item}\n\n    - {item}\n{marker}",
+                f"1. Parent\n   - {item}\n{marker}",
+                f"- - {item}\n  - {item}\n  {marker}",
+                f"* * *\n* {item}\n{marker}",
+            ):
+                with self.subTest(name=name, body=body):
+                    source = "Intro.\n\n" + body + "\n"
+                    counts, found = self.assertMigrates(source, source, [name], findings=1)
+                    self.assertFalse(counts)
+                    self.assertEqual(found[0].line, len(source.splitlines()))
+
+    def test_marked_lists_preserve_thematic_break_and_tab_padding(self):
+        for name, items in (("filetree", ("A", "B", "C")),
+                            ("gallery", ("![A](A.png)", "![B](B.png)", "![C](C.png)"))):
+            a, b, c = items
+            for body in (f"* {a}\n- - -\n- {b}\n- {c}\n", f"- A\n  -\t{b}\n    * {c}\n   "):
+                with self.subTest(name=name, body=body):
+                    source = body + f"{{.{name}}}\n"
+                    counts, found = self.assertMigrates(source, source, [name], findings=1)
+                    self.assertFalse(counts)
+                    self.assertEqual(found[0].line, len(source.splitlines()))
+
+    def test_lone_marker_after_another_marker(self):
+        for name in ("gallery", "filetree"):
+            for gap in ("", "\n"):
+                with self.subTest(name=name, gap=gap):
+                    source = f"- ![A](a.png)\n{{.other}}\n{gap}{{.{name}}}\n"
+                    counts, found = self.assertMigrates(source, source, [name], findings=1)
+                    self.assertFalse(counts)
+                    self.assertEqual(found[0].line, len(source.splitlines()))
+
+    def test_two_migration_markers_convert_only_the_first(self):
+        for name, other in (("gallery", "filetree"), ("filetree", "gallery")):
+            with self.subTest(name=name):
+                row = "![A](a.png)" if name == "gallery" else "- ![A](a.png)"
+                counts, found = self.assertMigrates(
+                    f"- ![A](a.png)\n{{.{name}}}\n{{.{other}}}\n",
+                    f"```{name}\n{row}\n```\n{{.{other}}}\n", findings=1,
+                )
+                self.assertEqual(counts[f"{name}.list"], 1)
+                self.assertEqual(found[0].kind, other)
+
+    def test_marked_list_after_separate_block_converts(self):
+        for name, item in (("gallery", "![A](a.png)"), ("filetree", "a.txt")):
+            row = item if name == "gallery" else "- " + item
+            for boundary in ("Independent paragraph.", "# Heading", "~~~text\n- example\n~~~"):
+                prefix = f"- Earlier list\n\n{boundary}\n\n"
+                with self.subTest(name=name, boundary=boundary):
+                    self.assertMigrates(
+                        prefix + f"- {item}\n{{.{name}}}\n",
+                        prefix + f"```{name}\n{row}\n```\n", [name],
+                    )
 
     def test_gallery_list_without_alt_is_reported(self):
         source = """\

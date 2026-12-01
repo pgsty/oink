@@ -219,6 +219,11 @@ jobs:
       - name: Check navigation contracts and characterization
         run: python3 bin/check-navigation-contract.py
 
+      - name: Check template dependency cycles
+        run: |
+          python3 tests/test_architecture.py
+          python3 bin/check-architecture.py
+
       - name: Check runtime isolation
         run: python3 bin/check-runtime-isolation.py
 

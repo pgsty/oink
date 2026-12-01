@@ -6,7 +6,6 @@ from __future__ import annotations
 import gzip
 from html.parser import HTMLParser
 from urllib.parse import unquote
-import importlib.util
 import json
 import re
 import subprocess
@@ -15,27 +14,17 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from test_site import theme_warnings
+from navigation_fixture import FIXTURE_ROOT, LANGUAGES, copy_fixture_site, run_hugo
+from test_site import ROOT, theme_warnings
 
 
-ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_SCRIPT = ROOT / "bin" / "check-navigation-contract.py"
-CONTRACT_PATH = ROOT / "tests" / "fixtures" / "navigation" / "contract.json"
+CONTRACT_PATH = FIXTURE_ROOT / "contract.json"
 NEW_FIELDS = {"root", "section", "type", "keywords", "boost", "breadcrumb", "icon"}
 
 
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise RuntimeError(message)
-
-
-def load_contract_module() -> Any:
-    spec = importlib.util.spec_from_file_location("navigation_contract", CONTRACT_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load the navigation fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def index_path(output: Path, lang: str) -> Path:
@@ -226,14 +215,14 @@ def write_large_page(site: Path) -> None:
         encoding="utf-8")
 
 
-def validate_split(helper: Any, workspace: Path, budget: dict[str, int]) -> str:
+def validate_split(workspace: Path, budget: dict[str, int]) -> str:
     """A large index publishes page text separately; a small one stays whole."""
     site = workspace / "site-split"
     output = workspace / "public-split"
-    helper.copy_fixture_site(site, "flat", True, subpath=True)
+    copy_fixture_site(site, "flat", True, subpath=True)
     write_section_probe(site)
     write_large_page(site)
-    helper.run_hugo(site, output, workspace / "cache-split")
+    run_hugo(site, output, workspace / "cache-split")
     require(not list(output.glob("offline-search-source*")),
             "the unsplit index source was published")
 
@@ -290,7 +279,6 @@ def main() -> int:
     reports: list[str] = []
     built_indexes: dict[str, dict[str, Path]] = {}
     try:
-        helper = load_contract_module()
         contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
         required_fields = set(contract["search"]["index_fields"])
         budget = contract["search"]["size_budget"]
@@ -303,9 +291,9 @@ def main() -> int:
                 built_indexes[deployment] = {}
                 site = workspace / f"site-{deployment}"
                 output = workspace / f"public-{deployment}"
-                helper.copy_fixture_site(site, "flat", True, subpath=subpath)
+                copy_fixture_site(site, "flat", True, subpath=subpath)
                 write_section_probe(site)
-                log = helper.run_hugo(site, output, workspace / "cache")
+                log = run_hugo(site, output, workspace / "cache")
                 warnings = theme_warnings(log)
                 expected_warnings = ("invalid search_boost", "data-td-search-entry element needs an id",
                                      'id "guc-work-mem" is already used')
@@ -315,7 +303,7 @@ def main() -> int:
                     f"{deployment} build did not emit only the expected warnings: {warnings}",
                 )
 
-                for lang in helper.LANGUAGES:
+                for lang in LANGUAGES:
                     path = index_path(output, lang)
                     built_indexes[deployment][lang] = path
                     payload = path.read_bytes()
@@ -407,19 +395,19 @@ def main() -> int:
                     + (behavior.stdout + behavior.stderr).strip(),
                 )
 
-            reports.append(validate_split(helper, workspace, budget))
+            reports.append(validate_split(workspace, budget))
 
             # Scope reductions must retain only the promised searchable fields.
             for scope in ("title", "heading", "summary"):
                 site = workspace / f"scope-{scope}"
                 output = workspace / f"public-{scope}"
-                helper.copy_fixture_site(site, "flat", True, subpath=True)
+                copy_fixture_site(site, "flat", True, subpath=True)
                 write_section_probe(site)
                 config_path = site / "hugo.yaml"
                 config_path.write_text(config_path.read_text().replace(
                     "params:\n", f"params:\n  offline_search_index: {scope}\n", 1))
-                helper.run_hugo(site, output, workspace / f"cache-{scope}")
-                for lang in helper.LANGUAGES:
+                run_hugo(site, output, workspace / f"cache-{scope}")
+                for lang in LANGUAGES:
                     documents = json.loads(index_path(output, lang).read_text())
                     validate_sections(documents, output, "/preview/")
                     probe = by_suffix(documents, "/docs/search-probe/")
@@ -430,7 +418,7 @@ def main() -> int:
 
             invalid_site = workspace / "site-algolia-invalid"
             invalid_output = workspace / "public-algolia-invalid"
-            helper.copy_fixture_site(invalid_site, "flat", False, subpath=False)
+            copy_fixture_site(invalid_site, "flat", False, subpath=False)
             config = (invalid_site / "hugo.yaml").read_text(encoding="utf-8")
             config = config.replace(
                 "params:\n",
@@ -438,7 +426,7 @@ def main() -> int:
                 1,
             )
             (invalid_site / "hugo.yaml").write_text(config, encoding="utf-8")
-            log = helper.run_hugo(
+            log = run_hugo(
                 invalid_site, invalid_output, workspace / "cache-algolia-invalid"
             )
             require(
@@ -456,11 +444,11 @@ def main() -> int:
             )
             valid_site = workspace / "site-algolia-valid"
             valid_output = workspace / "public-algolia-valid"
-            helper.copy_fixture_site(valid_site, "flat", False, subpath=False)
+            copy_fixture_site(valid_site, "flat", False, subpath=False)
             config_path = valid_site / "hugo.yaml"
             config_path.write_text(config_path.read_text().replace("params:\n",
                 "params:\n  search:\n    algolia:\n      appId: TESTAPP\n      apiKey: public-search-key\n      indexName: docs-index\n", 1))
-            helper.run_hugo(valid_site, valid_output, workspace / "cache-algolia-valid")
+            run_hugo(valid_site, valid_output, workspace / "cache-algolia-valid")
             rendered = "\n".join(path.read_text() for path in valid_output.rglob("*.html"))
             require(re.search(r'indices:\s*\["docs-index"\]', rendered) is not None,
                     "DocSearch 5 did not receive the configured index through indices")

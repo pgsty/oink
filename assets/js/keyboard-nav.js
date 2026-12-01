@@ -36,35 +36,23 @@
   var WIDTH_STEP = 100; // px per - or = press
   var WIDTH_MIN = 600; // px: narrower than this stops being a reading column
 
-  var TYPING_TAGS = { TEXTAREA: true, SELECT: true };
-  // Non-text <input> controls (such as Expo/gallery layout radios and tile-size
-  // sliders) do not consume character keystrokes, so bare shortcuts keep working
-  // after a reader clicks a toolbar control.
-  var NON_TYPING_INPUT_TYPES = {
-    button: true,
-    checkbox: true,
-    color: true,
-    file: true,
-    hidden: true,
-    image: true,
-    radio: true,
-    range: true,
-    reset: true,
-    submit: true,
-  };
-
-  function isTypingTarget(target) {
-    if (!target || target.nodeType !== 1) return false;
+  // Site-owned classic bundles load this member independently.
+  function isTypingElement(target) {
+    if (target?.nodeType !== 1) return false;
     if (target.tagName === 'INPUT') {
-      var inputType = String(
-        target.type || (target.getAttribute && target.getAttribute('type')) || 'text',
-      ).toLowerCase();
-      return !NON_TYPING_INPUT_TYPES[inputType];
+      var type = target.type || target.getAttribute?.('type');
+      return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(type);
     }
-    if (TYPING_TAGS[target.tagName]) return true;
-    return typeof target.closest === 'function'
-      ? target.closest('[contenteditable]:not([contenteditable="false"])') !== null
-      : false;
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+    return typeof target.closest === 'function' && Boolean(target.closest('[contenteditable]:not([contenteditable="false"])'));
+  }
+
+  function isTypingTarget(eventOrElement) {
+    if (!eventOrElement || eventOrElement.nodeType) return isTypingElement(eventOrElement);
+    // A document listener sees the shadow host; the composed path also exposes the field.
+    if (isTypingElement(eventOrElement.target)) return true;
+    var origin = eventOrElement.composedPath?.()[0];
+    return origin !== eventOrElement.target && isTypingElement(origin);
   }
 
   // Interactive widgets that own their own arrow / +/- / single-key controls
@@ -354,14 +342,15 @@
 
     function keyGuarded(event) {
       var mapped = shortcutKey(event);
+      var typing = isTypingTarget(event);
       var imeBlocked = (event.isComposing || event.keyCode === 229) &&
-        !(mapped !== event.key && !event.isComposing && !isTypingTarget(event.target));
+        !(mapped !== event.key && !event.isComposing && !typing);
       return Boolean(
         imeBlocked ||
         event.metaKey || event.ctrlKey || event.altKey ||
         (event.shiftKey && !allowShiftKey(mapped)) ||
         event.defaultPrevented ||
-        isTypingTarget(event.target) ||
+        typing ||
         isInteractiveWidget(event.target),
       );
     }

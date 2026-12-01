@@ -1,0 +1,7 @@
+{{- if or .crumbs (strings.ContainsNonSpace .actions) -}}
+<div class="td-shell-topline{{ if not .crumbs }} td-shell-topline--actions-only{{ end }}">
+  {{ if .crumbs }}{{ partial "breadcrumb.html" .page }}{{ end }}
+  <span class="td-shell-topline__spacer"></span>
+  {{ .actions }}
+</div>
+{{- end -}}

@@ -32,13 +32,7 @@
       {{ if $hero }}{{ partial "featured-image-article.html" (dict "page" . "mode" "hero") }}{{ end }}
       <div class="td-main td-shell-layout td-shell-layout--w-{{ $pageWidth }}{{ if $hero }} td-shell-layout--hero{{ end }}{{ if eq $tocStyle "flow" }} td-shell-layout--toc-flow{{ end }}{{ if not $hasToc }} td-shell-layout--no-toc{{ end }}{{ if not $hasSidebar }} td-shell-layout--no-sidebar{{ end }}{{ if $navWrap }} td-shell-layout--nav-wrap{{ end }}"
            style="--td-shell-sidebar-min: {{ $sidebarMin }}px; --td-shell-sidebar-max: {{ $sidebarMax }}px;">
-        {{ if $hasSidebar -}}
-        <aside id="td-shell-sidebar" class="td-shell-sidebar d-print-none">
-          {{ partial "shell/sidebar-panel.html" . }}
-        </aside>
-        <div class="td-shell-drawer-backdrop d-md-none d-print-none" data-td-shell-drawer-close></div>
-        {{ partial "shell/floating-pill.html" . }}
-        {{- end }}
+        {{ if $hasSidebar }}{{ partial "shell/sidebar-drawer.html" . }}{{ end }}
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
             {{ partial "version-banner.html" . }}
@@ -52,13 +46,7 @@
             {{ end -}}
             {{ $indexToggle := partial "shell/blog-index-toggle.html" . -}}
             {{ $actionsHTML := partial "actions/title-menu.html" (dict "page" . "feedURL" $feedURL "indexToggle" $indexToggle) -}}
-            {{ if or $crumbs (strings.ContainsNonSpace $actionsHTML) -}}
-            <div class="td-shell-topline{{ if not $crumbs }} td-shell-topline--actions-only{{ end }}">
-              {{ if $crumbs }}{{ partial "breadcrumb.html" . }}{{ end }}
-              <span class="td-shell-topline__spacer"></span>
-              {{ $actionsHTML }}
-            </div>
-            {{ end -}}
+            {{ partial "shell/article-topline.html" (dict "page" . "crumbs" $crumbs "actions" $actionsHTML) }}
             {{ block "main" . }}{{ end }}
           </article>
         </main>

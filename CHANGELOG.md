@@ -16,6 +16,27 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   blank or non-string source warn and drop the visual. Print shows the source
   as plain text. Custom shells get the dark syntax palette in the Landing stylesheet.
 
+### Fixed
+
+- Invalid site and page `keyboard_nav` values now warn and fall back
+  to enabled across the keyboard runtime, shortcut hints and browsing history.
+  An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
+- Single-key shortcuts yield to open shadow-root text fields. In comparison
+  panes the close shortcut also works on radios and range sliders. Site-owned
+  bundles keep the same keyboard and Command Palette script members.
+- EPUB and PDF resolve deployment prefixes containing spaces or Unicode text
+  and report invalid page records and missing base URL hosts. EPUB keeps
+  literal percent escapes in local filenames when embedding media. Both artifact
+  checkers reject unsupported BookManifest versions before inspecting the book.
+- Migration limits Markdown selections to the content directory or an explicitly
+  selected project content mount, and deduplicates overlapping paths.
+  Multi-site reports reject distinct sites with the same directory name before
+  replacing an existing report.
+- Gallery and FileTree migration converts only the marked list, including a
+  child list separated from its parent by a blank line. Ambiguous blocks and
+  indented code stay in place with a finding identifying the marker. Literal
+  Gallery and FileTree markers inside raw HTML examples stay in the source.
+
 ## [1.8.0] — 2026-11-28
 
 Paper looks as it did in 1.6.0 again. Its 1.7.0 refresh grows into a preset

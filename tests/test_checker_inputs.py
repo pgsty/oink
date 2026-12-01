@@ -33,6 +33,15 @@ class CheckerFixtureInputTests(unittest.TestCase):
             text=True,
         )
 
+    def test_timeout_identifies_the_failed_command(self) -> None:
+        command = ["hugo", "--source", "test site"]
+        with mock.patch.object(test_site.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired(command, test_site.HUGO_BUILD_TIMEOUT)):
+            with self.assertRaises(RuntimeError) as failure:
+                test_site.run_hugo_process(command)
+        self.assertIn(f"{test_site.HUGO_BUILD_TIMEOUT}s", str(failure.exception))
+        self.assertIn("hugo --source 'test site'", str(failure.exception))
+
     def test_default_builds_a_fresh_fixture(self) -> None:
         built = object()
         with mock.patch.object(

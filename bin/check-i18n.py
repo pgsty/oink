@@ -6,13 +6,12 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 
+from test_site import ROOT, run_hugo_process
 
-ROOT = Path(__file__).resolve().parents[1]
 I18N = ROOT / "i18n"
 KEY = re.compile(r"^([A-Za-z0-9_]+):")
 BRACED_PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
@@ -357,7 +356,7 @@ def check_hugo_runtime(
         )
         public = site / "public"
         try:
-            result = subprocess.run(
+            result = run_hugo_process(
                 [
                     hugo,
                     "--source",
@@ -370,10 +369,9 @@ def check_hugo_runtime(
                 ],
                 text=True,
                 capture_output=True,
-                timeout=120,
             )
-        except subprocess.TimeoutExpired:
-            return ["all-locale Hugo render exceeded 120 seconds"]
+        except RuntimeError as exc:
+            return [f"all-locale Hugo render failed: {exc}"]
         if result.returncode:
             return [
                 "all-locale Hugo render failed:\n"

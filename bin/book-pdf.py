@@ -7,7 +7,6 @@ import argparse
 from functools import partial
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import json
 import os
 from pathlib import Path
 import posixpath
@@ -16,8 +15,9 @@ import subprocess
 import sys
 import tempfile
 from threading import Thread
-from typing import NoReturn
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, urlsplit
+
+from book_publication import REMOTE_MEDIA_TAGS, fail, load_manifest, public_file
 
 
 MAC_CHROME = (
@@ -25,7 +25,6 @@ MAC_CHROME = (
     Path("/Applications/Chromium.app/Contents/MacOS/Chromium"),
 )
 RESOURCE_LINK_RELS = {"icon", "modulepreload", "preload", "stylesheet"}
-REMOTE_MEDIA_TAGS = {"audio", "img", "source", "track", "video"}
 
 
 def publication_csp(allow_remote_resources: bool) -> str:
@@ -39,50 +38,13 @@ def publication_csp(allow_remote_resources: bool) -> str:
     )
 
 
-def fail(message: str) -> NoReturn:
-    raise ValueError(message)
-
-
-def public_file(public: Path, url: str, base_path: str = "") -> Path:
-    path = unquote(urlsplit(url).path)
-    if base_path and (path == base_path or path.startswith(base_path + "/")):
-        path = path[len(base_path) :]
-    candidate = (public / path.lstrip("/")).resolve()
-    try:
-        candidate.relative_to(public.resolve())
-    except ValueError:
-        fail(f"resource escapes public directory: {url}")
-    return candidate
-
-
-def load_manifest(path: Path) -> dict:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        fail(f"cannot read BookManifest {path}: {error}")
-    if not isinstance(value, dict) or value.get("schemaVersion") != 1:
-        fail("BookManifest schemaVersion must be 1")
-    pages = value.get("pages")
-    if not isinstance(pages, list) or not pages:
-        fail("BookManifest pages must be a non-empty list")
-    book = value.get("book")
-    if not isinstance(book, dict) or not book.get("print"):
-        fail("BookManifest book.print is required")
-    base_url = value.get("baseURL")
-    if not isinstance(base_url, str) or urlsplit(base_url).scheme not in {"http", "https"}:
-        fail("BookManifest baseURL must be an absolute HTTP(S) URL")
-    return value
-
-
 def print_document(public: Path, manifest: dict) -> tuple[Path, str, str]:
     base_path = urlsplit(str(manifest["baseURL"])).path.rstrip("/")
-    raw_path = unquote(urlsplit(str(manifest["book"]["print"])).path or "/")
-    served_path = raw_path
+    print_url = str(manifest["book"]["print"])
+    served_path = urlsplit(print_url).path or "/"
     if not served_path.startswith("/"):
         served_path = "/" + served_path
-    candidate = public_file(public, raw_path, base_path)
-    if raw_path.endswith("/"):
-        candidate = public_file(public, raw_path + "index.html", base_path)
+    candidate = public_file(public, print_url, base_path, index=served_path.endswith("/"))
     if not candidate.is_file():
         fail(f"whole-Book Print output is missing: {candidate}")
     return candidate, served_path, base_path
@@ -182,17 +144,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, **kwargs)
 
     def translate_path(self, path: str) -> str:
-        parsed = urlsplit(path)
-        route = parsed.path
-        if self.base_path and (
-            route == self.base_path or route.startswith(self.base_path + "/")
-        ):
-            route = route[len(self.base_path) :] or "/"
-        if parsed.query:
-            route += "?" + parsed.query
-        candidate = Path(super().translate_path(route)).resolve()
-        candidate.relative_to(Path(self.directory).resolve())
-        return str(candidate)
+        return str(public_file(Path(self.directory), path, self.base_path))
 
     def send_head(self):
         # CSS and other indirect resources also go through this boundary.
@@ -244,7 +196,7 @@ def main() -> int:
         if args.timeout < 1:
             fail("timeout must be at least one second")
 
-        manifest = load_manifest(manifest_path)
+        manifest = load_manifest(manifest_path, epub=False)
         document, served_path, base_path = print_document(public, manifest)
         validate_resources(
             document,
@@ -268,7 +220,7 @@ def main() -> int:
             thread.start()
             try:
                 host, port = server.server_address
-                url = f"http://{host}:{port}{quote(served_path, safe='/@:')}"
+                url = f"http://{host}:{port}{quote(served_path, safe='/@:%')}"
                 with tempfile.TemporaryDirectory(prefix="oink-book-pdf-") as profile:
                     # Chrome prints into the temporary profile; the file moves
                     # to --output only after it proves structurally complete,

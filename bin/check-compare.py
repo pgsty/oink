@@ -170,6 +170,12 @@ def check_case(hugo: str, name: str, setting: str, enabled: bool, options: dict,
             if not options.get('cross_origin'):
                 require(all(target['url'].startswith('/manual/') for target in targets), f'{label}: target URLs lose the deployment subpath', errors)
             require('document-compare' in data['src'], f'{label}: manifest does not name the lazy reader runtime', errors)
+            if name == 'on' and page == 'docs/chapter':
+                reader = public / 'js/chunks' / Path(data['src']).name
+                source = reader.read_text() if reader.is_file() else ''
+                for export in ('OinkCompareScroll', 'OinkCompare'):
+                    require(re.search(rf'\.{export}\s*=', source) is not None,
+                            f'{label}: lazy reader bundle omitted {export}', errors)
             require(not re.search(r'<script[^>]+src="[^"]*document-compare', html), f'{label}: the reader runtime loads eagerly', errors)
             require('compare-entry' in html and 'data-td-compare-open' in html, f'{label}: entry or entry runtime missing', errors)
             keyboard = options.get('keyboard', True)

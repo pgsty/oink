@@ -6,7 +6,9 @@ non-YAML findings, idempotency, and the dry-run-first CLI.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +18,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin" / "migrations"))
 
-from oink06.cli import migrate_text, residual_findings  # noqa: E402
+from oink06.site import migrate_text, residual_findings  # noqa: E402
 from oink06.transforms import load  # noqa: E402
 
 CLI = ROOT / "bin" / "migrations" / "oink06.py"
@@ -933,6 +935,35 @@ class FrontMatterCase(unittest.TestCase):
 
 
 class FrontMatterCliCase(unittest.TestCase):
+    def test_report_rejects_distinct_sites_with_the_same_output_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, second = root / "a/site", root / "b/site"
+            for site in (first, second):
+                (site / "content").mkdir(parents=True)
+                (site / "content/page.md").write_text("Page\n")
+            reports = [root / "report.json", root / "report.md"]
+            for report in reports:
+                report.write_text("previous report\n")
+            command = [sys.executable, str(CLI), "report", "--json", reports[0], "--md", reports[1], "--sites"]
+            result = subprocess.run([*command, first, second], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(str(first.resolve()), result.stderr)
+            self.assertIn(str(second.resolve()), result.stderr)
+            self.assertTrue(all(p.read_text() == "previous report\n" for p in reports))
+            alias = root / "alias"
+            alias.symlink_to(first, target_is_directory=True)
+            result = subprocess.run([*command, first, alias], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(list(json.loads(reports[0].read_text())["sites"]), ["site"])
+
+    def test_report_import_does_not_load_command_line(self):
+        result = subprocess.run(
+            [sys.executable, "-c", "import sys; import oink06.report; assert 'oink06.cli' not in sys.modules"],
+            cwd=CLI.parent, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_check_and_report_fail_closed_on_missing_or_empty_sites(self):
         with tempfile.TemporaryDirectory() as tmp:
             missing = Path(tmp) / "missing"
@@ -957,6 +988,103 @@ class FrontMatterCliCase(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertIn("no Markdown content files", result.stderr)
+
+    def test_target_selection_uses_markdown_and_deduplicates_overlapping_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content = site / "content"
+            content.mkdir(parents=True)
+            config = content / "settings.yaml"
+            page = content / "legacy.md"
+            original = "---\nhide_feedback: true\n---\nBody\n"
+            for path in (config, page):
+                path.write_text(original)
+            args = [sys.executable, str(CLI), "migrate", "--site", str(site), "--write", "--paths"]
+            result = subprocess.run([*args, "content", "content/settings.yaml"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("not a Markdown file", result.stderr)
+            self.assertEqual(config.read_text(), original)
+            self.assertEqual(page.read_text(), original)
+            (content / "section").mkdir()
+            selection = ["content", "content/legacy.md", "content/section/../legacy.md"]
+            result = subprocess.run([*args, *selection], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("files scanned: 1", result.stdout)
+            self.assertIn("feedback: false", page.read_text())
+            self.assertEqual(config.read_text(), original)
+
+    def test_paths_narrow_the_configured_content_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content, assets = site / "docs", site / "assets"
+            content.mkdir(parents=True)
+            assets.mkdir()
+            (site / "hugo.toml").write_text('contentDir = "docs"\n')
+            original = "---\nhide_feedback: true\n---\nBody\n"
+            page, asset = content / "page.md", assets / "guide.md"
+            for path in (page, asset):
+                path.write_text(original)
+            commands = [sys.executable, str(CLI), "migrate", "--site", site, "--write", "--paths"]
+            for selection in ("assets", "assets/guide.md", "."):
+                with self.subTest(selection=selection):
+                    result = subprocess.run([*commands, "docs/page.md", selection], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2, result.stdout)
+                    self.assertIn("outside the content directory", result.stderr)
+                    self.assertEqual(page.read_text(), original)
+                    self.assertEqual(asset.read_text(), original)
+            link = content / "linked.md"
+            link.symlink_to(asset)
+            for command in (["check", "--site", site], ["report", "--sites", site],
+                            ["migrate", "--site", site, "--write"]):
+                result = subprocess.run([sys.executable, str(CLI), *command], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(page.read_text(), original)
+            result = subprocess.run([*commands, "docs/page.md"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("feedback: false", page.read_text())
+            self.assertEqual(asset.read_text(), original)
+
+    @unittest.skipUnless(shutil.which("hugo"), "Hugo resolves additional project content mounts")
+    def test_paths_accept_project_mounts_and_language_content_outside_default(self):
+        configurations = (
+            ("hugo.json", '{"contentDir": "chapters"}'),
+            ("hugo.yaml", "defaultContentLanguage: en\nlanguages:\n  en:\n    contentDir: chapters\n"),
+            ("hugo.toml", 'theme = "absent-theme"\n[[module.mounts]]\nsource="chapters"\ntarget="content/book"\n'),
+        )
+        for filename, configuration in configurations:
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as tmp:
+                site = Path(tmp)
+                (site / filename).write_text(configuration)
+                page, asset = site / "chapters/page.md", site / "assets/guide.md"
+                original = "---\nhide_feedback: true\n---\nBody\n"
+                for path in (page, asset):
+                    path.parent.mkdir()
+                    path.write_text(original)
+                args = [sys.executable, str(CLI), "migrate", "--site", site, "--write", "--paths", "chapters"]
+                bad = subprocess.run([*args, "assets/guide.md"], capture_output=True, text=True)
+                self.assertEqual(bad.returncode, 2, bad.stdout)
+                self.assertEqual(page.read_text(), original)
+                good = subprocess.run(args, capture_output=True, text=True)
+                self.assertEqual(good.returncode, 0, good.stderr)
+                self.assertIn("feedback: false", page.read_text())
+                self.assertEqual(asset.read_text(), original)
+
+    def test_discovered_markdown_must_resolve_within_the_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content = site / "content"
+            content.mkdir(parents=True)
+            outside = Path(tmp) / "other.md"
+            outside.write_text("Unrelated document")
+            (content / "linked.md").symlink_to(outside)
+            for args in (["report", "--sites", str(site)], ["migrate", "--site", str(site), "--write"],
+                         ["check", "--site", str(site)]):
+                result = subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("outside the site", result.stderr)
+            self.assertTrue((content / "linked.md").is_symlink())
+            self.assertEqual(outside.read_text(), "Unrelated document")
 
     def test_check_fails_on_non_utf8_content(self):
         with tempfile.TemporaryDirectory() as tmp:

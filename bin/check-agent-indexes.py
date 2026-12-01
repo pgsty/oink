@@ -35,15 +35,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from test_site import ROOT, TEST_SITE, build_fixture_public, fixture_config
+from test_site import ROOT, TEST_SITE, build_fixture_public, fixture_config, run_hugo_process
 
 BASE_URL = "https://example.org/"
-BUILD_TIMEOUT = 120
 NAV_SCHEMA = ROOT / "schema/nav.v1.schema.json"
 
 BUNDLES = {
@@ -342,10 +340,10 @@ outputs:
             {"page": "/docs/ext", "url": "/docs/ext/"},
             {"page": "/docs/a", "url": "/docs/a/"},
         ]}))
-        result = subprocess.run(
+        result = run_hugo_process(
             [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
              "--destination", str(site / "public"), "--logLevel", "warn"],
-            capture_output=True, text=True, check=False, timeout=BUILD_TIMEOUT)
+            capture_output=True, text=True, check=False)
         require(result.returncode == 0,
                 "explicit-tree fixture build failed:\n"
                 + result.stdout + result.stderr, errors)
@@ -418,8 +416,8 @@ outputs:
             destination = site / name
             command = [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                        "--destination", str(destination), "--logLevel", "warn"]
-            result = subprocess.run(command,
-                                    capture_output=True, text=True, check=False, timeout=BUILD_TIMEOUT)
+            result = run_hugo_process(command,
+                                    capture_output=True, text=True, check=False)
             require(result.returncode == 0, f"{name} navigation build failed: {result.stdout}{result.stderr}", errors)
             if result.returncode != 0:
                 continue
@@ -488,10 +486,10 @@ outputs:
                         {"page": "/docs/beta"}, {"page": "/docs/alpha"}]}],
                     "children_by_url": {"/docs/": ["/docs/beta", "/docs/alpha"]},
                 }))
-                result = subprocess.run(
+                result = run_hugo_process(
                     [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                      "--destination", str(site / "public"), "--logLevel", "warn"],
-                    capture_output=True, text=True, check=False, timeout=BUILD_TIMEOUT)
+                    capture_output=True, text=True, check=False)
                 require(result.returncode == 0, f"{case}: navigation build failed: {result.stdout}{result.stderr}", errors)
                 if result.returncode != 0:
                     continue
@@ -530,8 +528,8 @@ def check_nested_section(hugo: str, errors: list[str]) -> None:
             "--config", fixture_config(override),
             "--logLevel", "warn",
         ]
-        result = subprocess.run(command, capture_output=True, text=True,
-                                check=False, timeout=BUILD_TIMEOUT)
+        result = run_hugo_process(command, capture_output=True, text=True,
+                                check=False)
         output = result.stdout + result.stderr
         expected = "LLMSFULL output requires a top-level section"
         require(expected in output,

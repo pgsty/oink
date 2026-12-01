@@ -35,7 +35,7 @@
 {{- $presetIcons := dict "paper" "file-lines" "slate" "layers" "ink" "pen-nib" "terminal" "terminal" "news" "newspaper" "github" "github" -}}
 {{- $presetCount := len $preset.offered -}}
 {{- $presetColumns := cond (or (eq $presetCount 3) (ge $presetCount 5)) 3 2 -}}
-{{- $keyboardNav := ne (partial "ui-param.html" (dict "page" .page "key" "keyboard_nav")) false -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" .page -}}
 {{- $id := printf "td-appearance-%s" $context -}}
 {{- $title := T "ui_appearance" -}}
 <div class="td-appearance{{ with .class }} {{ . }}{{ end }}" data-td-appearance

@@ -81,8 +81,6 @@ def check_sources() -> list[str]:
     actions_context = (ROOT / "layouts/_partials/actions/context.html").read_text()
     shell_tokens = (ROOT / "assets/css/td/shell/tokens.css").read_text()
     title_menu = (ROOT / "layouts/_partials/actions/title-menu.html").read_text()
-    docs_layout = (ROOT / "layouts/docs/baseof.html").read_text()
-    blog_layout = (ROOT / "layouts/blog/baseof.html").read_text()
 
     for marker in ("Home.Sections.ByWeight", 'Params.sidebar_root_for', "sidebar_root_menu"):
         require(marker in root_roots, f"root set lost {marker}", errors)
@@ -162,8 +160,7 @@ def check_sources() -> list[str]:
             "top-level nodes no longer suppress their redundant breadcrumb", errors)
     require("td-shell-topline--actions-only" in page_context_styles
             and "height: 0" in page_context_styles
-            and "td-shell-topline--actions-only" in docs_layout
-            and "td-shell-topline--actions-only" in blog_layout,
+            and "td-shell-topline--actions-only" in (ROOT / "layouts/_partials/shell/article-topline.html").read_text(),
             "breadcrumb-free roots no longer lift their title while pinning actions", errors)
     require("flex-wrap: wrap" in page_context_styles and "overflow-wrap: anywhere" in page_context_styles
             and "calc(100vw - 2rem)" in page_context_styles
@@ -1930,6 +1927,68 @@ def build_drawer_ownership(hugo: str) -> list[str]:
     return errors
 
 
+def build_shell_overrides(hugo: str) -> list[str]:
+    """Consumer overrides can use breadcrumb state and the synchronous core APIs."""
+    errors: list[str] = []
+    shell_types = ("docs", "book", "swagger", "blog")
+    with tempfile.TemporaryDirectory(prefix="oink-shell-topline-") as temporary:
+        site = Path(temporary)
+        partials = site / "layouts/_partials"
+        (partials / "shell").mkdir(parents=True)
+        (partials / "actions").mkdir()
+        (partials / "hooks").mkdir()
+        (partials / "script-resource.html").write_text(
+            '{{ $js := .members | resources.Concat .target }}<script defer src="{{ $js.RelPermalink }}"></script>',
+            encoding="utf-8",
+        )
+        (partials / "hooks/body-end.html").write_text(
+            '<script id="sidebar-restore">window.OinkSidebar.ready.then(() => {});</script>',
+            encoding="utf-8",
+        )
+        (partials / "shell/breadcrumb-enabled.html").write_text(
+            '{{ .Store.Set "breadcrumbPage" .RelPermalink }}{{ return false }}',
+            encoding="utf-8",
+        )
+        (partials / "actions/title-menu.html").write_text(
+            '{{ $page := . }}{{ if reflect.IsMap . }}{{ $page = .page }}{{ end }}'
+            '<span data-breadcrumb-page="{{ $page.Store.Get "breadcrumbPage" }}" '
+            'data-menu-map="{{ reflect.IsMap . }}"></span>',
+            encoding="utf-8",
+        )
+        (site / "hugo.yaml").write_text(
+            f"baseURL: https://example.org/\ntitle: Topline fixture\ntheme: {ROOT.name}\n"
+            "disableKinds: [RSS, sitemap, taxonomy, term]\n",
+            encoding="utf-8",
+        )
+        for kind in shell_types:
+            section = site / "content" / kind
+            section.mkdir(parents=True)
+            (section / "probe.md").write_text("---\ntitle: Probe\n---\n", encoding="utf-8")
+
+        result = run_hugo_process(
+            [hugo, "--source", str(site), "--themesDir", str(ROOT.parent)],
+            cwd=ROOT, text=True, capture_output=True,
+        )
+        if result.returncode:
+            return ["shell override fixture failed to build:\n" + result.stdout + result.stderr]
+        html = (site / "public/docs/probe/index.html").read_text(encoding="utf-8")
+        before_hook, hook, _ = html.partition('<script id="sidebar-restore">')
+        require(bool(hook) and '<script defer src="/js/chunks/keyboard.js"' in before_hook,
+                "fixture did not apply the site chunk override and body-end hook", errors)
+        for bundle in ("actions", "core"):
+            tag = re.search(rf'<script\b[^>]*\bsrc="/js/{bundle}\.[^"]*"[^>]*>', before_hook)
+            require(tag is not None and not re.search(r'\s(?:defer|async|type="module")(?=[\s=>])', tag.group()),
+                    f"{bundle} must execute before the site's body-end hook", errors)
+        for kind in shell_types:
+            html = (site / "public" / kind / "probe/index.html").read_text(encoding="utf-8")
+            require(f'data-breadcrumb-page="/{kind}/probe/"' in html,
+                    f"{kind} title menu did not observe the breadcrumb override's Page Store value", errors)
+            expected_map = "true" if kind == "blog" else "false"
+            require(f'data-menu-map="{expected_map}"' in html,
+                    f"{kind} title menu override received the wrong context", errors)
+    return errors
+
+
 def build_blog_index_forms(hugo: str) -> list[str]:
     """Compare all four published forms and the paged reader toggle."""
 
@@ -2376,6 +2435,7 @@ def main() -> int:
               + build_featured_image_rejection(args.hugo)
               + build_navbar_menu_columns(args.hugo) + build_drawer_ownership(args.hugo)
               + build_term_thumbnails(args.hugo) + build_sidebar_branch_cache(args.hugo)
+              + build_shell_overrides(args.hugo)
               + build_blog_index_forms(args.hugo) + build_blog_card_fixture(args.hugo)
               + build_share_fixture(args.hugo))
     if errors:

@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 from html import escape
 from html.parser import HTMLParser
-import json
 import os
 from pathlib import Path
 import posixpath
@@ -21,8 +20,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import NoReturn
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
+
+from book_publication import REMOTE_MEDIA_TAGS, fail, load_manifest, public_file
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,16 +36,11 @@ SKIP_TAGS = {
     "style", "template",
 }
 SKIP_CLASSES = {"d-print-none", "td-book-print-cover", "td-book-print-toc", "td-book-toc"}
-REMOTE_MEDIA_TAGS = {"audio", "img", "source", "track", "video"}
 MAIN_RE = re.compile(
     r"<main\b[^>]*\bid=(?:\"td-main-content\"|'td-main-content'|td-main-content)(?=[\s>])"
     r"[^>]*>(?P<body>.*)</main>",
     re.I | re.S,
 )
-
-
-def fail(message: str) -> NoReturn:
-    raise ValueError(message)
 
 
 def normalized_route(value: str) -> str:
@@ -56,22 +51,8 @@ def normalized_route(value: str) -> str:
     return "/" if path == "/" else path.rstrip("/")
 
 
-def public_file(public: Path, url: str, base_path: str = "") -> Path:
-    path = unquote(urlsplit(url).path)
-    if base_path and (path == base_path or path.startswith(base_path + "/")):
-        path = path[len(base_path) :]
-    candidate = (public / path.lstrip("/")).resolve()
-    try:
-        candidate.relative_to(public.resolve())
-    except ValueError:
-        fail(f"resource escapes public directory: {url}")
-    return candidate
-
-
 def print_file(public: Path, url: str, base_path: str) -> Path:
-    candidate = public_file(public, url, base_path)
-    if urlsplit(url).path.endswith("/"):
-        candidate /= "index.html"
+    candidate = public_file(public, url, base_path, index=urlsplit(url).path.endswith("/"))
     if not candidate.is_file():
         fail(f"whole-Book Print output is missing: {candidate}")
     return candidate
@@ -172,7 +153,7 @@ class BookHTML(HTMLParser):
         candidate = public_file(self.public, resource_url, self.base_path)
         if not candidate.is_file():
             fail(f"local publication resource is missing: {value} -> {candidate}")
-        return candidate.relative_to(self.public).as_posix()
+        return quote(candidate.relative_to(self.public).as_posix(), safe="/")
 
     @staticmethod
     def _attrs(attrs: list[tuple[str, str | None]]) -> tuple[dict[str, str | None], set[str]]:
@@ -261,28 +242,6 @@ class BookHTML(HTMLParser):
         return "".join(self.output)
 
 
-def load_manifest(path: Path) -> dict:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        fail(f"cannot read BookManifest {path}: {error}")
-    if not isinstance(value, dict) or value.get("schemaVersion") != 1:
-        fail("BookManifest schemaVersion must be 1")
-    pages = value.get("pages")
-    if not isinstance(pages, list) or not pages:
-        fail("BookManifest pages must be a non-empty list")
-    for page in pages:
-        if not isinstance(page, dict) or not all(page.get(key) for key in ("path", "aggregateId")):
-            fail(f"BookManifest contains an invalid page: {page!r}")
-    book = value.get("book")
-    if not isinstance(book, dict) or not book.get("print"):
-        fail("BookManifest book.print is required")
-    base_url = value.get("baseURL")
-    if not isinstance(base_url, str) or urlsplit(base_url).scheme not in {"http", "https"}:
-        fail("BookManifest baseURL must be an absolute HTTP(S) URL")
-    return value
-
-
 class AnchorCollector(HTMLParser):
     """Map every aggregate Print identifier to its owning Book page."""
 
@@ -366,7 +325,7 @@ def main() -> int:
         pandoc = shutil.which(args.pandoc)
         if pandoc is None:
             fail(f"Pandoc executable was not found: {args.pandoc}")
-        manifest = load_manifest(manifest_path)
+        manifest = load_manifest(manifest_path, epub=True)
         html = transformed_html(public, manifest, args.allow_remote_resources)
         css_paths = [path.resolve(strict=True) for path in args.css]
         if not css_paths and DEFAULT_CSS.is_file():

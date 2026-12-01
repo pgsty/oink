@@ -6,21 +6,21 @@ from collections import Counter, defaultdict
 import datetime as dt
 from pathlib import Path
 
-from .cli import process_site, residual_findings
+from .site import process_site, residual_findings
 from .transforms import load
 
 MAX_FINDINGS_PER_REASON = 40
 
 
-def build_report(sites: list[Path], only: list[str] | None) -> dict:
+def build_report(sites: dict[Path, list[Path]], only: list[str] | None) -> dict:
     keys = [cls.key for cls in load(only)]
     report: dict = {
         "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "transformations": keys,
         "sites": {},
     }
-    for site in sites:
-        outcomes = process_site(site, only)
+    for site, files in sites.items():
+        outcomes = process_site(site, only, files)
         totals: Counter = Counter()
         findings = []
         residual = []

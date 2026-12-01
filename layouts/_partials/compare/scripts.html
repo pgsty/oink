@@ -12,7 +12,7 @@
   "language" (T "ui_language_select")
 -}}
 {{- /* The reader closes on the key that opened it only where the page shortcut exists. */ -}}
-{{- $keyboardNav := ne (partial "ui-param.html" (dict "page" . "key" "keyboard_nav")) false -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
 <script type="application/json" id="td-compare-config">{{ dict
   "src" $runtime.RelPermalink "integrity" ($runtime.Data.Integrity | default "")
   "current" (dict "url" .RelPermalink "label" (.Language.Label | default .Language.Lang))

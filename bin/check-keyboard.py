@@ -3,19 +3,17 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
+from action_fixture import action_config, build_action_site
 from runtime_assets import referenced_chunks
+from test_site import ROOT
 
-ROOT = Path(__file__).resolve().parents[1]
-ACTIONS_SCRIPT = ROOT / "bin" / "check-actions.py"
 
 # Every key binds must appear in the runtime, and the runtime must not
 # grow keys the contract table does not document. ArrowLeft/ArrowRight bind through
@@ -48,23 +46,6 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def load_actions() -> Any:
-    spec = importlib.util.spec_from_file_location("actions_check", ACTIONS_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load action fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def referenced_bundles(output: Path, html: str) -> list[str]:
-    chunks = referenced_chunks(output, html)
-    for item in chunks:
-        require(item.path.is_file(), f"referenced runtime chunk is missing: {item.src}")
-    require(chunks, "page references no runtime chunks")
-    return [item.path.read_text(encoding="utf-8") for item in chunks]
-
-
 def check_sources() -> None:
     reading_focus = (ROOT / "assets/js/base.js").read_text(encoding="utf-8")
     reading_styles = (ROOT / "assets/css/td/content.css").read_text(encoding="utf-8")
@@ -82,10 +63,6 @@ def check_sources() -> None:
         "$hasKeyboardNav -}}" in scripts
         and '"target" "js/chunks/keyboard.js"' in scripts,
         "keyboard-nav is not gated as its stable capability chunk",
-    )
-    require(
-        "params.ui.keyboard_nav must be a boolean" in scripts,
-        "scripts.html lost the keyboard_nav warning/fallback validation",
     )
     require(
         "$hasKeyboardNav := and $interactiveOutput" in scripts,
@@ -319,40 +296,43 @@ def invalid_value(config: str) -> str:
     )
 
 
+def check_keyboard_chunk(output: Path, html: str, enabled: bool, label: str) -> None:
+    chunks = referenced_chunks(output, html)
+    require(bool(chunks), f"{label}: page references no runtime chunks")
+    require(sum(chunk.name == "keyboard" for chunk in chunks) == int(enabled),
+            f"{label}: unexpected number of keyboard chunk references")
+    for chunk in chunks:
+        lines = {line.strip() for line in chunk.path.read_text(encoding="utf-8").splitlines()}
+        # These fixtures publish unminified scripts. Match the module's export,
+        # so a helper or comment mentioning its public API is harmless.
+        for export in ("global.OinkKeyboardNav = api;", "global.OinkHistory = api;"):
+            require((export in lines) == (chunk.name == "keyboard"),
+                    f"{label}: {chunk.src} {'contains' if export in lines else 'is missing'} {export!r}")
+
+
 def main() -> int:
     try:
         check_sources()
-        actions = load_actions()
-        helper = actions.load_contract_module()
         with tempfile.TemporaryDirectory(prefix="oink-keyboard-") as temporary:
             workspace = Path(temporary)
-            config = actions.action_config(helper, False)
+            config = action_config(False)
 
-            output, _ = actions.build(helper, workspace, "kbd-on", config)
+            output, _ = build_action_site(workspace, "kbd-on", config)
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            require(
-                any("OinkKeyboardNav" in bundle for bundle in referenced_bundles(output, html)),
-                "default bundle omitted the keyboard-nav runtime",
-            )
+            check_keyboard_chunk(output, html, True, "default docs page")
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
             require('data-td-history-scope="/"' in home_html, "root site lost its history scope")
-            require(
-                any(
-                    "OinkKeyboardNav" in bundle
-                    for bundle in referenced_bundles(output, home_html)
-                ),
-                "homepage bundle omitted the keyboard-nav runtime",
-            )
+            check_keyboard_chunk(output, home_html, True, "default homepage")
             require(
                 "data-td-navbar-route" in home_html,
                 "homepage omitted the navbar route-cycle hooks",
             )
 
-            subpath_config = actions.action_config(helper, True)
+            subpath_config = action_config(True)
             for label, path in (("subpath", "/preview/"), ("unicode", "/%E7%8C%AA/")):
-                output, _ = actions.build(helper, workspace, f"kbd-{label}", subpath_config.replace(
+                output, _ = build_action_site(workspace, f"kbd-{label}", subpath_config.replace(
                     "baseURL: https://example.org/preview/", f"baseURL: https://example.org{path}"
                 ))
                 for lang in ("en", "zh"):
@@ -362,24 +342,15 @@ def main() -> int:
                     require(f'data-td-shortcut-preference="{path}"' in page,
                             f"{lang} shortcut preference should use the site's base path {path}")
 
-            output, _ = actions.build(helper, workspace, "kbd-off", toggle_off(config))
+            output, _ = build_action_site(workspace, "kbd-off", toggle_off(config))
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in referenced_bundles(output, html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "disabled site still bundles the keyboard-nav runtime",
-                )
+            check_keyboard_chunk(output, html, False, "site opt-out docs page")
             home_html = (output / "en" / "index.html").read_text(encoding="utf-8")
-            for bundle in referenced_bundles(output, home_html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "disabled site still bundles keyboard-nav on the homepage",
-                )
+            check_keyboard_chunk(output, home_html, False, "site opt-out homepage")
 
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-page-off",
                 config,
@@ -388,14 +359,9 @@ def main() -> int:
             html = (output / "en" / "docs" / "guides" / "tutorial" / "index.html").read_text(
                 encoding="utf-8"
             )
-            for bundle in referenced_bundles(output, html):
-                require(
-                    "OinkKeyboardNav" not in bundle,
-                    "front matter opt-out still bundles the runtime",
-                )
+            check_keyboard_chunk(output, html, False, "page opt-out")
 
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-footer-none",
                 footer_none(config),
@@ -417,8 +383,7 @@ def main() -> int:
                 'id="td-shell-history"' in html and "data-td-history-scope=" in html,
                 "a keyboard page omitted the browsing history overlay",
             )
-            output, _ = actions.build(
-                helper,
+            output, _ = build_action_site(
                 workspace,
                 "kbd-footer-none-off",
                 toggle_off(footer_none(config)),
@@ -437,15 +402,21 @@ def main() -> int:
                 "keyboard_nav off still emitted the browsing history overlay",
             )
 
-            try:
-                actions.build(helper, workspace, "kbd-invalid", invalid_value(config))
-            except Exception as exc:  # noqa: BLE001 - the helper's error type is dynamic
-                require(
-                    "params.ui.keyboard_nav must be a boolean" in str(exc),
-                    "invalid keyboard_nav value failed for the wrong reason",
-                )
-            else:
-                raise RuntimeError("invalid keyboard_nav value did not fail the build")
+            for name, settings, front in (
+                ("site", invalid_value(config), ""),
+                ("page", toggle_off(config), 'keyboard_nav: ["x y"]'),
+            ):
+                output, log = build_action_site(workspace, f"kbd-invalid-{name}", settings, front)
+                warnings = [line for line in log.splitlines() if line.startswith("WARN")]
+                require(sum("params.ui.keyboard_nav must be a boolean" in line for line in warnings) == 1,
+                        f"invalid {name} keyboard_nav must warn once")
+                if name == "page":
+                    require(any('["x y"]' in line and "/docs/guides/tutorial" in line for line in warnings),
+                            "page warning must identify the source and preserve the invalid value's structure")
+                page = (output / "en/docs/guides/tutorial/index.html").read_text(encoding="utf-8")
+                require('src="/js/chunks/keyboard.js"' in page and 'id="td-shell-history"' in page
+                        and 'data-td-page-shortcut aria-keyshortcuts="Y"' in page,
+                        f"invalid {name} keyboard_nav must enable the runtime, history and shortcut hints")
 
         for test in ("keyboard-nav.test.js", "history.test.js"):
             result = subprocess.run(

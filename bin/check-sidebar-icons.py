@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import shutil
 import sys
@@ -12,20 +11,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+from navigation_fixture import LANGUAGES, SITE_FIXTURE_PATH, config_text, run_hugo
 from test_site import theme_warnings
 
-
-ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_SCRIPT = ROOT / "bin" / "check-navigation-contract.py"
-
-
-def load_contract_module() -> Any:
-    spec = importlib.util.spec_from_file_location("navigation_contract", CONTRACT_SCRIPT)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load the navigation fixture helper")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class SidebarParser(HTMLParser):
@@ -66,11 +54,11 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def build_case(helper: Any, workspace: Path, name: str, value: str | None) -> tuple[dict[str, SidebarParser], str]:
+def build_case(workspace: Path, name: str, value: str | None) -> tuple[dict[str, SidebarParser], str]:
     site = workspace / f"site-{name}"
     output = workspace / f"public-{name}"
-    shutil.copytree(helper.SITE_FIXTURE_PATH, site)
-    config = helper.config_text("flat", False, False)
+    shutil.copytree(SITE_FIXTURE_PATH, site)
+    config = config_text("flat", False, False)
     config = config.replace(
         "    docs_section: docs\n",
         "    docs_section: docs\n"
@@ -84,9 +72,9 @@ def build_case(helper: Any, workspace: Path, name: str, value: str | None) -> tu
             f"    docs_section: docs\n    sidebar_icon_policy: {value}\n",
         )
     (site / "hugo.yaml").write_text(config, encoding="utf-8")
-    log = helper.run_hugo(site, output, workspace / "cache")
+    log = run_hugo(site, output, workspace / "cache")
     parsed: dict[str, SidebarParser] = {}
-    for lang in helper.LANGUAGES:
+    for lang in LANGUAGES:
         html = (output / lang / "docs" / "guides" / "tutorial" / "index.html").read_text(
             encoding="utf-8"
         )
@@ -98,7 +86,6 @@ def build_case(helper: Any, workspace: Path, name: str, value: str | None) -> tu
 
 def main() -> int:
     try:
-        helper = load_contract_module()
         with tempfile.TemporaryDirectory(prefix="oink-sidebar-icons-") as temp:
             workspace = Path(temp)
             cases = {
@@ -112,7 +99,7 @@ def main() -> int:
             logs: dict[str, str] = {}
             for name, value in cases.items():
                 observations[name], logs[name] = build_case(
-                    helper, workspace, name, value
+                    workspace, name, value
                 )
 
             require(not theme_warnings(logs["unset"]), "unset policy emitted a warning")

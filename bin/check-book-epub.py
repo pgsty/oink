@@ -14,6 +14,8 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
+from book_publication import manifest_pages
+
 
 CONTAINER_NS = {"container": "urn:oasis:names:tc:opendocument:xmlns:container"}
 OPF_NS = {"opf": "http://www.idpf.org/2007/opf"}
@@ -37,10 +39,10 @@ def main() -> int:
     errors: list[str] = []
     try:
         book_manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        expected_pages = manifest_pages(book_manifest, epub=True)
+    except (OSError, ValueError) as error:
         print(f"EPUB validation failed: cannot read BookManifest: {error}", file=sys.stderr)
         return 1
-    expected_pages = book_manifest.get("pages", [])
     expected_targets = {
         target["id"]: target
         for page in expected_pages

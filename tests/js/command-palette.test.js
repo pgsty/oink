@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const shortcutInputCases = require('./shortcut-input-cases.js');
 
 function classes() {
   const values = new Set();
@@ -529,11 +530,13 @@ function setup({ controlledAnimationFrame = false, dataset = {} } = {}) {
   assert.equal(slash.input.selectionStart, 1, 'caret was not placed after the prefix');
   slash.controller.close();
 
-  const field = new Element('input');
   for (const key of ['/', '\\']) {
-    const ignoredField = pressKey(slash, { key, target: field });
-    assert.equal(slash.controller.isOpen(), false, `${key} opened while typing in a field`);
-    assert.notEqual(ignoredField.defaultPrevented, true, `${key} stole a literal character`);
+    for (const { label, event, typing } of shortcutInputCases(Element)) {
+      const pressed = pressKey(slash, { key, ...event });
+      assert.equal(slash.controller.isOpen(), !typing, key + ' on ' + label);
+      assert.equal(Boolean(pressed.defaultPrevented), !typing, key + ' on ' + label);
+      if (slash.controller.isOpen()) slash.controller.close();
+    }
 
     const ignoredModifier = pressKey(slash, { key, ctrlKey: true });
     assert.equal(slash.controller.isOpen(), false, `ctrl+${key} opened the Palette`);

@@ -1,0 +1,11 @@
+{{- $value := partial "ui-param.html" (dict "page" . "key" "keyboard_nav") -}}
+{{- $enabled := true -}}
+{{- if eq (printf "%T" $value) "bool" -}}
+  {{- $enabled = $value -}}
+{{- else if ne $value nil -}}
+  {{- $where := "" -}}
+  {{- if isset .Params "keyboard_nav" }}{{ $where = printf " at %s (%s)" .Path .Language.Lang }}{{ end -}}
+  {{- $raw := jsonify $value -}}
+  {{- warnidf (printf "validate:bool:params.ui.keyboard_nav:%s%s" $raw $where) "params.ui.keyboard_nav must be a boolean; got %s%s; using true" $raw $where -}}
+{{- end -}}
+{{- return $enabled -}}

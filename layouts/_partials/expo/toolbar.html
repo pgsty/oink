@@ -1,4 +1,4 @@
-{{- $keyboardNav := ne (partial "ui-param.html" (dict "page" .page "key" "keyboard_nav")) false -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" .page -}}
 <div class="td-expo-toolbar" data-td-expo-controls hidden>
   <fieldset class="td-expo-modes"{{ if $keyboardNav }} data-td-page-shortcut aria-keyshortcuts=";"{{ end }}>
     <legend class="visually-hidden">{{ T "ui_expo_layout" }}</legend>

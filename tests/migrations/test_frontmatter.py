@@ -18,7 +18,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin" / "migrations"))
 
-from oink06.site import migrate_text, residual_findings  # noqa: E402
+from oink06.site import migrate_text, residual_findings, scan_files  # noqa: E402
 from oink06.transforms import load  # noqa: E402
 
 CLI = ROOT / "bin" / "migrations" / "oink06.py"
@@ -1048,19 +1048,40 @@ class FrontMatterCliCase(unittest.TestCase):
     @unittest.skipUnless(shutil.which("hugo"), "Hugo resolves additional project content mounts")
     def test_paths_accept_project_mounts_and_language_content_outside_default(self):
         configurations = (
-            ("hugo.json", '{"contentDir": "chapters"}'),
-            ("hugo.yaml", "defaultContentLanguage: en\nlanguages:\n  en:\n    contentDir: chapters\n"),
-            ("hugo.toml", 'theme = "absent-theme"\n[[module.mounts]]\nsource="chapters"\ntarget="content/book"\n'),
+            ({"hugo.json": '{"contentDir": "chapters"}'}, "root-json"),
+            ({"hugo.yaml": "defaultContentLanguage: en\nlanguages:\n  en:\n    contentDir: chapters\n"}, "root-yaml"),
+            ({"hugo.toml": 'theme = "absent-theme"\n[[module.mounts]]\nsource="chapters"\ntarget="content/book"\n'}, "root-toml"),
+            ({
+                "config/_default/hugo.toml": 'theme = "absent-theme"\n',
+                "config/_default/languages.toml": '[en]\ncontentDir = "content"\n[zh]\ncontentDir = "chapters"\n',
+                "config/_default/module.toml": '[[imports]]\npath = "github.com/google/docsy"\n',
+            }, "split-config-langs"),
+            ({
+                "config/_default/config.toml": 'theme = ["absent-theme"]\n',
+                "config/_default/module.toml": (
+                    '[[imports]]\npath = "github.com/google/docsy"\n'
+                    '[[mounts]]\nsource = "chapters"\ntarget = "content/book"\n'
+                ),
+            }, "split-config-mounts"),
         )
-        for filename, configuration in configurations:
-            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as tmp:
-                site = Path(tmp)
-                (site / filename).write_text(configuration)
+        for files, label in configurations:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                site = Path(tmp) / "real-site"
+                site.mkdir()
+                for relative, configuration in files.items():
+                    cfg_path = site / relative
+                    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+                    cfg_path.write_text(configuration)
                 page, asset = site / "chapters/page.md", site / "assets/guide.md"
                 original = "---\nhide_feedback: true\n---\nBody\n"
                 for path in (page, asset):
-                    path.parent.mkdir()
+                    path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(original)
+                alias = Path(tmp) / "site-alias"
+                alias.symlink_to(site)
+                selected_files, scan_errors = scan_files(alias, ["chapters"])
+                self.assertEqual(scan_errors, [])
+                self.assertEqual([p.relative_to(alias).as_posix() for p in selected_files], ["chapters/page.md"])
                 args = [sys.executable, str(CLI), "migrate", "--site", site, "--write", "--paths", "chapters"]
                 bad = subprocess.run([*args, "assets/guide.md"], capture_output=True, text=True)
                 self.assertEqual(bad.returncode, 2, bad.stdout)

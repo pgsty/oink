@@ -1,5 +1,5 @@
-{{- $manualLink := partial "content/manual-link.html" . -}}
-{{- $isExternal := not (not (findRE "^https?://" $manualLink)) -}}
+{{- $manualLink := partial "content/manual-target.html" . -}}
+{{- $isExternal := not (not (findRE "^https?://" $manualLink.href)) -}}
 {{- $summary := .Description | default .RawSummary | plainify | htmlUnescape -}}
 {{- if and (not $summary) (not $isExternal) -}}
   {{- $summary = .Plain | htmlUnescape | truncate 160 -}}
@@ -24,7 +24,7 @@
   {{- end }}
   <div class="td-content-card__body">
     <h3 class="h5 td-content-card__head td-blog-card__heading">
-      <a class="td-content-card__title" href="{{ $manualLink }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>
+      <a class="td-content-card__title" href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>
       {{- if $isExternal }}<i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}
     </h3>
     {{ partial "shell/blog-meta.html" (dict "page" . "section" false) }}

@@ -1,0 +1,45 @@
+baseURL: https://versions.example.org/
+title: Version fixture
+theme: oink
+defaultContentLanguage: en
+defaultContentVersion: v4.2
+versions:
+  v4.2: {weight: 1}
+  v4.1: {weight: 2}
+  v3.2: {weight: 3}
+languages:
+  en: {label: English, weight: 1}
+  zh: {label: 中文, weight: 2}
+outputs:
+  home: [HTML, markdown, LLMS]
+  page: [HTML, markdown]
+  section: [HTML, markdown, print]
+markup:
+  goldmark:
+    renderer: {unsafe: true}
+module:
+  mounts:
+    - {source: latest, target: content, sites: {matrix: {versions: [v4.2]}}}
+    - {source: archived, target: content, sites: {matrix: {versions: ['v3.*']}}}
+    - {source: shared, target: content, sites: {matrix: {versions: [v4.2, v4.1, v3.2]}}}
+cascade:
+  - target: {sites: {matrix: {versions: ['v3.*']}}}
+    params: {version_status: archived}
+  - target: {path: /docs/links, sites: {matrix: {versions: [v4.1]}}}
+    params: {version_status: archived}
+menus:
+  main:
+    - {identifier: install, name: MenuInstall, url: /docs/install/, weight: 1}
+    - {identifier: blog, name: MenuBlogRef, pageRef: /blog, weight: 2}
+    - {identifier: blog-url, name: MenuBlogURL, url: /blog/, weight: 3}
+params:
+  offline_search: true
+  version_home: /docs
+  version_menu_pagelinks: true
+  versions: [{version: v2.7, url: 'https://archive.example.org/v2.7/'}]
+  ui:
+    compare: true
+    quick_links: [install, blog]
+    command_palette:
+      commands:
+        - {id: install-guide, title: InstallGuide, url: /docs/install/}

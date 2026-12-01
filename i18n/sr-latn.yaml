@@ -219,6 +219,7 @@ error_404_title: "Stranica nije pronađena"
 error_404_body: "Žao nam je, ova stranica ne postoji. Pokušajte ponovo sa početne stranice."
 error_404_home: "Idite na početnu stranicu"
 # Version banner
+version_banner_reading: "Čitate verziju {{ .Version }}. Najnovija verzija je {{ .Latest }}."
 version_banner_archived: "Verzija {{ .Version }} dokumentacije više se ne održava aktivno. Sajt koji trenutno pregledate je arhivirana kopija."
 version_banner_latest: "Ažurna dokumentacija: {{ .Link }}."
 version_banner_latest_link: "najnovija verzija"

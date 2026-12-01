@@ -218,6 +218,7 @@ error_404_title: "Sayfa bulunamadı"
 error_404_body: "Üzgünüz, bu sayfa mevcut değil. Ana sayfadan yeniden başlamayı deneyin."
 error_404_home: "Ana sayfaya git"
 # Version banner
+version_banner_reading: "{{ .Version }} sürümünü okuyorsunuz. En son sürüm {{ .Latest }}."
 version_banner_archived: "Belgelerin {{ .Version }} sürümü artık etkin olarak bakım görmüyor. Şu anda görüntülediğiniz site arşivlenmiş bir kopyadır."
 version_banner_latest: "Güncel belgeler için {{ .Link }} bakın."
 version_banner_latest_link: "en son sürüme"

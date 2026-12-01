@@ -6,7 +6,7 @@
 {{- end -}}
 {{- $entries := slice -}}
 {{- $roots := slice -}}
-{{- range hugo.Sites -}}
+{{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
   {{- $page := .Home -}}
   {{- with index $pages .Language.Lang -}}
     {{- $page = . -}}

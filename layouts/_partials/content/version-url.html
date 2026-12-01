@@ -8,6 +8,9 @@
     {{- if and $page.Site.Params.version_menu_pagelinks (ne $entry.pagelinks false) -}}
       {{- $basePath := strings.TrimSuffix "/" (urls.Parse $page.Site.BaseURL).Path -}}
       {{- $pagePath := strings.TrimPrefix $basePath $page.RelPermalink -}}
+      {{- if and $.native (hasPrefix $pagePath (printf "/%s/" $page.Site.Version.Name)) -}}
+        {{- $pagePath = strings.TrimPrefix (printf "/%s" $page.Site.Version.Name) $pagePath -}}
+      {{- end -}}
       {{- $href = printf "%s/%s" (strings.TrimSuffix "/" $href) (strings.TrimPrefix "/" $pagePath) -}}
     {{- end -}}
   {{- end -}}

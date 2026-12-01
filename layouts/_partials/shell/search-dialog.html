@@ -1,5 +1,5 @@
 {{- if partial "shell/search-enabled.html" . -}}
-{{- $search := partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang -}}
+{{- $search := partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $scopeSection := false -}}
 {{- with .FirstSection -}}
   {{- if and (eq .Kind "section") (ne .Section "") }}{{ $scopeSection = . }}{{ end -}}

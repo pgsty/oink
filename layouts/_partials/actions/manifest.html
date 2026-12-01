@@ -5,7 +5,7 @@
   "language" .Site.Language.Lang
   "home" .Site.Home.RelPermalink
   "actions" $context.actions
-  "commands" (partialCached "actions/site-commands.html" . .Site.Language.Lang .Site.BaseURL)
-  "quickLinks" (partialCached "actions/quick-links.html" . .Site.Language.Lang .Site.BaseURL)
+  "commands" (partialCached "actions/site-commands.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
+  "quickLinks" (partialCached "actions/quick-links.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
   "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL)
 ) -}}

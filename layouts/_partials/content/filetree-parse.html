@@ -95,15 +95,17 @@
   {{- end -}}
 
   {{- /* link */ -}}
+  {{- $linkAttr := "" -}}
   {{- $href := "" -}}
   {{- $external := false -}}
   {{- $linkMatch := findRESubmatch `^\[([^\]]+)\]\(([^)\s]+)\)$` $name -}}
   {{- if $linkMatch -}}
     {{- $name = strings.TrimSpace (index (index $linkMatch 0) 1) -}}
     {{- $url := partial "content/url.html" (dict
-      "name" "filetree" "parameter" (printf "link on line %d" $lineNo) "position" $position
+      "page" $.page "name" "filetree" "parameter" (printf "link on line %d" $lineNo) "position" $position
       "value" (index (index $linkMatch 0) 2)
     ) -}}
+    {{- $linkAttr = $url.linkAttr -}}
     {{- $href = $url.href -}}
     {{- $external = $url.external -}}
   {{- end -}}
@@ -140,7 +142,7 @@
     "line" $lineNo
     "depth" $depth
     "name" $name
-    "href" $href
+    "linkAttr" $linkAttr "href" $href
     "external" $external
     "comment" $comment
     "icon" $icon

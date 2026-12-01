@@ -20,11 +20,11 @@
     <caption class="visually-hidden">{{ .Title }}</caption>
     <tbody>
       {{ range $tablePages -}}
-      {{ $manualLink := partial "content/manual-link.html" . -}}
-      {{ $isExternal := not (not (findRE "^https?://" $manualLink)) -}}
+      {{ $manualLink := partial "content/manual-target.html" . -}}
+      {{ $isExternal := not (not (findRE "^https?://" $manualLink.href)) -}}
       <tr>
         <td class="td-blog-table__date">{{ if not .Date.IsZero }}<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (.Param "time_format_blog") }}</time>{{ end }}</td>
-        <td class="td-blog-table__title"><a href="{{ $manualLink }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>{{ if $isExternal }} <i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}</td>
+        <td class="td-blog-table__title"><a href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>{{ if $isExternal }} <i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}</td>
         <td class="td-blog-table__tags">
           {{- if isset .Site.Taxonomies "tags" }}{{ $icon := partial "taxonomy-icon.html" (dict "page" . "plural" "tags" "kind" "term") }}{{ range .GetTerms "tags" }}<a class="td-badge td-badge--solid" href="{{ .RelPermalink }}"><i class="{{ $icon }}" aria-hidden="true"></i>{{ .LinkTitle }}</a>{{ end }}{{ end -}}
         </td>

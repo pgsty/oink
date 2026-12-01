@@ -1,0 +1,97 @@
+{{- /* Resolve a logical content link from its authoring page. An explicit
+       version is binding. Static assets are shared across versions. */ -}}
+{{- $page := .page -}}
+{{- $raw := .value -}}
+{{- $path := $raw -}}
+{{- $suffix := "" -}}
+{{- /* Most destinations are plain logical paths. Parse only links with URL
+       syntax so the hot path is one GetPage and a page permalink. */ -}}
+{{- if or (strings.ContainsAny $raw ":?#%") (hasPrefix $raw "//") -}}
+  {{- $parsed := try (urls.Parse $raw) -}}
+  {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+  {{- $u := $parsed.Value -}}
+  {{- if or $u.Scheme $u.Host }}{{ return (dict "href" $raw "state" "external") }}{{ end -}}
+  {{- $path = $u.Path -}}
+  {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
+{{- end -}}
+{{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
+{{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+{{- with $page.GetPage $path -}}
+  {{- $href := .RelPermalink -}}
+  {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
+  {{- return (dict "href" $href "state" "page") -}}
+{{- end -}}
+{{- $href := "" -}}
+{{- $state := "page" -}}
+{{- /* Hugo expands angle-delimited shortcodes such as relref after the
+       render hook. The placeholder already represents a computed URL. */ -}}
+{{- if and (strings.Contains $path "HAHAHUGOSHORTCODE") (findRE `HAHAHUGOSHORTCODE[0-9]+[sp][0-9]+HBHB` $path) -}}
+  {{- return (dict "href" $raw "state" "page") -}}
+{{- end -}}
+{{- $site := $page.Site -}}
+{{- $lang := $site.Language.Lang -}}
+{{- $version := $site.Version.Name -}}
+{{- $index := partialCached "content/site-index.html" $site $lang $version $site.Role.Name -}}
+{{- /* Hugo menu URLs and rendered shortcodes can already carry baseURL's
+       path. Strip it once, after trying the literal logical path. */ -}}
+{{- $deployed := and $index.basePath (or (eq $path $index.basePath) (hasPrefix $path (print $index.basePath "/"))) -}}
+{{- if $deployed -}}
+  {{- $path = strings.TrimPrefix $index.basePath $path | default "/" -}}
+  {{- with $page.GetPage $path }}{{ return (dict "href" (print .RelPermalink $suffix) "state" "page") }}{{ end -}}
+{{- end -}}
+{{- $explicitVersion := false -}}
+{{- $explicitLanguage := false -}}
+{{- if hasPrefix $path "/" -}}
+  {{- range first 2 (split (strings.TrimPrefix "/" $path) "/") -}}
+    {{- if and (not $explicitVersion) (index $index.versions .) -}}
+      {{- $explicitVersion = true -}}
+      {{- $version = . -}}
+    {{- else if and (not $explicitLanguage) (index $index.languages .) -}}
+      {{- $explicitLanguage = true -}}
+      {{- $lang = . -}}
+    {{- else -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $path = strings.TrimPrefix (printf "/%s" .) $path | default "/" -}}
+  {{- end -}}
+{{- end -}}
+{{- $target := false -}}
+{{- if or $explicitVersion $explicitLanguage -}}
+  {{- with index $index.sites (printf "%s|%s" $version $lang) -}}
+    {{- $target = .GetPage $path -}}
+  {{- end -}}
+  {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
+{{- end -}}
+{{- if and (not $target) (not $explicitVersion) (ne $version $index.default) -}}
+  {{- with index $index.sites (printf "%s|%s" $index.default $lang) -}}
+    {{- /* Resolve relative filenames in the original page's directory. */ -}}
+    {{- if hasPrefix $path "/" -}}
+      {{- $target = .GetPage $path -}}
+    {{- else -}}
+      {{- $dir := cond $page.IsNode $page.Path (path.Dir $page.Path) -}}
+      {{- $target = .GetPage (path.Join $dir $path) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $state = "latest" -}}
+{{- end -}}
+{{- $resource := false -}}
+{{- if and (not $target) (not (hasSuffix $path "/")) -}}
+  {{- $resource = or ($page.Resources.Get $path) (resources.Get $path) -}}
+{{- end -}}
+{{- if $target -}}
+  {{- $href = $target.RelPermalink -}}
+  {{- if ne $target.Site.BaseURL $site.BaseURL }}{{ $href = $target.Permalink }}{{ end -}}
+{{- else if $resource -}}
+  {{- $href = $resource.RelPermalink -}}
+  {{- $state = "resource" -}}
+{{- else if and (not $explicitVersion) (path.Ext $path) -}}
+  {{- $file := (urls.Parse $raw).EscapedPath -}}
+  {{- /* Unmounted files beside the HTML page stay relative. Print resolves
+         them against that page when relocating its content into an aggregate. */ -}}
+  {{- $href = $file -}}
+  {{- if and (not $deployed) (or .root (hasPrefix $file "/")) }}{{ $href = strings.TrimPrefix "/" $file | relURL }}{{ end -}}
+  {{- $state = "file" -}}
+{{- else -}}
+  {{- return partial "content/missing-link.html" $ -}}
+{{- end -}}
+{{- return (dict "href" (print $href $suffix) "state" $state "marker" (cond (in (slice "latest" "version") $state) $state "")) -}}

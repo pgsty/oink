@@ -3,6 +3,12 @@
 # cSpell:ignore docsy fortawesome fontawesome github permalinkable twbs webfonts
 
 params:
+  # Unresolved internal page links keep their authored destination.
+  links:
+    missing: warn # warn | error | ignore
+  # Redirect older native version homes to this logical page in their own
+  # version and language. An empty path keeps each home page.
+  version_home: ""
   # Highlight code with Chroma class names so it follows the theme's light/dark
   # palettes. Hugo ignores `markup` set by a theme, so the theme applies this
   # through layouts/_markup/render-codeblock.html instead. Set to false to fall

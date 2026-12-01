@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Check native version isolation. By default build the three-version fixture.
+
+For an existing build pass --public DIR --version v4.1 [--version v3.2]
+and its --base-url (including any deployment subpath). For a multihost build
+select one language's publish directory and base URL at a time.
+"""
+
+from __future__ import annotations
+
+import argparse
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+from urllib.parse import urljoin, urlsplit
+
+from test_site import ROOT, run_hugo_process
+
+
+FIXTURE = ROOT / "tests/versions"
+VERSIONS = ("v4.2", "v4.1", "v3.2")
+BASE = "https://versions.example.org/"
+VOID = set("area base br col embed hr img input link meta param source track wbr".split())
+
+
+class PageLinks(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack = []
+        self.links = []
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.tags.append((tag, attrs))
+        menu = bool(self.stack and self.stack[-1][1]) or bool(
+            {"td-version-menu", "td-nav-version-menu"}.intersection(attrs.get("class", "").split())
+        )
+        if tag not in VOID:
+            self.stack.append((tag, menu))
+        href = attrs.get("href")
+        if tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
+            match = re.search(r"\burl\s*=\s*(.+)", attrs.get("content", ""), re.I)
+            href = match[1].strip(" '\"") if match else None
+        if href and tag in {"a", "area", "link", "meta"}:
+            self.links.append((self.getpos()[0], href, attrs.get("data-td-link"), menu))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID:
+            self.handle_endtag(tag)
+
+
+def scan(public: Path, versions: list[str], base: str) -> tuple[int, list[str]]:
+    errors = []
+    count = 0
+    origin = urlsplit(base)
+    pretty_pages = {file.parent.relative_to(public).as_posix() for file in public.rglob("index.html")}
+    for version in versions:
+        if not version or Path(version).name != version or version in {".", ".."}:
+            raise ValueError(f"invalid version directory: {version!r}")
+        files = sorted((public / version).rglob("*.html"))
+        if not files:
+            errors.append(f"{version}: no HTML pages under {public}")
+        prefix = urlsplit(urljoin(base, f"{version}/")).path
+        for file in files:
+            count += 1
+            source = file.relative_to(public).as_posix()
+            current = urljoin(base, source.removesuffix("index.html"))
+            parsed = PageLinks()
+            parsed.feed(file.read_text(encoding="utf-8"))
+            for line, href, state, menu in parsed.links:
+                if menu or state in {"latest", "version", "missing"}:
+                    continue
+                target = urlsplit(urljoin(current, href))
+                if target.scheme not in {"http", "https"} or target.netloc != origin.netloc:
+                    continue
+                if target.path == prefix.rstrip("/") or target.path.startswith(prefix):
+                    continue
+                # Shared assets have a file name. Machine page outputs and
+                # pretty page URLs belong to the publishing version.
+                path = Path(target.path)
+                relative = target.path.removeprefix(origin.path).lstrip("/")
+                if (not target.path.endswith("/") and path.suffix
+                        and relative not in pretty_pages
+                        and path.suffix.lower() not in {".html", ".htm", ".md"}
+                        and path.name not in {"llms.txt", "llms-full.txt", "navigation.json", "index.xml"}):
+                    continue
+                errors.append(f"{source}:{line}: {href} leaves {prefix}")
+    return count, errors
+
+
+def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
+    def read(path):
+        return (public / path).read_text(encoding="utf-8")
+
+    def expect(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    deployment = urlsplit(base).path.rstrip("/")
+    latest = deployment + "/zh"
+    for version in VERSIONS:
+        root = "" if version == VERSIONS[0] else "/" + version
+        zh = f"{deployment}{root}/zh"
+        en = deployment + root
+        folder = (root + "/zh").strip("/")
+        source = read(f"{folder}/docs/links/index.html")
+        markdown = read(f"{folder}/docs/links/index.md")
+        expect(('fa-box-archive td-page-notice__icon' in source) == (version != VERSIONS[0]),
+               f"{folder}: archive cascade must respect its path and version")
+        expected = {
+            "local": zh + "/docs/install/", "anchor": zh + "/docs/install/?tab=hba#hba",
+            "relative": zh + "/docs/install/", "self": zh + "/docs/links/#hba",
+            "english": en + "/docs/install/", "chinese": zh + "/docs/install/",
+            "other": deployment + "/v3.2/zh/docs/install/", "both": deployment + "/v3.2/docs/install/",
+            "reversed": deployment + "/v3.2/docs/install/", "home": zh + "/",
+            "static": deployment + "/favicon.svg", "relative-file": "files/report%20one.txt",
+            "external": "https://example.net/",
+            "fallback": latest + "/blog/", "bundle": deployment + "/docs/links/notes.txt",
+            "global": deployment + "/sample.txt", "missing": "/nowhere/",
+            "explicit-miss": "/v3.2/docs/vault/", "titled": zh + "/docs/install/",
+        }
+        for label, url in expected.items():
+            anchor = re.search(r'<a href="([^"]*)"([^>]*)>' + label + r'</a>', source)
+            expect(anchor and anchor[1] == url, f"{folder} HTML {label}: expected {url}")
+            marker = ("missing" if label in {"missing", "explicit-miss"} else
+                      "latest" if label == "fallback" and root else
+                      "version" if label in {"other", "both", "reversed"} and version != "v3.2" else "")
+            expect((re.findall(r'data-td-link="([^"]*)"', anchor[2]) == ([marker] if marker else [])),
+                   f"{folder} {label}: incorrect cross-version marker")
+            md_url = "#hba" if label == "self" else url
+            title = ' "install guide"' if label == "titled" else ""
+            expect(f"[{label}]({md_url}{title})" in markdown, f"{folder} Markdown {label}: expected {md_url}")
+        for label in ("inline", "double-tick", "after-escape-code", "multiline", "fenced", "tilde"):
+            expect(f"[{label}](/docs/install/)" in markdown, f"{folder} rewrote code: {label}")
+        for label in ("outside", "after-span", "after-unpaired", "after-escape", "after-multiline"):
+            expect(f'[{label}]({zh}/docs/install/)' in markdown, f"{folder}: link next to inline code")
+        download_url = f"https://downloads.example.org/{version}/manual-{version}.zip"
+        expect(f'href="{download_url}"' in source and f"[ReleaseDownload]({download_url})" in markdown,
+               f"{folder}: download identity or default tag")
+        for label, url in (("BadgeBlog", latest + "/blog/"), ("CardInstall", zh + "/docs/install/"),
+                           ("BadgeLatest", latest + "/docs/install/"), ("CardLatest", latest + "/docs/install/")):
+            expect(re.search(r'href="' + re.escape(url) + r'"[^>]*>' + label + '</a>', source),
+                   f"{folder}: {label} shortcode href")
+            md_label = f"**{label}**" if label.startswith("Badge") else label
+            expect(f"[{md_label}]({url})" in markdown, f"{folder}: {label} shortcode Markdown")
+        tags = PageLinks()
+        tags.feed(source)
+        menu = {a["data-td-navbar-label"]: a.get("href") for t, a in tags.tags if "data-td-navbar-label" in a}
+        for name, url in (("MenuInstall", zh + "/docs/install/"), ("MenuBlogRef", latest + "/blog/"),
+                          ("MenuBlogURL", latest + "/blog/")):
+            expect(menu.get(name) == url, f"{folder}: {name} menu href")
+        alternate = [a["href"] for t, a in tags.tags if t == "link" and "hreflang" in a]
+        expect(alternate == [urljoin(base, path + "/docs/links/") for path in (en, zh)], f"{folder}: hreflang {alternate}")
+        data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', source, re.S)[1])
+        actions = {a["id"]: a["options"] for a in data["actions"]}
+        options = actions["switch_version"]
+        expect([o["id"] for o in options if o["active"]] == [version], f"{folder}: current version")
+        expect([o["url"] for o in options] == [deployment + prefix + "/zh/docs/links/" for prefix in ("", "/v4.1", "/v3.2")]
+               + ["https://archive.example.org/v2.7/zh/docs/links/"], f"{folder}: version targets")
+        expect([o["url"] for o in actions["switch_language"]] == [en + "/docs/links/", zh + "/docs/links/"],
+               f"{folder}: language commands")
+        expect(data["commands"][0]["url"] == zh + "/docs/install/", f"{folder}: configured command")
+        expect([o["url"] for o in data["quickLinks"]] == [zh + "/docs/install/", latest + "/blog/"], f"{folder}: quick links")
+        for lang in ("en", "zh"):
+            site = root + ("/zh" if lang == "zh" else "")
+            page = read((site + "/docs/install/index.html").lstrip("/"))
+            index_url = re.search(r'data-td-index-src="([^"]+)"', page)[1]
+            key = (version + "." if root else "") + lang
+            expect(Path(index_url).name.startswith(f"offline-search-index.{key}."), f"{site}: index name {index_url}")
+            index = json.loads(read(Path(index_url).name))
+            titles = {doc["title"] for doc in index}
+            expect(("Latest install" if not root else "Shared install") in titles, f"{site}: wrong installation page")
+            expect(("Latest vault" in titles) == (not root), f"{site}: search leaked vault")
+            expect(all(doc["ref"].startswith(deployment + site + "/") for doc in index), f"{site}: search ref")
+            expect("td-page-notice--primary" in page if root else "td-page-notice--primary" not in page, f"{site}: version notice")
+            expect(('fa-box-archive td-page-notice__icon' in page) == (version == "v3.2"), f"{site}: archive status")
+            home = read((site + "/index.html").lstrip("/"))
+            if root and redirect:
+                expect(f'content="0; url={deployment}{site}/docs/"' in home, f"{site}: home redirect")
+            else:
+                expect('http-equiv="refresh"' not in home and f'href="{deployment}{site}/docs/install/"' in home,
+                       f"{site}: landing links")
+        llms = read(f"{folder}/llms.txt")
+        expect(llms.count("## Site locales") == 1 and "## Site versions" in llms
+               and all(f"- [{v}](" in llms for v in VERSIONS), f"{folder}: LLMS peers")
+    vault = read("zh/docs/vault/index.html")
+    expect(re.search(r'data-td-version-home[^>]*href="' + re.escape(deployment) + '/v4.1/zh/"', vault),
+           "absent version counterpart must link to its home")
+    retired = read("v3.2/zh/docs/retired/index.html")
+    expect(f'href="{latest}/" data-td-link="latest"' in retired, "archived-only page needs latest home")
+    expect(f'href="{latest}/docs/vault/" data-td-link="latest">Relative vault' in retired,
+           "relative default-version lookup from an archived-only page")
+    untranslated = read("v4.1/docs/english-only/index.html")
+    data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', untranslated, re.S)[1])
+    langs = next(a["options"] for a in data["actions"] if a["id"] == "switch_language")
+    expect(langs[1]["url"] == deployment + "/v4.1/zh/", "missing translation left its version")
+
+
+def check_multihost(public: Path, hosts: dict[str, str]) -> None:
+    for lang, base in hosts.items():
+        folder = public / lang / "v4.1"
+        source = (folder / "docs/links/index.html").read_text()
+        markdown = (folder / "docs/links/index.md").read_text()
+        prefix = urlsplit(base).path + "v4.1/"
+        tags = PageLinks()
+        tags.feed(source)
+        alternates = {a["hreflang"]: a["href"] for tag, a in tags.tags if tag == "link" and "hreflang" in a}
+        expected = {code: urljoin(host, "v4.1/docs/links/") for code, host in hosts.items()}
+        if alternates != expected:
+            raise ValueError(f"{lang}: multihost hreflang {alternates}")
+        if not any(a.get("data-td-index-src", "").startswith(urlsplit(base).path + f"offline-search-index.v4.1.{lang}.")
+                   for _, a in tags.tags):
+            raise ValueError(f"{lang}: multihost search index")
+        if f'content="0; url={prefix}docs/"' not in (folder / "index.html").read_text():
+            raise ValueError(f"{lang}: multihost redirect")
+        links = {"local" if lang == "zh" else "Install": prefix + "docs/install/"}
+        if lang == "zh":
+            links.update(english=urljoin(hosts["en"], "v4.1/docs/install/"),
+                         fallback=urljoin(urlsplit(base).path, "blog/"))
+            if f'<a href="{expected["en"]}">原文</a>' not in source:
+                raise ValueError("translation notice must point to the authoritative host")
+        for label, href in links.items():
+            if not re.search(r'href="' + re.escape(href) + r'"[^>]*>' + label + r'</a>', source) or f"[{label}]({href})" not in markdown:
+                raise ValueError(f"{lang}: multihost {label} link should be {href}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public", type=Path, help="scan an existing publish directory")
+    parser.add_argument("--base-url", default=BASE)
+    parser.add_argument("--version", action="append", help="non-default version directory, repeatable")
+    parser.add_argument("--hugo", default="hugo")
+    args = parser.parse_args()
+    base = args.base_url.rstrip("/") + "/"
+    if args.public:
+        versions = args.version or sorted(d.name for d in args.public.iterdir() if d.is_dir() and re.fullmatch(r"v\d[\w.-]*", d.name))
+        if not versions:
+            parser.error("no version directories found; specify --version")
+        count, errors = scan(args.public, versions, base)
+    else:
+        with tempfile.TemporaryDirectory(prefix="oink-versions-") as directory:
+            temp = Path(directory)
+            def build(name, url=None, overlay=""):
+                config = str(FIXTURE / "hugo.yaml")
+                if overlay:
+                    override = temp / f"{name}.yaml"
+                    override.write_text(overlay)
+                    config += "," + str(override)
+                dest = temp / name
+                cmd = [args.hugo, "--source", str(FIXTURE), "--themesDir", str(ROOT.parent),
+                       "--config", config, "--destination", str(dest), "--cacheDir", str(temp / "cache"), "--noBuildLock"]
+                if url:
+                    cmd.extend(("--baseURL", url))
+                result = run_hugo_process(cmd, capture_output=True, text=True)
+                return result.returncode, result.stdout + result.stderr, dest
+
+            errors = []
+            count = 0
+            for name, url, extra in (("root", base, ""), ("subpath", base + "manual/", "params:\n  version_home: ''\n")):
+                status, log, public = build(name, url, extra)
+                if status:
+                    raise ValueError(log)
+                missing = [line for line in log.splitlines() if "unresolved site link" in line]
+                if len(missing) != 6 or any('"/nowhere/"' not in line and '"/v3.2/docs/vault/"' not in line for line in missing):
+                    raise ValueError(f"{name}: unexpected missing-link diagnostics: {missing}")
+                check_fixture(public, url, redirect=not extra)
+                checked, leaks = scan(public, list(VERSIONS[1:]), url)
+                count += checked
+                errors.extend(leaks)
+            # A raw link to the default version must make the scanner fail.
+            probe = public / "v4.1/escape.html"
+            probe.write_text('<a href="/manual/docs/install/">escaped link</a>')
+            _, leaks = scan(public, ["v4.1"], url)
+            if not any("escape.html" in item for item in leaks):
+                raise ValueError("raw HTML link escaped the scanner")
+
+            status, log, public = build("invalid-home", base, "params:\n  version_home: /absent/\n")
+            if status or "must name an HTML page" not in log or 'http-equiv="refresh"' in (public / "v4.1/index.html").read_text():
+                raise ValueError("an unresolved version_home must warn and render the original home")
+
+            hosts = {"en": "https://en.example.org/site/", "zh": "https://zh.example.org/manual/"}
+            overlay = "languages:\n" + "".join(f"  {lang}: {{baseURL: '{host}'}}\n" for lang, host in hosts.items())
+            status, log, public = build("multihost", overlay=overlay)
+            if status:
+                raise ValueError(log)
+            check_multihost(public, hosts)
+            for lang, host in hosts.items():
+                checked, leaks = scan(public / lang, list(VERSIONS[1:]), host)
+                count += checked
+                errors.extend(leaks)
+
+            for mode in ("ignore", "error"):
+                status, log, _ = build(mode, base, f"params:\n  links: {{missing: {mode}}}\n")
+                if bool(status) != (mode == "error") or ("unresolved site link" in log) != (mode == "error"):
+                    raise ValueError(f"missing={mode}: unexpected build result:\n{log}")
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    print(f"Version links passed ({count} HTML files scanned)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError) as exc:
+        sys.exit(str(exc))

@@ -57,10 +57,25 @@
 {{- end -}}
 
 {{- $href := "" -}}
+{{- $linkAttr := "" -}}
+{{- $markdownURL := "" -}}
 {{- if $ok -}}
   {{- $href = $raw -}}
   {{- if not $scheme -}}
-    {{- if not (or (hasPrefix $raw "#") (hasPrefix $raw "?")) -}}
+    {{- if and .page (in (slice "link" "web") $kind) -}}
+      {{- $markdownBody := and (eq $kind "link") (eq (.page.Store.Get "tdOutputFormat") "markdown") -}}
+      {{- $link := partial "content/configured-link.html" (dict "page" .page "value" $raw "root" .root "quiet" $markdownBody) -}}
+      {{- $href = $link.href -}}
+      {{- if $markdownBody -}}
+        {{- $identity := partialCached "content/version-identity.html" .page .page.Language.Lang .page.Site.Version.Name .page.Site.Role.Name -}}
+        {{- /* markdown-document resolves this destination after RenderShortcodes.
+               Preserve an explicit default-version prefix until that pass. */ -}}
+        {{- if $identity.native }}{{ $markdownURL = $raw }}{{ end -}}
+      {{- end -}}
+      {{- with $link.marker -}}
+        {{- $linkAttr = printf ` data-td-link="%s"` . -}}
+      {{- end -}}
+    {{- else if not (or (hasPrefix $raw "#") (hasPrefix $raw "?")) -}}
       {{- $href = strings.TrimPrefix "/" $raw | relURL -}}
     {{- end -}}
     {{- with .rssPage -}}
@@ -70,10 +85,7 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $markdown := replace $href `\` `\\` -}}
-{{- $markdown = replace $markdown "(" `\(` -}}
-{{- $markdown = replace $markdown ")" `\)` -}}
 {{- return (dict
-  "href" $href "markdown" $markdown "external" (and $ok (ne $scheme "")) "valid" $ok
+  "href" $href "linkAttr" ($linkAttr | safeHTMLAttr) "markdown" (partial "content/markdown-url.html" (or $markdownURL $href)) "external" (and $ok (ne $scheme "")) "valid" $ok
   "raw" (cond $ok $raw "") "scheme" (cond $ok $scheme "") "path" (cond $ok $urlPath "")
 ) -}}

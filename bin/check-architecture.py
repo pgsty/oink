@@ -100,6 +100,10 @@ def layout_map(layouts: Path) -> dict:
         if file.is_file():
             path = file.relative_to(layouts).as_posix()
             for owner, tokens in named_actions(path, file.read_text(encoding="utf-8")):
+                if {"relLangURL", "absLangURL"}.intersection(tokens) and path != "_partials/content/configured-link.html":
+                    raise ValueError(f"{path}: resolve internal page links with content/site-link.html")
+                if "hugo.Sites" in tokens and path != "_partials/content/site-index.html":
+                    raise ValueError(f"{path}: enumerate peers along a named site dimension")
                 actions[owner].append(tokens)
                 sources[owner] = path
     named = defaultdict(list)
@@ -170,10 +174,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="print dependencies and literal Store access per layout")
     args = parser.parse_args()
-    graph = layout_map(ROOT / "layouts")
-    if args.json:
-        print(json.dumps(graph, ensure_ascii=False, indent=2))
     try:
+        graph = layout_map(ROOT / "layouts")
+        if args.json:
+            print(json.dumps(graph, ensure_ascii=False, indent=2))
         check_cycles(graph)
     except CycleError as exc:
         raise SystemExit("Partial dependency cycle: " + " -> ".join(exc.args[1])) from exc

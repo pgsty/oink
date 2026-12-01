@@ -31,7 +31,7 @@
   <div class="td-shell-footline__right">
     {{- /* Persistent utility dock for every rendered footer style. The four
          controls keep the same order and open upward from the bottom bar. */ -}}
-    {{- if .Site.Params.versions }}
+    {{- if partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
     <div class="td-shell-footline__version">
       {{ partial "navbar-version-selector.html" (dict "page" . "dropup" true "iconOnly" true) }}
     </div>

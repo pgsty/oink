@@ -49,10 +49,10 @@
       {{/* The filled-in template goes through the shared URL policy like any
            other author-facing URL: unsafe schemes are dropped, not repaired. */ -}}
       {{ $validated := partial "content/url.html" (dict
-        "label" "params.ui.page_context_menu.links" "parameter" (printf "link %q url" $name)
+        "page" $p "label" "params.ui.page_context_menu.links" "parameter" (printf "link %q url" $name)
         "position" "site configuration" "value" $url "kind" "link") -}}
       {{ if not $validated.valid }}{{ continue }}{{ end -}}
-      {{ $customLinks = $customLinks | append (dict "name" $name "icon" .icon "href" $validated.href) -}}
+      {{ $customLinks = $customLinks | append (dict "name" $name "icon" .icon "href" $validated.href "linkAttr" $validated.linkAttr) -}}
     {{ end -}}
   {{ end -}}
 {{ end -}}
@@ -152,7 +152,7 @@
     {{- with $customLinks }}
     <li class="td-page-actions__separator" role="separator"></li>
     {{- range . }}
-    <li><a class="td-page-actions__item" href="{{ .href }}" target="_blank" rel="noopener noreferrer">
+    <li><a class="td-page-actions__item" href="{{ .href }}"{{ with .linkAttr }}{{ . }}{{ end }} target="_blank" rel="noopener noreferrer">
       {{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ else }}{{ partialCached "shell/icon.html" "external-link" "external-link" }}{{ end }}<span>{{ .name }}</span>
     </a></li>
     {{- end }}

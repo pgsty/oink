@@ -218,6 +218,7 @@ error_404_title: "Pagina niet gevonden"
 error_404_body: "Sorry, deze pagina bestaat niet. Probeer het opnieuw vanaf de startpagina."
 error_404_home: "Ga naar de startpagina"
 # Version banner
+version_banner_reading: "Je leest versie {{ .Version }}. De nieuwste versie is {{ .Latest }}."
 version_banner_archived: "Versie {{ .Version }} van de documentatie wordt niet langer actief onderhouden. De site die je nu bekijkt is een gearchiveerde kopie."
 version_banner_latest: "Zie de {{ .Link }} voor actuele documentatie."
 version_banner_latest_link: "nieuwste versie"

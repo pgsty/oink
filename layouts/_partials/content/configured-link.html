@@ -1,0 +1,17 @@
+{{- /* Single-build sites can configure routes served outside Hugo's page
+       tree. Keep their deployment and language prefixes on those routes. */ -}}
+{{- $page := .page -}}
+{{- if and .root (or (hasPrefix .value "#") (hasPrefix .value "?")) -}}
+  {{- return (dict "href" .value "state" "self") -}}
+{{- end -}}
+{{- $identity := partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- if $identity.native }}{{ return partial "content/site-link.html" . }}{{ end -}}
+{{- if or (hasPrefix .value "#") (hasPrefix .value "?") }}{{ return (dict "href" .value "state" "self") }}{{ end -}}
+{{- $link := partial "content/site-link.html" (merge (dict "quiet" true) .) -}}
+{{- if not (in (slice "missing" "file") $link.state) }}{{ return $link }}{{ end -}}
+{{- $href := .value -}}
+{{- $parsed := try (urls.Parse $href) -}}
+{{- if and (not $parsed.Err) (not $parsed.Value.Scheme) (not $parsed.Value.Host) $parsed.Value.Path -}}
+  {{- if .root }}{{ $href = strings.TrimPrefix "/" $href | relLangURL }}{{ else }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
+{{- end -}}
+{{- return (dict "href" $href "state" "page") -}}

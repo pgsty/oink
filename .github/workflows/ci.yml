@@ -233,6 +233,9 @@ jobs:
       - name: Check sidebar icon density policies
         run: python3 bin/check-sidebar-icons.py
 
+      - name: Check native version links and isolation
+        run: python3 bin/check-version-links.py
+
       - name: Check search metadata and ranking
         run: python3 bin/check-search.py
 

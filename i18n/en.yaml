@@ -228,6 +228,7 @@ error_404_body: >-
 error_404_home: Go to the home page
 
 # Version banner
+version_banner_reading: "You are reading {{ .Version }}. The latest version is {{ .Latest }}."
 version_banner_archived: >-
   Version {{ .Version }} of the documentation is no longer actively maintained.
   The site that you are currently viewing is an archived snapshot.

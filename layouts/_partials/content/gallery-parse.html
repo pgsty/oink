@@ -73,13 +73,15 @@
     {{- warnf "gallery: line %d: class contains unsafe characters at %s; dropping the class" $lineNo $position -}}
     {{- $class = "" -}}
   {{- end -}}
+  {{- $linkAttr := "" -}}
   {{- $href := "" -}}
   {{- $external := false -}}
   {{- with index $attrs "link" -}}
     {{- $url := partial "content/url.html" (dict
-      "name" "gallery" "parameter" (printf "link on line %d" $lineNo) "position" $position
+      "page" $page "name" "gallery" "parameter" (printf "link on line %d" $lineNo) "position" $position
       "value" . "kind" "link"
     ) -}}
+    {{- $linkAttr = $url.linkAttr -}}
     {{- $href = $url.href -}}
     {{- $external = $url.external -}}
   {{- end -}}
@@ -100,7 +102,7 @@
     "width" $image.width
     "height" $image.height
     "description" $description
-    "href" $href
+    "linkAttr" $linkAttr "href" $href
     "external" $external
     "class" $class
     "zoomable" (and (ne $image.alt "") (eq $href ""))

@@ -1,0 +1,28 @@
+{{- /* RenderShortcodes leaves Markdown destinations as authored. Resolve
+       prose by paragraph so multiline code spans keep their delimiters. */ -}}
+{{- if not (strings.Contains .body "](") }}{{ return .body }}{{ end -}}
+{{- $parts := slice -}}
+{{- $prose := slice -}}
+{{- $fence := "" -}}
+{{- range split .body "\n" -}}
+  {{- $line := . -}}
+  {{- $unquoted := replaceRE `^(?: {0,3}> ?)*` "" $line -}}
+  {{- $block := replaceRE `^ {0,3}` "" $unquoted -}}
+  {{- $run := index (findRE "^(?:`{3,}|~{3,})" $block 1) 0 | default "" -}}
+  {{- if or $fence $run (hasPrefix $unquoted "    ") (hasPrefix $unquoted "\t") (not (strings.TrimSpace $unquoted)) -}}
+    {{- if $prose -}}
+      {{- $parts = $parts | append (partial "content/markdown-inline-links.html" (dict "page" $.page "prose" (delimit $prose "\n"))) -}}
+      {{- $prose = slice -}}
+    {{- end -}}
+    {{- $parts = $parts | append $line -}}
+    {{- if not $fence -}}
+      {{- $fence = $run -}}
+    {{- else if and (hasPrefix $run $fence) (not (strings.TrimSpace (strings.TrimPrefix $run $block))) -}}
+      {{- $fence = "" -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $prose = $prose | append $line -}}
+  {{- end -}}
+{{- end -}}
+{{- if $prose }}{{ $parts = $parts | append (partial "content/markdown-inline-links.html" (dict "page" .page "prose" (delimit $prose "\n"))) }}{{ end -}}
+{{- return (delimit $parts "\n") -}}

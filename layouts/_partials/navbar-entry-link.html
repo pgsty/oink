@@ -14,18 +14,14 @@
 {{- else if and (eq $entry.Identifier "blog") (eq $page.Type "blog") -}}
   {{- $active = true -}}
 {{- end -}}
-{{- $href := $entry.URL -}}
-{{- if and (not $external) (not $target.Scheme) (not (hasPrefix $entry.URL "#")) (not (hasPrefix $entry.URL "?")) -}}
-  {{- $href = strings.TrimPrefix "/" $entry.URL | relLangURL -}}
-{{- end -}}
+{{- $link := partial "content/menu-link.html" . -}}
 {{- with $entry.Page -}}
   {{- $current = eq $page.RelPermalink .RelPermalink -}}
   {{- $active = or $active ($page.IsDescendant .) -}}
-  {{- $href = .RelPermalink -}}
 {{- end -}}
 {{- $icon := partial "menu-icon.html" $entry -}}
 {{- $hasIcon := ne $icon "" -}}
-<a class="{{ $class }}{{ if $active }} active{{ end }}" href="{{ $href }}"
+<a class="{{ $class }}{{ if $active }} active{{ end }}" href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}
   data-td-navbar-level="{{ $level }}" data-td-navbar-kind="{{ $kind }}"
   {{- if and (eq $level 0) (not $external) }} data-td-navbar-route{{ end }}
   aria-label="{{ $entry.Name | plainify }}"

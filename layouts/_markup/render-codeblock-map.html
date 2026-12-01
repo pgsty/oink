@@ -124,14 +124,16 @@
       {{- $thumb = dict "src" $src "width" $w "height" $h -}}
     {{- end -}}
   {{- end -}}
+  {{- $linkAttr := "" -}}
   {{- $href := "" -}}
   {{- $hrefExternal := false -}}
   {{- with index $item "link" -}}
-    {{- $link := partial "content/url.html" (dict "name" "map" "label" "map fence" "parameter" (printf "place %d link" $n) "position" $position "value" . "kind" "link" "rssPage" (cond (eq $format "rss") $page nil)) -}}
+    {{- $link := partial "content/url.html" (dict "page" $page "name" "map" "label" "map fence" "parameter" (printf "place %d link" $n) "position" $position "value" . "kind" "link" "rssPage" (cond (eq $format "rss") $page nil)) -}}
+    {{- $linkAttr = $link.linkAttr -}}
     {{- $href = $link.href -}}
     {{- $hrefExternal = $link.external -}}
   {{- end -}}
-  {{- $places = $places | append (dict "name" $name "lat" $latF "lng" $lngF "latStr" $latStr "lngStr" $lngStr "label" (printf "%s, %s" $latStr $lngStr) "text" $text "thumb" $thumb "href" $href "hrefExternal" $hrefExternal) -}}
+  {{- $places = $places | append (dict "name" $name "lat" $latF "lng" $lngF "latStr" $latStr "lngStr" $lngStr "label" (printf "%s, %s" $latStr $lngStr) "text" $text "thumb" $thumb "linkAttr" $linkAttr "href" $href "hrefExternal" $hrefExternal) -}}
 {{- end -}}
 {{- if and $parsed (not $places) }}{{ warnf "map: no valid place at %s; rendering nothing" $position }}{{ end -}}
 
@@ -149,7 +151,7 @@
 {{- range $place := $places -}}
   {{- $osm := printf "https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=16/%s/%s" .latStr .lngStr .latStr .lngStr -}}
   {{- $nameHTML := htmlEscape .name -}}
-  {{- with .href }}{{ $nameHTML = printf `<a href="%s"%s>%s</a>` (htmlEscape .) (cond $place.hrefExternal ` rel="external"` "") $nameHTML }}{{ end -}}
+  {{- with .href }}{{ $nameHTML = printf `<a href="%s"%s%s>%s</a>` (htmlEscape .) $place.linkAttr (cond $place.hrefExternal ` rel="external"` "") $nameHTML }}{{ end -}}
   {{- $thumbHTML := "" -}}
   {{- with $place.thumb.src -}}
     {{- $thumbHTML = printf `<img class="td-map__thumb" src="%s" alt=""%s%s loading="lazy" decoding="async">` (htmlEscape .)

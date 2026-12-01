@@ -1,0 +1,49 @@
+{{- /* One paragraph. Only equal-length runs of backticks delimit a code
+       span. A lone backtick is literal and may precede an ordinary link. */ -}}
+{{- $prose := string .prose -}}
+{{- if not (strings.Contains $prose "](") }}{{ return $prose }}{{ end -}}
+{{- $tokens := slice $prose -}}
+{{- $counts := newScratch -}}
+{{- if strings.Contains $prose "`" -}}
+  {{- $tokens = findRE "`+|[^`]+" $prose -}}
+  {{- range $tokens }}{{ if hasPrefix . "`" }}{{ $counts.Add . 1 }}{{ end }}{{ end -}}
+{{- end -}}
+{{- $span := "" -}}
+{{- $escaped := false -}}
+{{- $parts := slice -}}
+{{- range $tokens -}}
+  {{- $text := . -}}
+  {{- if hasPrefix $text "`" -}}
+    {{- $counts.Add $text -1 -}}
+    {{- if eq $span $text -}}
+      {{- $span = "" -}}
+    {{- else if and (not $span) (not $escaped) (gt ($counts.Get $text) 0) -}}
+      {{- $span = $text -}}
+    {{- end -}}
+    {{- $escaped = false -}}
+  {{- else -}}
+    {{- $escaped = and (hasSuffix $text `\`) (findRE `(?:^|[^\\])(?:\\\\)*\\$` $text) -}}
+    {{- if and (not $span) (strings.Contains $text "](") -}}
+      {{- $rest := $text -}}
+      {{- range findRESubmatch `(!\[(?:\\.|[^\]\\])*)?\]\(\s*(?:<([^>]+)>|((?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\]|\([^()]*\))*\))+))(?:[ \t]+(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\([^)]*\)))?[ \t]*\)` $text -}}
+        {{- $match := index . 0 -}}
+        {{- $before := index (split $rest $match) 0 -}}
+        {{- $rest = strings.TrimPrefix (print $before $match) $rest -}}
+        {{- $dest := or (index . 2) (index . 3) -}}
+        {{- if not (or (index . 1) (hasPrefix $dest "#")) -}}
+          {{- $value := replaceRE `\\([()\\])` "$1" $dest -}}
+          {{- $link := partial "content/site-link.html" (dict "page" $.page "value" $value "quiet" true) -}}
+          {{- if ne $link.href $value -}}
+            {{- $url := $link.href -}}
+            {{- if not (index . 2) }}{{ $url = partial "content/markdown-url.html" $url }}{{ end -}}
+            {{- $match = strings.Replace $match $dest $url 1 -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $parts = $parts | append $before $match -}}
+      {{- end -}}
+      {{- $text = $rest -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $parts = $parts | append $text -}}
+{{- end -}}
+{{- return (delimit $parts "") -}}

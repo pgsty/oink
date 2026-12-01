@@ -25,6 +25,7 @@
 {{- $width := $image.width -}}
 {{- $height := $image.height -}}
 {{- $figure := false -}}
+{{- $linkAttr := "" -}}
 {{- $href := "" -}}
 {{- $external := false -}}
 {{- $num := "" -}}
@@ -89,8 +90,9 @@
       {{- warnf "image: link requires caption or num; a linked image without a caption is written [![alt](src)](%s) at %s; dropping the link" . $.Position -}}
     {{- else -}}
       {{- $linkURL := partial "content/url.html" (dict
-        "name" "image" "parameter" "link" "position" $.Position "value" . "kind" "link"
+        "page" $page "name" "image" "parameter" "link" "position" $.Position "value" . "kind" "link"
       ) -}}
+      {{- $linkAttr = $linkURL.linkAttr -}}
       {{- $href = $linkURL.href -}}
       {{- $external = $linkURL.external -}}
     {{- end -}}
@@ -129,7 +131,7 @@
   {{- if $num }}{{ $label = partial "book/label.html" (dict "kind" "fig" "num" $num) }}{{ end -}}
 <figure{{ with $id }} id="{{ . }}"{{ end }} class="{{ delimit $figureClasses " " }}"{{ if $num }} data-td-book-kind="fig" data-td-book-num="{{ $num }}"{{ end }}
   {{- partial "content/attrs.html" $generic }}>
-  {{ if $href }}<a class="td-figure__link" href="{{ $href }}"{{ if $external }} rel="external"{{ end }}>{{ $img | safeHTML }}</a>{{ else }}{{ $img | safeHTML }}{{ end }}
+  {{ if $href }}<a class="td-figure__link" href="{{ $href }}"{{ with $linkAttr }}{{ . }}{{ end }}{{ if $external }} rel="external"{{ end }}>{{ $img | safeHTML }}</a>{{ else }}{{ $img | safeHTML }}{{ end }}
   {{- /* Metadata never promotes a plain image to a figure. */ -}}
   <figcaption>{{ with $label }}<span class="td-fig-label">{{ . }}</span>{{ end }}{{ with $caption }} <span class="td-fig-caption">{{ . }}</span>{{ end }}{{ with $image.byline }}<small class="td-figure__byline">{{ . }}</small>{{ end }}</figcaption>
 </figure>

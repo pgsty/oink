@@ -1,0 +1,5 @@
+{{- /* The home exists even when the current page has no counterpart. Rotate
+       preserves the other dimensions and Hugo's configured sort order. */ -}}
+{{- $peers := slice -}}
+{{- range .site.Home.Rotate .dimension }}{{ $peers = $peers | append .Site }}{{ end -}}
+{{- return $peers -}}

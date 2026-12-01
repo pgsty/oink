@@ -220,6 +220,7 @@ error_404_title: "Nie znaleziono strony"
 error_404_body: "Przepraszamy, ta strona nie istnieje. Spróbuj ponownie od strony głównej."
 error_404_home: "Przejdź na stronę główną"
 # Version banner
+version_banner_reading: "Czytasz wersję {{ .Version }}. Najnowsza wersja to {{ .Latest }}."
 version_banner_archived: "Wersja {{ .Version }} dokumentacji nie jest już aktywnie utrzymywana. Strona, którą przeglądasz, to archiwalna kopia."
 version_banner_latest: "Aktualna dokumentacja: {{ .Link }}."
 version_banner_latest_link: "najnowsza wersja"

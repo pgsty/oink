@@ -218,6 +218,7 @@ error_404_title: "Siden ble ikke funnet"
 error_404_body: "Beklager, denne siden finnes ikke. Prøv igjen fra forsiden."
 error_404_home: "Gå til forsiden"
 # Version banner
+version_banner_reading: "Du leser versjon {{ .Version }}. Den nyeste versjonen er {{ .Latest }}."
 version_banner_archived: "Versjon {{ .Version }} av dokumentasjonen blir ikke lenger aktivt vedlikeholdt. Nettstedet du ser nå er en arkivert kopi."
 version_banner_latest: "Oppdatert dokumentasjon: {{ .Link }}."
 version_banner_latest_link: "nyeste versjon"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1043,6 +1044,31 @@ class FrontMatterCliCase(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("feedback: false", page.read_text())
             self.assertEqual(asset.read_text(), original)
+
+    @unittest.skipUnless(shutil.which("hugo"), "Hugo resolves additional project content mounts")
+    def test_paths_accept_project_mounts_and_language_content_outside_default(self):
+        configurations = (
+            ("hugo.json", '{"contentDir": "chapters"}'),
+            ("hugo.yaml", "defaultContentLanguage: en\nlanguages:\n  en:\n    contentDir: chapters\n"),
+            ("hugo.toml", 'theme = "absent-theme"\n[[module.mounts]]\nsource="chapters"\ntarget="content/book"\n'),
+        )
+        for filename, configuration in configurations:
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as tmp:
+                site = Path(tmp)
+                (site / filename).write_text(configuration)
+                page, asset = site / "chapters/page.md", site / "assets/guide.md"
+                original = "---\nhide_feedback: true\n---\nBody\n"
+                for path in (page, asset):
+                    path.parent.mkdir()
+                    path.write_text(original)
+                args = [sys.executable, str(CLI), "migrate", "--site", site, "--write", "--paths", "chapters"]
+                bad = subprocess.run([*args, "assets/guide.md"], capture_output=True, text=True)
+                self.assertEqual(bad.returncode, 2, bad.stdout)
+                self.assertEqual(page.read_text(), original)
+                good = subprocess.run(args, capture_output=True, text=True)
+                self.assertEqual(good.returncode, 0, good.stderr)
+                self.assertIn("feedback: false", page.read_text())
+                self.assertEqual(asset.read_text(), original)
 
     def test_discovered_markdown_must_resolve_within_the_site(self):
         with tempfile.TemporaryDirectory() as tmp:

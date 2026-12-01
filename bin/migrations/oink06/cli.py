@@ -203,7 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
     migrate = sub.add_parser("migrate", help="rewrite one site (dry-run unless --write)")
     migrate.add_argument("--site", type=Path, required=True)
     migrate.add_argument("--only", help="comma-separated transformation keys")
-    paths_help = "site-relative files or directories within the configured content directory"
+    paths_help = "site-relative Markdown sources in the content directory or a Hugo project content mount"
     migrate.add_argument("--paths", nargs="*", help=paths_help)
     migrate.add_argument("--write", action="store_true")
     migrate.add_argument("--json", type=Path)

@@ -11,12 +11,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 - Invalid site and page `keyboard_nav` values now warn and fall back
   to enabled across the keyboard runtime, shortcut hints and browsing history.
   An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
-
 - Single-key shortcuts yield to open shadow-root text fields. In comparison
-  panes the close shortcut also works on radios and range sliders.
-- Site-owned bundles that concatenate `keyboard-nav.js` or `command-palette.js`
-  add `js/shortcut-input.js` before them. A bundle without it still loads, logs
-  one console warning per file and leaves single-key shortcuts off.
+  panes the close shortcut also works on radios and range sliders. Site-owned
+  bundles keep the same keyboard and Command Palette script members.
 - EPUB and PDF resolve deployment prefixes containing spaces or Unicode text
   and report invalid page records and missing base URL hosts. EPUB keeps
   literal percent escapes in local filenames when embedding media.

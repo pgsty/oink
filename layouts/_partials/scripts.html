@@ -211,7 +211,7 @@
   {{ if eq (partial "footer-style.html" .) "none" -}}
     {{ partial "shell/keyboard-help.html" (dict "page" . "mode" "template") -}}
   {{ end -}}
-  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/keyboard.js" "members" (slice (resources.Get "js/shortcut-input.js") (resources.Get "js/history.js") (resources.Get "js/keyboard-nav.js"))) -}}
+  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/keyboard.js" "members" (slice (resources.Get "js/history.js") (resources.Get "js/keyboard-nav.js"))) -}}
 {{ end -}}
 {{ if $hasFooterCollapse -}}
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/footer-collapse.js" "members" (slice (resources.Get "js/footer-collapse.js"))) -}}
@@ -220,7 +220,6 @@
   {{ $jsChunks = $jsChunks | append (dict
     "target" "js/chunks/local-search.js"
     "members" (slice
-      (resources.Get "js/shortcut-input.js")
       (resources.Get "js/search-engine.js")
       (resources.Get "js/palette-model.js")
       (resources.Get "js/command-palette.js"))

@@ -10,16 +10,21 @@
   // Typing this prefix, or pressing "\\" outside a field, restricts the
   // palette to commands. "/" opens the full search surface.
   var COMMAND_PREFIX = '>';
-  // Bundles load js/shortcut-input.js first. A site-owned bundle without it
-  // still loads with "/" and "\\" off; Cmd/Ctrl+K keeps opening the palette.
-  var isTypingTarget = global.OinkIsTypingTarget ||
-    (typeof module === 'object' && typeof require === 'function'
-      ? require('./shortcut-input.js')
-      : missingInputGuard());
+  // Site-owned classic bundles load this member independently.
+  function isTypingElement(target) {
+    if (target?.nodeType !== 1) return false;
+    if (target.tagName === 'INPUT') {
+      var type = target.type || target.getAttribute?.('type');
+      return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(type);
+    }
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+    return typeof target.closest === 'function' && Boolean(target.closest('[contenteditable]:not([contenteditable="false"])'));
+  }
 
-  function missingInputGuard() {
-    if (global.console) global.console.warn('OINK palette: load js/shortcut-input.js before js/command-palette.js; single-key shortcuts are off.');
-    return function () { return true; };
+  function isTypingTarget(event) {
+    if (isTypingElement(event.target)) return true;
+    var origin = event.composedPath?.()[0];
+    return origin !== event.target && isTypingElement(origin);
   }
 
   var extensions = new Map();

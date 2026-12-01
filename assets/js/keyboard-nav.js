@@ -36,16 +36,23 @@
   var WIDTH_STEP = 100; // px per - or = press
   var WIDTH_MIN = 600; // px: narrower than this stops being a reading column
 
-  // Bundles load js/shortcut-input.js first. A site-owned bundle without it
-  // still loads, but treats every key as typed text, so no bare key binds.
-  var isTypingTarget = global.OinkIsTypingTarget ||
-    (typeof module === 'object' && typeof require === 'function'
-      ? require('./shortcut-input.js')
-      : missingInputGuard());
+  // Site-owned classic bundles load this member independently.
+  function isTypingElement(target) {
+    if (target?.nodeType !== 1) return false;
+    if (target.tagName === 'INPUT') {
+      var type = target.type || target.getAttribute?.('type');
+      return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(type);
+    }
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+    return typeof target.closest === 'function' && Boolean(target.closest('[contenteditable]:not([contenteditable="false"])'));
+  }
 
-  function missingInputGuard() {
-    if (global.console) global.console.warn('OINK keyboard: load js/shortcut-input.js before js/keyboard-nav.js; single-key shortcuts are off.');
-    return function () { return true; };
+  function isTypingTarget(eventOrElement) {
+    if (!eventOrElement || eventOrElement.nodeType) return isTypingElement(eventOrElement);
+    // A document listener sees the shadow host; the composed path also exposes the field.
+    if (isTypingElement(eventOrElement.target)) return true;
+    var origin = eventOrElement.composedPath?.()[0];
+    return origin !== eventOrElement.target && isTypingElement(origin);
   }
 
   // Interactive widgets that own their own arrow / +/- / single-key controls

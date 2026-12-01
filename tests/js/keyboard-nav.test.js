@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const shortcutInputCases = require('./shortcut-input-cases.js');
 const nav = require(path.join(__dirname, '..', '..', 'assets/js/keyboard-nav.js'));
 
 function classes(initial = '') {
@@ -491,33 +492,14 @@ function press(harness, values) {
 (() => {
   // ---------------------------------------------------------- typing guard
   const input = new Element('input');
-  const textInput = new Element('input');
-  textInput.setAttribute('type', 'search');
-  const numInput = new Element('input');
-  numInput.setAttribute('type', 'number');
-  const radioInput = new Element('input');
-  radioInput.setAttribute('type', 'radio');
-  const rangeInput = new Element('input');
-  rangeInput.setAttribute('type', 'range');
-  const checkboxInput = new Element('input');
-  checkboxInput.setAttribute('type', 'checkbox');
-  const textarea = new Element('textarea');
-  const select = new Element('select');
-  const editable = new Element('div');
-  editable.closest = (selector) =>
-    selector.includes('contenteditable') ? editable : null;
-  const plain = new Element('div');
-  plain.closest = () => null;
-  assert.equal(nav.isTypingTarget(input), true);
-  assert.equal(nav.isTypingTarget(textInput), true);
-  assert.equal(nav.isTypingTarget(numInput), true);
-  assert.equal(nav.isTypingTarget(textarea), true);
-  assert.equal(nav.isTypingTarget(select), true);
-  assert.equal(nav.isTypingTarget(editable), true);
-  assert.equal(nav.isTypingTarget(radioInput), false);
-  assert.equal(nav.isTypingTarget(rangeInput), false);
-  assert.equal(nav.isTypingTarget(checkboxInput), false);
-  assert.equal(nav.isTypingTarget(plain), false);
+  const plainPage = setup({ withTree: false });
+  for (const { label, event, typing } of shortcutInputCases(Element)) {
+    if (!event.composedPath) assert.equal(nav.isTypingTarget(event.target), typing, label);
+    assert.equal(nav.isTypingTarget(event), typing, label);
+    const before = plainPage.win.scrolled.length;
+    press(plainPage, { key: 'j', ...event });
+    assert.equal(plainPage.win.scrolled.length - before, typing ? 0 : 1, label);
+  }
   assert.equal(nav.isTypingTarget(null), false);
 
   // ------------------------------------------------------ flattened links
@@ -541,8 +523,6 @@ function press(harness, values) {
     { key: 'j', ctrlKey: true },
     { key: 'j', altKey: true },
     { key: 'j', shiftKey: true },
-    { key: 'j', target: input },
-    { key: 'j', target: plain, composedPath: () => [input, plain] },
   ]) {
     press(guard, values);
     assert.equal(guard.win.scrolled.length, 0, `guard failed for ${JSON.stringify(values)}`);

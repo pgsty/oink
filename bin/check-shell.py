@@ -1927,8 +1927,8 @@ def build_drawer_ownership(hugo: str) -> list[str]:
     return errors
 
 
-def build_topline_override_order(hugo: str) -> list[str]:
-    """A consumer's title menu can read state set by its breadcrumb resolver."""
+def build_shell_overrides(hugo: str) -> list[str]:
+    """Consumer overrides can use breadcrumb state and the synchronous core APIs."""
     errors: list[str] = []
     shell_types = ("docs", "book", "swagger", "blog")
     with tempfile.TemporaryDirectory(prefix="oink-shell-topline-") as temporary:
@@ -1936,6 +1936,15 @@ def build_topline_override_order(hugo: str) -> list[str]:
         partials = site / "layouts/_partials"
         (partials / "shell").mkdir(parents=True)
         (partials / "actions").mkdir()
+        (partials / "hooks").mkdir()
+        (partials / "script-resource.html").write_text(
+            '{{ $js := .members | resources.Concat .target }}<script defer src="{{ $js.RelPermalink }}"></script>',
+            encoding="utf-8",
+        )
+        (partials / "hooks/body-end.html").write_text(
+            '<script id="sidebar-restore">window.OinkSidebar.ready.then(() => {});</script>',
+            encoding="utf-8",
+        )
         (partials / "shell/breadcrumb-enabled.html").write_text(
             '{{ .Store.Set "breadcrumbPage" .RelPermalink }}{{ return false }}',
             encoding="utf-8",
@@ -1961,7 +1970,15 @@ def build_topline_override_order(hugo: str) -> list[str]:
             cwd=ROOT, text=True, capture_output=True,
         )
         if result.returncode:
-            return ["topline override fixture failed to build:\n" + result.stdout + result.stderr]
+            return ["shell override fixture failed to build:\n" + result.stdout + result.stderr]
+        html = (site / "public/docs/probe/index.html").read_text(encoding="utf-8")
+        before_hook, hook, _ = html.partition('<script id="sidebar-restore">')
+        require(bool(hook) and '<script defer src="/js/chunks/keyboard.js"' in before_hook,
+                "fixture did not apply the site chunk override and body-end hook", errors)
+        for bundle in ("actions", "core"):
+            tag = re.search(rf'<script\b[^>]*\bsrc="/js/{bundle}\.[^"]*"[^>]*>', before_hook)
+            require(tag is not None and not re.search(r'\s(?:defer|async|type="module")(?=[\s=>])', tag.group()),
+                    f"{bundle} must execute before the site's body-end hook", errors)
         for kind in shell_types:
             html = (site / "public" / kind / "probe/index.html").read_text(encoding="utf-8")
             require(f'data-breadcrumb-page="/{kind}/probe/"' in html,
@@ -2418,7 +2435,7 @@ def main() -> int:
               + build_featured_image_rejection(args.hugo)
               + build_navbar_menu_columns(args.hugo) + build_drawer_ownership(args.hugo)
               + build_term_thumbnails(args.hugo) + build_sidebar_branch_cache(args.hugo)
-              + build_topline_override_order(args.hugo)
+              + build_shell_overrides(args.hugo)
               + build_blog_index_forms(args.hugo) + build_blog_card_fixture(args.hugo)
               + build_share_fixture(args.hugo))
     if errors:

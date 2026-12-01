@@ -76,10 +76,6 @@ def main() -> int:
             "Palette controller is not gated by the canonical capability",
         )
         require(
-            "resources.Concat" not in scripts,
-            "scripts.html must delegate classic bundle publication to script-resource.html",
-        )
-        require(
             scripts.index('resources.Get "js/clipboard.js"')
             < scripts.index('resources.Get "js/action-registry.js"')
             and "global.OinkClipboard = api" in clipboard

@@ -24,7 +24,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   replacing an existing report.
 - Gallery and FileTree migration converts only the marked list, including a
   child list separated from its parent by a blank line. Ambiguous blocks and
-  indented code stay in place with a finding identifying the marker.
+  indented code stay in place with a finding identifying the marker. Literal
+  Gallery and FileTree markers inside raw HTML examples stay in the source.
 
 ## [1.8.0] — 2026-11-28
 

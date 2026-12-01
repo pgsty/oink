@@ -12,6 +12,7 @@ The scanner never interprets Markdown beyond what the migrations need:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 import json
 import re
 from typing import Iterator
@@ -22,6 +23,65 @@ FENCE_OPEN_RE = re.compile(
     r"(?P<fence>`{3,}|~{3,})(?P<info>.*)$"
 )
 FRONT_MATTER_DELIMS = ("---", "+++")
+LIST_MARKER = re.compile(r"^[ \t]*(?P<quote>(?:>[ \t]*)*)\{\.(?P<name>gallery|filetree)\}[ \t]*$")
+QUOTED_LIST_REASON = "quoted list marker requires manual migration"
+
+# Goldmark HTML block tags consume through the next blank line. Verbatim tags
+# and comments have explicit terminators and may contain blank lines.
+HTML_BLOCK_TAGS = frozenset("""
+    address article aside base basefont blockquote body caption center col colgroup dd details
+    dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6
+    head header hr html iframe legend li link main menu menuitem meta nav noframes ol optgroup
+    option p param search section summary table tbody td tfoot th thead title tr track ul
+""".split())
+
+
+def html_block_end(lines: list[str], start: int, *, after_break: bool) -> int:
+    """Exclusive end of a raw HTML block, or start if this line opens none."""
+    # A list item's content starts after its bullet. When the item ends, its
+    # raw block ends too, even when there is no closing tag.
+    opening = re.match(r"^((?:[ \t]*>[ \t]?)*)( *)(?:(?:[-+*]|\d{1,9}[.)]) +)*(?=<)", lines[start])
+    if not opening:
+        return start
+    text = lines[start][opening.end():].rstrip()
+    quote_prefix, spaces = opening.groups()
+    width = opening.end() - len(quote_prefix)
+    list_item = width > len(spaces)
+    indent = width if list_item or width >= 4 else 0
+    quote = re.compile(r"^(?:[ \t]*>[ \t]?){" + str(quote_prefix.count(">")) + "}") if quote_prefix else None
+    tag = re.match(r"</?([a-zA-Z][a-zA-Z0-9-]*)(?=[\s>/]|$)", text)
+    name = tag[1].lower() if tag else ""
+    if text.startswith("<!--"):
+        closer = "-->"
+    elif text.startswith("<![CDATA["):
+        closer = "]]>"
+    elif text.startswith("<?"):
+        closer = "?>"
+    elif re.match(r"<![A-Z]", text):
+        closer = ">"
+    elif not text.startswith("</") and name in {"pre", "script", "style", "textarea"}:
+        closer = f"</{name}>"
+    else:
+        standalone = tag and (after_break or list_item) and re.fullmatch(r"</?[\w-]+(?:\s+[^<>]*)?/?>", text)
+        if name not in HTML_BLOCK_TAGS and not standalone:
+            return start
+        closer = ""
+    for end in range(start, len(lines)):
+        line = lines[end]
+        if quote:
+            prefix = quote.match(line)
+            if not prefix:
+                return end
+            line = line[prefix.end():]
+        if end > start and line.strip() and len(line) - len(line.lstrip(" ")) < indent:
+            return end
+        if closer:
+            if closer in line.lower():
+                return end + 1
+        elif not line.strip():
+            return end
+    return len(lines)
+
 
 # Leaf shortcodes that never have a closing tag even without a trailing `/`.
 LEAF_SHORTCODES = frozenset(
@@ -290,25 +350,27 @@ class Document:
         self.in_fence = [False] * len(self.lines)
         index = self.front_matter_end
         while index < len(self.lines):
-            match = FENCE_OPEN_RE.match(self.lines[index])
-            if match and (match.group("fence")[0] == "~" or "`" not in match.group("info")):
-                marker = match.group("fence")
-                indent = match.group("indent")
-                # Only the opener's quote containers may prefix its closer;
-                # an extra `>` inside the fence is literal code.
-                closer = re.compile(r"^(?:[ \t]*>){" + str(indent.count(">")) + r"}[ \t]*"
-                                    + re.escape(marker[0]) + "{" + str(len(marker)) + ",}[ \t]*$")
-                end = index + 1
-                while end < len(self.lines) and not closer.match(self.lines[end]):
-                    end += 1
-                if end >= len(self.lines):
-                    end = len(self.lines) - 1
-                self.fences.append(Fence(index, end, indent, marker, match.group("info").strip()))
-                for pos in range(index, end + 1):
-                    self.in_fence[pos] = True
-                index = end + 1
+            fence = self._opening_fence(index)
+            if fence is None:
+                index += 1
                 continue
-            index += 1
+            self.fences.append(fence)
+            for pos in range(index, fence.end + 1):
+                self.in_fence[pos] = True
+            index = fence.end + 1
+
+    def _opening_fence(self, start: int) -> Fence | None:
+        match = FENCE_OPEN_RE.match(self.lines[start])
+        if not match or (match["fence"][0] == "`" and "`" in match["info"]):
+            return None
+        marker, indent = match["fence"], match["indent"]
+        # Extra quote prefixes inside a fence are literal code.
+        closer = re.compile(r"^(?:[ \t]*>){" + str(indent.count(">")) + r"}[ \t]*"
+                            + re.escape(marker[0]) + "{" + str(len(marker)) + ",}[ \t]*$")
+        end = start + 1
+        while end < len(self.lines) and not closer.match(self.lines[end]):
+            end += 1
+        return Fence(start, min(end, len(self.lines) - 1), indent, marker, match["info"].strip())
 
     def _front_matter_end(self) -> int:
         if not self.lines:
@@ -331,8 +393,30 @@ class Document:
         return 0
 
     # -- helpers ----------------------------------------------------------
+    @cached_property
+    def list_literal_blocks(self) -> dict[int, int]:
+        """Map literal Markdown rows to their opener. Hugo shortcodes have separate rules."""
+        blocks = {}
+        index = self.front_matter_end
+        while index < len(self.lines):
+            previous = self.lines[index - 1] if index > self.front_matter_end else ""
+            after_break = (not previous.strip() or index - 1 in blocks
+                           or bool(re.match(r"^ {0,3}#{1,6}(?:\s|$)", previous)))
+            end = html_block_end(self.lines, index, after_break=after_break)
+            if end == index:
+                fence = self._opening_fence(index)
+                if not fence:
+                    index += 1
+                    continue
+                end = fence.end + 1
+            for line in range(index, end):
+                blocks[line] = index
+            index = end
+        return blocks
+
     def rescan(self) -> None:
         """Rebuild the fence/front-matter maps after ``lines`` was mutated."""
+        self.__dict__.pop("list_literal_blocks", None)
 
         self._scan()
 

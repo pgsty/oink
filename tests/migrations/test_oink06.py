@@ -881,6 +881,36 @@ class TransformationCase(unittest.TestCase):
                     after = prefix + f"{indent}```{name}\n{indent}{row}\n{indent}```\n" + suffix
                     self.assertMigrates(before, after, [name])
 
+    def test_raw_html_preserves_literal_markers_and_following_lists_still_convert(self):
+        for key, item in (("filetree", "src/"), ("gallery", "![Photo](a.png)")):
+            marker = "{." + key + "}"
+            marked = f"- {item}\n{marker}\n"
+            for opener, closer, gap in (("<!--", "-->", "\n"), ('<PRE class="sample">', "</pre>", "\n"),
+                                        ("<textarea>", "</textarea>", "\n"), ("<div>", "</div>", ""),
+                                        ("<example-note>", "</example-note>", "")):
+                with self.subTest(key=key, opener=opener):
+                    example = opener + "\n" + gap + marked + gap + closer + "\n\n"
+                    final, counts, findings = run(example + marked, [key])
+                    self.assertTrue(final.startswith(example), final)
+                    self.assertEqual(counts[key + ".list"], 1)
+                    self.assertFalse(findings)
+                    self.assertFalse(residual_findings("test.md", final))
+            for prefix in ("<pre>inline</pre>\n", "<div>\n\n", "```html\n<pre>\n```\n\n",
+                           "    <pre>\n\n", "<pre>\n```sample\n</pre>\n\n"):
+                with self.subTest(key=key, prefix=prefix):
+                    _, counts, _ = run(prefix + marked, [key])
+                    self.assertEqual(counts[key + ".list"], 1)
+
+            nested = "- <pre>\n" + "".join("  " + line for line in marked.splitlines(keepends=True)) + "  </pre>\n"
+            self.assertEqual(run(nested, [key]), (nested, {}, []))
+            quoted = "".join("> " + line for line in marked.splitlines(keepends=True))
+            source = "> <pre>\n" + quoted + "> </pre>\n\n" + quoted
+            final, counts, findings = run(source, [key])
+            self.assertEqual(final, source)
+            self.assertFalse(counts)
+            for results in (findings, residual_findings("test.md", final)):
+                self.assertEqual([(f.kind, f.line) for f in results], [(key, 7)])
+
     def test_marked_child_before_continuation_keeps_parent_list_tight(self):
         for name, item in (("gallery", "![C](C.png)"), ("filetree", "C")):
             with self.subTest(name=name):

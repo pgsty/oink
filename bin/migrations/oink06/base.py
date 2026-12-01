@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 import re
 
-from .scanner import Document, is_block_start
+from .scanner import Document, LIST_MARKER, QUOTED_LIST_REASON, is_block_start
 
 
 LIST_ITEM = re.compile(r"^(?P<indent>[ \t]*)(?P<bullet>[-*+])[ \t]+(?P<text>\S.*)$")
@@ -95,7 +95,11 @@ class Transformation:
         """Visit markers bottom-up so replacing a list preserves earlier source offsets."""
         marker_text = "{." + self.key + "}"
         for marker in reversed(range(doc.front_matter_end, len(doc.lines))):
-            if doc.in_fence[marker] or doc.lines[marker].strip(" \t") != marker_text:
+            match = LIST_MARKER.fullmatch(doc.lines[marker])
+            if not match or match["name"] != self.key or marker in doc.list_literal_blocks:
+                continue
+            if match["quote"]:
+                self.note(result, path, marker, self.key, QUOTED_LIST_REASON, doc.lines[marker])
                 continue
             block = _marked_list(doc, marker)
             if isinstance(block, MarkedList):
@@ -121,7 +125,7 @@ def _marked_list(doc: Document, marker: int) -> MarkedList | str:
     """Recognize single-line bullet items; inspect blanks but never rewrite a loose list."""
     matches = []
     line = marker - 1
-    while line >= doc.front_matter_end and not doc.in_fence[line]:
+    while line >= doc.front_matter_end and line not in doc.list_literal_blocks:
         match = LIST_ITEM.match(doc.lines[line])
         if match:
             matches.append((line, match))
@@ -177,8 +181,7 @@ def _marked_list(doc: Document, marker: int) -> MarkedList | str:
 def _list_before_gap(doc: Document, line: int, *, nested: bool) -> bool:
     """Could the rows below this gap be the tail of a loose or continued list?"""
     while line >= doc.front_matter_end:
-        if doc.in_fence[line]:
-            line = doc.fence_at(line).start
+        line = doc.list_literal_blocks.get(line, line)
         text = doc.lines[line]
         if LIST_ITEM.match(text) or text.strip() in {"-", "*", "+"}:
             return True
@@ -189,7 +192,7 @@ def _list_before_gap(doc: Document, line: int, *, nested: bool) -> bool:
             # at a fresh paragraph or an identifiable top-level block.
             if line == doc.front_matter_end or not doc.lines[line - 1].strip():
                 return False
-            if doc.in_fence[line] or (text.startswith(("#", ">")) and is_block_start(text)):
+            if line in doc.list_literal_blocks or (text.startswith(("#", ">")) and is_block_start(text)):
                 return False
             if re.fullmatch(r"\{[.#][\w-]+\}[ \t]*", text):
                 return False

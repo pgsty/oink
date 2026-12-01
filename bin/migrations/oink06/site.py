@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 from .base import Finding, Result
-from .scanner import Document
+from .scanner import Document, LIST_MARKER, QUOTED_LIST_REASON
 from .transforms import load
 
 CONTENT_SUFFIXES = (".md", ".markdown")
@@ -163,9 +163,16 @@ def residual_findings(rel: str, text: str) -> list[Finding]:
     for pattern in EXTRA_RESIDUAL:
         patterns.append(("removed", re.compile(pattern)))
     for index in range(doc.front_matter_end, len(doc.lines)):
-        if doc.in_fence[index]:
-            continue
         line = doc.lines[index]
+        marker = LIST_MARKER.fullmatch(line)
+        if marker:
+            if index in doc.list_literal_blocks:
+                continue
+            if marker["quote"]:
+                findings.append(Finding(rel, index + 1, marker["name"], QUOTED_LIST_REASON, line.strip()))
+                continue
+        elif doc.in_fence[index]:
+            continue
         for key, pattern in patterns:
             if pattern.search(line):
                 findings.append(Finding(rel, index + 1, key, f"residual: {pattern.pattern}", line.strip()[:160]))

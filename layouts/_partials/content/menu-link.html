@@ -1,0 +1,2 @@
+{{- with .entry.Page }}{{ return (dict "href" .RelPermalink "state" "page") }}{{ end -}}
+{{- return partial "content/configured-link.html" (dict "page" .page "root" true "value" (or .entry.PageRef .entry.URL)) -}}

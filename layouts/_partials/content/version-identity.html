@@ -1,0 +1,3 @@
+{{- $index := partialCached "content/site-index.html" .Site .Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $native := gt (len $index.versions) 1 -}}
+{{- return (dict "native" $native "name" (cond $native .Site.Version.Name .Site.Params.version)) -}}

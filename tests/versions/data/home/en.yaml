@@ -1,0 +1,7 @@
+sections: [hero, cards]
+hero:
+  title: Version fixture
+  actions: [{label: HeroInstall, url: /docs/install/}]
+cards:
+  title: Manual
+  items: [{title: Install, url: /docs/install/, link_label: CardLink}]

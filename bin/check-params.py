@@ -41,6 +41,7 @@ KEY_SHAPE = re.compile(r"^[a-z][a-z0-9_]*$")
 # Maps that keep their nested shape because the feature has several settings.
 # Everything else nested under params must be flat.
 KEPT_MAPS = {
+    "links",
     "comments",
     "ui.feedback",
     "ui.page_context_menu",

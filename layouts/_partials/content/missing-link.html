@@ -1,0 +1,14 @@
+{{- if not .quiet -}}
+  {{- $policy := .page.Site.Params.links -}}
+  {{- if not (reflect.IsMap $policy) -}}
+    {{- warnf "params.links must be a map with a missing policy; using warn" -}}
+    {{- $policy = dict -}}
+  {{- end -}}
+  {{- $mode := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
+  {{- $site := .page.Site -}}
+  {{- $message := printf "unresolved site link %q [%s %s %s]" .value $site.Version.Name $site.Language.Lang $site.Role.Name -}}
+  {{- if eq $mode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $mode "warn" }}{{ warnf "%s" $message }}{{ end -}}
+{{- end -}}
+{{- $p := .page -}}
+{{- $identity := partialCached "content/version-identity.html" $p $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
+{{- return (dict "href" .value "state" "missing" "marker" (cond $identity.native "missing" "")) -}}

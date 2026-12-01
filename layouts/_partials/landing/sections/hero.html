@@ -103,9 +103,9 @@
       {{- with $hero.actions }}
       <div class="td-landing-hero__actions">
         {{- range $scopeIndex3, $scopeItem3 := . }}{{- $scope := printf "%s-item-%v" $scope $scopeIndex3 -}}
-          {{- $url := partial "landing/url.html" (dict "page" $page "value" (.url | default .href)) -}}
-          {{- if $url }}
-        <a class="td-landing-button td-landing-button--{{ .style | default "ghost" }}" href="{{ $url }}"{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>
+          {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" (.url | default .href)) -}}
+          {{- if (and $url $url.href) }}
+        <a class="td-landing-button td-landing-button--{{ .style | default "ghost" }}" href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>
           {{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ end }}
           <span>{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-hero-field-7" $scope) "value" .label) }}</span>
         </a>
@@ -119,11 +119,11 @@
       </div>
       {{- end }}
       {{- with $hero.detail }}
-      {{- $url := partial "landing/url.html" (dict "page" $page "value" (.url | default .href)) -}}
+      {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" (.url | default .href)) -}}
       <p class="td-landing-hero__detail">
-        {{- if $url }}<a href="{{ $url }}"{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ else }}<span>{{ end -}}
+        {{- if (and $url $url.href) }}<a href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ else }}<span>{{ end -}}
         {{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ end }}{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-hero-field-9" $scope) "value" .label) }} <span aria-hidden="true">→</span>
-        {{- if $url }}</a>{{ else }}</span>{{ end -}}
+        {{- if (and $url $url.href) }}</a>{{ else }}</span>{{ end -}}
       </p>
       {{- end }}
     </div>

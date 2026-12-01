@@ -17,7 +17,7 @@
 {{- $ellipsis := ne .overflow "wrap" -}}
 {{- $nodeID := $s.RelPermalink | default $s.Path | default $s.Title -}}
 {{- $mid := printf "m-%s" ($nodeID | anchorize) -}}
-{{- $manualLink := partial "content/manual-link.html" $s -}}
+{{- $manualLink := partial "content/manual-target.html" $s -}}
 {{- $manualLinkTitle :=
     cond
       (isset $s.Params "manual_link_title")
@@ -34,7 +34,7 @@
 {{- end -}}
 {{- if and $treeRoot (eq $s.Params.sidebar_root_for "self") (not $rootLinkSelf) -}}
   {{- with $s.Parent -}}
-    {{- $manualLink = .RelPermalink -}}
+    {{- $manualLink = dict "href" .RelPermalink -}}
   {{- end -}}
 {{- end -}}
 {{- $isDivider := $s.Params.sidebar_divider | default false -}}
@@ -57,7 +57,7 @@
         <span>{{ $s.LinkTitle }}</span>
       </span>
       {{- else -}}
-      <a href="{{ $manualLink }}"
+      <a href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}
         {{- if $active }} aria-current="page"{{ end -}}
         {{- if ne $s.LinkTitle $manualLinkTitle }} title="{{ $manualLinkTitle }}"
         {{- else if $ellipsis }} title="{{ $s.LinkTitle }}"{{ end -}}

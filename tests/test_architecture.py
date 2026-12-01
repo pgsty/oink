@@ -82,6 +82,12 @@ class LayoutGraphTests(unittest.TestCase):
         self.assertEqual(row["dynamic"], {"$tree": ["b.html"]})
         self.assertEqual(row["store_writes"], ["hasExample"])
 
+    def test_site_urls_and_enumeration_have_owners(self):
+        for source in ('{{ range hugo.Sites }}{{ end }}', '{{ . | relLangURL }}', '{{ absLangURL . }}'):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "_partials/a.html"):
+                self.graph(source, "B")
+        self.graph('{{/* range hugo.Sites */}}{{ print "relLangURL" }}', "B")
+
 
 if __name__ == "__main__":
     unittest.main()

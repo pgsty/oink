@@ -9,6 +9,22 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "links": {
+          "description": "Unresolved internal page links keep their authored destination.",
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "missing": {
+              "type": "string",
+              "default": "warn"
+            }
+          }
+        },
+        "version_home": {
+          "description": "Redirect older native version homes to this logical page in their own version and language. An empty path keeps each home page.",
+          "type": "string",
+          "default": ""
+        },
         "highlight_classes": {
           "description": "Highlight code with Chroma class names so it follows the theme's light/dark palettes. Hugo ignores `markup` set by a theme, so the theme applies this through layouts/_markup/render-codeblock.html instead. Set to false to fall back to Hugo's inline highlight styles.",
           "type": "boolean",

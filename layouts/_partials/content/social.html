@@ -65,10 +65,12 @@
   {{- end -}}
 {{- end -}}
 {{- $href := "" -}}
+{{- $linkAttr := "" -}}
 {{- $external := false -}}
 {{- if isset $attrs "url" -}}
-  {{- $url := partial "content/url.html" (dict "label" $label "parameter" "url" "position" $position "value" (index $attrs "url") "kind" "web" "rssPage" (cond (eq $format "rss") $page nil)) -}}
+  {{- $url := partial "content/url.html" (dict "page" $page "label" $label "parameter" "url" "position" $position "value" (index $attrs "url") "kind" "web" "rssPage" (cond (eq $format "rss") $page nil)) -}}
   {{- $href = $url.href -}}
+  {{- $linkAttr = $url.linkAttr -}}
   {{- $external = $url.external -}}
 {{- end -}}
 {{- $avatar := false -}}
@@ -116,7 +118,7 @@
   {{- if eq $format "rss" -}}
 <blockquote class="td-social-quote{{ $classAttr }}"{{ with $href }} cite="{{ . }}"{{ end }}{{ partial "content/attrs.html" $policy.generic }}>{{ if $body }}{{ $body | safeHTML }}{{ else if $href }}<p><a href="{{ $href }}">{{ $viewOriginal }}</a></p>{{ end }}</blockquote>
   {{- else -}}
-<blockquote class="td-social-quote{{ $classAttr }}"{{ with $href }} cite="{{ . }}"{{ end }}{{ partial "content/attrs.html" $policy.generic }}>{{ if $body }}{{ $body | safeHTML }}{{ else if $href }}<p><a href="{{ $href }}"{{ if $external }} rel="external"{{ end }}>{{ $viewOriginal }}</a></p>{{ end }}</blockquote>
+<blockquote class="td-social-quote{{ $classAttr }}"{{ with $href }} cite="{{ . }}"{{ end }}{{ partial "content/attrs.html" $policy.generic }}>{{ if $body }}{{ $body | safeHTML }}{{ else if $href }}<p><a href="{{ $href }}"{{ with $linkAttr }}{{ . }}{{ end }}{{ if $external }} rel="external"{{ end }}>{{ $viewOriginal }}</a></p>{{ end }}</blockquote>
   {{- end -}}
 {{- else if eq $format "rss" -}}
 <figure class="td-social{{ $classAttr }}"{{ partial "content/attrs.html" $policy.generic }}>{{ with $body }}<blockquote{{ with $href }} cite="{{ . }}"{{ end }}>{{ . | safeHTML }}</blockquote>{{ end }}<figcaption>— {{ $feedNames | safeHTML }}{{ with $brand.name }} · {{ . }}{{ end }}{{ with $date }} · {{ . }}{{ end }}{{ with $href }} · <a href="{{ . }}">{{ $viewOriginal }}</a>{{ end }}</figcaption></figure>
@@ -144,7 +146,7 @@
   {{- if or $date $href }}
   <p class="td-social__meta">
     {{- if $href -}}
-    <a href="{{ $href }}"{{ if $external }} rel="external"{{ end }}>{{- with $date }}{{ if $datetime }}<time datetime="{{ $datetime }}">{{ $date }}</time>{{ else }}<span class="td-social__date">{{ $date }}</span>{{ end }} · {{ end }}{{ $viewOriginal }}<span class="visually-hidden"> — {{ $who }}</span></a>
+    <a href="{{ $href }}"{{ with $linkAttr }}{{ . }}{{ end }}{{ if $external }} rel="external"{{ end }}>{{- with $date }}{{ if $datetime }}<time datetime="{{ $datetime }}">{{ $date }}</time>{{ else }}<span class="td-social__date">{{ $date }}</span>{{ end }} · {{ end }}{{ $viewOriginal }}<span class="visually-hidden"> — {{ $who }}</span></a>
     {{- else -}}
     {{- if $datetime }}<time datetime="{{ $datetime }}">{{ $date }}</time>{{ else }}<span class="td-social__date">{{ $date }}</span>{{ end -}}
     {{- end -}}

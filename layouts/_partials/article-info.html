@@ -36,11 +36,11 @@
   {{- /* The same per-page fact the annotation attributes; here it is only a
        reader affordance, so the shared URL policy is the whole gate. */ -}}
   {{- $result := partial "content/url.html" (dict
-      "label" "article info line" "parameter" "upstream_link"
+      "page" $page "label" "article info line" "parameter" "upstream_link"
       "position" $page.Path "value" . "kind" "web") -}}
   {{- if $result.valid -}}
-    {{- $segments = $segments | append (printf `<a class="td-article-info__original" href="%s" target="_blank" rel="noopener noreferrer">%s <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`
-        ($result.href | htmlEscape) (T "post_read_original" | htmlEscape)) -}}
+    {{- $segments = $segments | append (printf `<a class="td-article-info__original" href="%s"%s target="_blank" rel="noopener noreferrer">%s <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`
+        ($result.href | htmlEscape) $result.linkAttr (T "post_read_original" | htmlEscape)) -}}
   {{- end -}}
 {{- end -}}
 {{- if $segments }}

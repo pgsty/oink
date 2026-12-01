@@ -32,6 +32,7 @@
   {{- end -}}
 {{- end -}}
 
+{{- $identity := partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
 {{- $version := "" -}}
 {{- if $ok -}}
   {{- if isset $raw "version" -}}
@@ -41,12 +42,12 @@
     {{- else -}}
       {{- $version = strings.TrimSpace $raw.version -}}
     {{- end -}}
-  {{- else if isset $page.Site.Params "version" -}}
-    {{- if ne (printf "%T" $page.Site.Params.version) "string" -}}
+  {{- else if ne $identity.name nil -}}
+    {{- if ne (printf "%T" $identity.name) "string" -}}
       {{- warnf "%s: site params.version must be a string; skipping the block" $position -}}
       {{- $ok = false -}}
     {{- else -}}
-      {{- $version = strings.TrimSpace $page.Site.Params.version -}}
+      {{- $version = strings.TrimSpace $identity.name -}}
     {{- end -}}
   {{- end -}}
   {{- if and $ok (not $version) -}}
@@ -72,6 +73,7 @@
 {{- $tag := "" -}}
 {{- if $ok -}}
   {{- $tag = printf "v%s" $version -}}
+  {{- if and $identity.native (not (isset $raw "version")) }}{{ $tag = printf "v%s" (strings.TrimPrefix "v" $version) }}{{ end -}}
   {{- if isset $raw "tag" -}}
     {{- if ne (printf "%T" $raw.tag) "string" -}}
       {{- warnf "%s: download tag must be a string; skipping the block" $position -}}

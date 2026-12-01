@@ -42,9 +42,9 @@
             <h2>{{ .title }}</h2>
             <ul>
               {{- range .links }}
-              {{- $href := partial "landing/url.html" (dict "page" $ "value" .url) }}
-              {{- if $href }}
-              <li><a href="{{ $href }}"{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ .label }}</a></li>
+              {{- $href := partial "landing/url.html" (dict "details" true "page" $ "value" .url) }}
+              {{- if (and $href $href.href) }}
+              <li><a href="{{ $href.href }}"{{ with $href.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ .label }}</a></li>
               {{- end }}
               {{- end }}
             </ul>

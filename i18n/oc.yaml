@@ -218,6 +218,7 @@ error_404_title: "Pagina pas trobada"
 error_404_body: "O planhèm, aquesta pagina existís pas. Tornatz començar a partir de la pagina d’acuèlh."
 error_404_home: "Anar a la pagina d’acuèlh"
 # Version banner
+version_banner_reading: "Consultatz la version {{ .Version }}. La version mai recenta es {{ .Latest }}."
 version_banner_archived: "La version {{ .Version }} de la documentacion es pas mai mantenguda activament. Lo site que consultatz es una còpia archivada."
 version_banner_latest: "Per una documentacion actualizada, vejatz la {{ .Link }}."
 version_banner_latest_link: "darrièra version"

@@ -218,6 +218,7 @@ error_404_title: "Oldal nem található"
 error_404_body: "Sajnáljuk, ez az oldal nem létezik. Próbálja újra a kezdőlapról."
 error_404_home: "Ugrás a kezdőlapra"
 # Version banner
+version_banner_reading: "A(z) {{ .Version }} verziót olvassa. A legújabb verzió a(z) {{ .Latest }}."
 version_banner_archived: "A dokumentáció {{ .Version }} verzióját már nem tartjuk karban aktívan. A jelenleg megtekintett oldal archivált másolat."
 version_banner_latest: "Naprakész dokumentáció: {{ .Link }}."
 version_banner_latest_link: "legfrissebb verzió"

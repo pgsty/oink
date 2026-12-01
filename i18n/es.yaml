@@ -219,6 +219,7 @@ error_404_title: "Página no encontrada"
 error_404_body: "Lo sentimos, esta página no existe. Intente comenzar de nuevo desde la página de inicio."
 error_404_home: "Ir a la página de inicio"
 # Version banner
+version_banner_reading: "Estás leyendo la versión {{ .Version }}. La versión más reciente es {{ .Latest }}."
 version_banner_archived: "La versión {{ .Version }} de la documentación ya no se mantiene activamente. El sitio que está viendo actualmente es una copia archivada."
 version_banner_latest: "Para obtener documentación actualizada, consulte la {{ .Link }}."
 version_banner_latest_link: "versión más reciente"

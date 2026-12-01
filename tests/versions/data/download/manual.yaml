@@ -1,0 +1,6 @@
+repo: pgsty/oink
+channels:
+  - id: release
+    kind: pinned
+    title: ReleaseDownload
+    url: https://downloads.example.org/${tag}/manual-${version}.zip

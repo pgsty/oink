@@ -23,7 +23,7 @@
 {{- $value := index $policy.consumed "value" | default "" -}}
 {{- if and (or (isset $policy.consumed "group") (isset $policy.consumed "value")) (not $tab) }}{{ warnf "filetree: group/value require tab at %s; ignoring them" .Position }}{{ end -}}
 {{- $inner := replace (printf "%s" .Inner) "\r" "" -}}
-{{- $parsed := partial "content/filetree-parse.html" (dict "source" $inner "position" .Position) -}}
+{{- $parsed := partial "content/filetree-parse.html" (dict "page" $page "source" $inner "position" .Position) -}}
 {{- $nodes := $parsed.nodes -}}
 {{- if not $nodes }}{{ warnf "filetree: the fence requires tree entries at %s; rendering nothing" .Position }}{{ end -}}
 {{- if $nodes -}}
@@ -61,7 +61,7 @@
     {{- end -}}
     {{- $nameHTML := htmlEscape $node.name -}}
     {{- if $node.href -}}
-      {{- $nameHTML = printf `<a href="%s"%s>%s</a>` (htmlEscape $node.href) (cond $node.external ` rel="external"` "") $nameHTML -}}
+      {{- $nameHTML = printf `<a href="%s"%s%s>%s</a>` (htmlEscape $node.href) $node.linkAttr (cond $node.external ` rel="external"` "") $nameHTML -}}
     {{- end -}}
     {{- $commentHTML := "" -}}
     {{- if $parsed.hasComments -}}

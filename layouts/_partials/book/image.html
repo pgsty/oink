@@ -4,31 +4,27 @@
 {{- $sc := .shortcode -}}
 {{- $image := .image -}}
 {{- $alt := .alt -}}
-{{- $link := .link -}}
 {{- $format := .format -}}
-{{- $href := "" -}}
-{{- $external := false -}}
-{{- with $link -}}
-  {{- $linkURL := partial "content/url.html" (dict
-    "name" $sc.Name "parameter" "link" "position" $sc.Position
+{{- $link := dict -}}
+{{- with .link -}}
+  {{- $link = partial "content/url.html" (dict
+    "page" $sc.Page "name" $sc.Name "parameter" "link" "position" $sc.Position
     "value" . "kind" "link"
   ) -}}
-  {{- $href = $linkURL.href -}}
-  {{- $external = $linkURL.external -}}
 {{- end -}}
 {{- if and $image $image.src -}}
 {{- if eq $format "markdown" -}}
   {{- $markdown := printf "![%s](%s)" (partial "content/markdown-escape.html" $alt) $image.markdownSrc -}}
-  {{- if $href }}{{ $markdown = printf "[%s](%s)" $markdown (partial "content/markdown-url.html" $href) }}{{ end -}}
+  {{- with $link.markdown }}{{ $markdown = printf "[%s](%s)" $markdown . }}{{ end -}}
   {{- $markdown | safeHTML -}}
 {{- else -}}
 {{- /* A linked figure image is not zoomable (the runtime skips images inside
        anchors), so it declares no marker. */ -}}
-{{- $zoomable := and (eq $format "html") (not $href) (ne (strings.TrimSpace $alt) "") -}}
-{{- if $href }}<a class="td-book-figure__link" href="{{ $href }}"{{ if $external }} rel="external"{{ end }}>{{ end -}}
+{{- $zoomable := and (eq $format "html") (not $link.href) (ne (strings.TrimSpace $alt) "") -}}
+{{- with $link.href }}<a class="td-book-figure__link" href="{{ . }}"{{ with $link.linkAttr }}{{ . }}{{ end }}{{ if $link.external }} rel="external"{{ end }}>{{ end -}}
 <img class="td-book-figure__image" src="{{ $image.src }}" alt="{{ $alt }}"
   {{- with .width }} width="{{ . }}"{{ end -}}
   {{- with .height }} height="{{ . }}"{{ end }}{{ if $zoomable }} data-td-image-zoom{{ end }} loading="lazy" decoding="async">
-{{- if $href }}</a>{{ end -}}
+{{- if $link.href }}</a>{{ end -}}
 {{- end -}}
 {{- end -}}

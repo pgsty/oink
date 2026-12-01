@@ -3,8 +3,8 @@
 {{- $allowedActions := slice "compare_translations" "copy_markdown" "copy_link" "open_chatgpt" "open_claude" "view_markdown" "view_history" "edit_page" "create_issue" "print" "switch_theme" "switch_preset" "switch_language" "switch_version" "open_github" -}}
 {{- $allowedKeys := slice "id" "title" "description" "icon" "keywords" "url" "action" -}}
 {{- $defaultSite := site -}}
-{{- range hugo.Sites -}}
-  {{- if .IsDefault }}{{ $defaultSite = . }}{{ end -}}
+{{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+  {{- if .Language.IsDefault }}{{ $defaultSite = . }}{{ end -}}
 {{- end -}}
 {{- $defaultCommands := slice -}}
 {{- with $defaultSite.Params.ui.command_palette }}{{ with .commands }}{{ $defaultCommands = . }}{{ end }}{{ end -}}
@@ -110,14 +110,7 @@
   {{- end -}}
   {{- if $keep -}}
   {{- if $url -}}
-    {{- $parsed := urls.Parse $url -}}
-    {{- if not (or $parsed.Scheme $parsed.Host) -}}
-      {{- if strings.HasPrefix $url "#" -}}
-        {{- /* A fragment remains relative to the current page. */ -}}
-      {{- else -}}
-        {{- $url = strings.TrimPrefix "/" $url | relLangURL -}}
-      {{- end -}}
-    {{- end -}}
+    {{- $url = (partial "content/configured-link.html" (dict "page" $ "value" $url "root" true)).href -}}
   {{- end -}}
   {{- $keywords := $record.keywords | default (slice) -}}
   {{- $normalizedKeywords := slice -}}

@@ -24,7 +24,7 @@
     (cond (and $item.zoomable (eq $format "html")) " data-td-image-zoom" "")
     -}}
   {{- with $item.href -}}
-    {{- $img = printf `<a class="td-gallery__link" href="%s"%s>%s</a>` (htmlEscape .) (cond $item.external ` rel="external"` "") $img -}}
+    {{- $img = printf `<a class="td-gallery__link" href="%s"%s%s>%s</a>` (htmlEscape .) $item.linkAttr (cond $item.external ` rel="external"` "") $img -}}
   {{- end -}}
   {{- $itemClasses := slice "td-gallery__item" -}}
   {{- with $item.class }}{{ $itemClasses = $itemClasses | append . }}{{ end -}}

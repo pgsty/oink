@@ -70,7 +70,7 @@
           <kbd class="td-nav-search-box__kbd" aria-hidden="true">/</kbd>
         </button>
         {{- end }}
-        {{- with .Site.Params.versions }}
+        {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
         {{- $menuName := $.Site.Params.version_menu | default "Version" }}
         <div class="td-nav-hover-menu td-nav-version-menu" data-td-nav-hover>
           <button type="button" class="td-nav-util" data-td-nav-hover-trigger data-td-nav-hover-open
@@ -79,18 +79,13 @@
           </button>
           <div class="td-nav-hover-menu__pop" role="group" aria-label="{{ $menuName | plainify }}">
             {{- range . }}
-            {{- if eq .name "---" }}
+            {{- if .separator }}
             <hr class="td-nav-hover-menu__divider">
+            {{- else if .href }}
+            <a class="td-nav-hover-menu__option{{ if .active }} td-is-active{{ end }}"
+              {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-version-home{{ end }} href="{{ .href }}">{{ .name | markdownify }}</a>
             {{- else }}
-            {{- $url := strings.TrimSuffix "/" (.url | default "") }}
-            {{- $isActive := or (eq .version $.Site.Params.version) (eq (strings.TrimSuffix "/" $.Site.BaseURL) $url) }}
-            {{- $href := partial "content/version-url.html" (dict "page" $ "entry" .) }}
-            {{- if $href }}
-            <a class="td-nav-hover-menu__option{{ if $isActive }} td-is-active{{ end }}"
-              {{- if $isActive }} aria-current="page"{{ end }} href="{{ $href }}">{{ .name | default .version | markdownify }}</a>
-            {{- else }}
-            <span class="td-nav-hover-menu__option td-is-disabled">{{ .name | default .version | markdownify }}</span>
-            {{- end }}
+            <span class="td-nav-hover-menu__option td-is-disabled">{{ .name | markdownify }}</span>
             {{- end }}
             {{- end }}
           </div>
@@ -153,7 +148,7 @@
     <a class="td-site-nav__menu-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
     {{- end }}
     {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
-    {{- with .Site.Params.versions }}
+    {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
       {{ partial "navbar-version-selector.html" (dict "page" $) }}
     {{- end }}
     {{- with $config.projectRepo }}

@@ -7,10 +7,13 @@
      keywords and descriptions. The palette fetches the bodies afterwards.
 
      Returns `index`, and `body` with its size in `bytes` when the index was
-     split. Call it through partialCached, keyed by base URL and language. */ -}}
+     split. Call it through partialCached, keyed by base URL, language, version and role. */ -}}
 {{- $lang := .Site.Language.Lang | default "default" -}}
+{{- $key := $lang -}}
+{{- if not .Site.Version.IsDefault }}{{ $key = printf "%s.%s" .Site.Version.Name $key }}{{ end -}}
+{{- if not .Site.Role.IsDefault }}{{ $key = printf "%s.%s" .Site.Role.Name $key }}{{ end -}}
 {{- $source := resources.Get "json/offline-search-index.json"
-      | resources.ExecuteAsTemplate (printf "offline-search-source.%s.json" $lang) .Site.Home -}}
+      | resources.ExecuteAsTemplate (printf "offline-search-source.%s.json" $key) .Site.Home -}}
 {{- $content := $source.Content -}}
 {{- $body := false -}}
 {{- $bytes := 0 -}}
@@ -44,10 +47,10 @@
     {{- $content = $entries | jsonify -}}
     {{- $text := $bodies | jsonify -}}
     {{- $bytes = len $text -}}
-    {{- $body = resources.FromString (printf "offline-search-body.%s.json" $lang) $text -}}
+    {{- $body = resources.FromString (printf "offline-search-body.%s.json" $key) $text -}}
   {{- end -}}
 {{- end -}}
-{{- $index := resources.FromString (printf "offline-search-index.%s.json" $lang) $content -}}
+{{- $index := resources.FromString (printf "offline-search-index.%s.json" $key) $content -}}
 {{- if hugo.IsProduction -}}
   {{- $index = $index | fingerprint "md5" -}}
   {{- with $body }}{{ $body = . | fingerprint "md5" }}{{ end -}}

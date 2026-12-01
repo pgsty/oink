@@ -2,15 +2,15 @@
 {{- $headingLevel := .headingLevel | default 2 -}}
 {{- $linkImage := true -}}
 {{- if isset . "linkImage" }}{{ $linkImage = .linkImage }}{{ end -}}
-{{- $manualLink := partial "content/manual-link.html" $p -}}
-{{- $isExternal := not (not (findRE "^https?://" $manualLink)) -}}
+{{- $manualLink := partial "content/manual-target.html" $p -}}
+{{- $isExternal := not (not (findRE "^https?://" $manualLink.href)) -}}
 <li class="td-blog-posts-list__item">
   <div class="td-blog-posts-list__body">
     {{- if eq $headingLevel 3 }}
-    <h3 class="h5 mt-0 mb-1"><a href="{{ $manualLink }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ $p.Title }}</a>{{ if $isExternal }} <i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}</h3>
+    <h3 class="h5 mt-0 mb-1"><a href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ $p.Title }}</a>{{ if $isExternal }} <i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}</h3>
     {{- else }}
     <h2 class="h5 mt-0 mb-1">
-      <a href="{{ $manualLink }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ $p.Title }}</a>
+      <a href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ $p.Title }}</a>
       {{ if $isExternal }}<i class="fa-solid fa-arrow-up-right-from-square fa-xs text-muted" aria-hidden="true"></i>{{ end }}
     </h2>
     {{- end }}
@@ -36,7 +36,7 @@
           {{- $thumbnail = ($media.resource.Fill "500x250").RelPermalink -}}
         {{- end }}
       <figure class="td-blog-posts-list__thumbnail flex-shrink-0 mb-0" style="width: 250px">
-        <a href="{{ $manualLink }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>
+        <a href="{{ $manualLink.href }}"{{ with $manualLink.linkAttr }}{{ . }}{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>
           <img src="{{ $thumbnail }}" alt="{{ $p.Title }}" width="250" height="125" style="object-fit: cover;" loading="lazy" decoding="async">
         </a>
       </figure>

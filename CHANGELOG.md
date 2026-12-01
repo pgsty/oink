@@ -10,6 +10,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **Native Hugo versions.** Build versioned manuals and translations together.
+  Logical page links, Markdown exports, language and version menus, and search
+  follow the reader's version. A native version can redirect its home to its
+  manual and mark archived pages through cascade. Separately hosted archives
+  remain available in the same menu.
+
 - **Highlighted `capabilities` code visuals.** A `visual.type: code` panel
   takes `code` and `lang` as `code-plate` does, and Chroma highlights it.
   `lines` keeps its per-line prefix colours. Conflicting inputs and missing,

@@ -219,6 +219,7 @@ error_404_title: "הדף לא נמצא"
 error_404_body: "מצטערים, הדף הזה לא קיים. נסו להתחיל שוב מדף הבית."
 error_404_home: "עבור לדף הבית"
 # Version banner
+version_banner_reading: "זו גרסה {{ .Version }}. הגרסה העדכנית ביותר היא {{ .Latest }}."
 version_banner_archived: "גרסת התיעוד {{ .Version }} אינה מתוחזקת עוד באופן פעיל. האתר המוצג כעת הוא עותק שמור בארכיון."
 version_banner_latest: "לתיעוד עדכני, ראו את {{ .Link }}."
 version_banner_latest_link: "הגרסה העדכנית"

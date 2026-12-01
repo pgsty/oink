@@ -36,12 +36,9 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $href := "" -}}
-{{- $external := false -}}
+{{- $link := dict -}}
 {{- if and $ok (isset $params "link") -}}
-  {{- $url := partial "content/url.html" (dict "name" .Name "parameter" "link" "position" .Position "value" (index $params "link") "kind" "link") -}}
-  {{- $href = $url.href -}}
-  {{- $external = $url.external -}}
+  {{- $link = partial "content/url.html" (dict "page" .Page "name" .Name "parameter" "link" "position" .Position "value" (index $params "link") "kind" "link") -}}
 {{- end -}}
 {{- $icon := "" -}}
 {{- if and $ok (isset $params "icon") -}}
@@ -80,7 +77,9 @@
 {{- if $ok -}}
 {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if eq $format "markdown" -}}
-  {{- $line := cond (ne $href "") (printf "[%s](%s)" (partial "content/markdown-escape.html" $title) (partial "content/markdown-url.html" $href)) (printf "**%s**" (partial "content/markdown-escape.html" $title)) -}}
+  {{- $markdownTitle := partial "content/markdown-escape.html" $title -}}
+  {{- $line := printf "**%s**" $markdownTitle -}}
+  {{- with $link.markdown }}{{ $line = printf "[%s](%s)" $markdownTitle . }}{{ end -}}
   {{- with $badge }}{{ $line = printf "%s (%s)" $line (partial "content/markdown-escape.html" .) }}{{ end -}}
   {{- with $body }}{{ $line = printf "%s — %s" $line (replaceRE `\s*\n\s*` " " .) }}{{ end -}}
 - {{ $line | safeHTML }}
@@ -94,7 +93,7 @@
 <div class="td-content-card__body">
 <div class="td-content-card__head">
 {{- with $icon }}<i class="{{ . }} td-content-card__icon" aria-hidden="true"></i>{{ end -}}
-{{- if $href }}<a class="td-content-card__title" href="{{ $href }}"{{ if $external }} rel="noopener"{{ end }}>{{ $title }}</a>{{ else }}<strong class="td-content-card__title">{{ $title }}</strong>{{ end -}}
+{{- with $link.href }}<a class="td-content-card__title" href="{{ . }}"{{ with $link.linkAttr }}{{ . }}{{ end }}{{ if $link.external }} rel="noopener"{{ end }}>{{ $title }}</a>{{ else }}<strong class="td-content-card__title">{{ $title }}</strong>{{ end -}}
 {{- with $badge }}<span class="td-content-card__badge">{{ . }}</span>{{ end -}}
 </div>
 {{- if $body }}

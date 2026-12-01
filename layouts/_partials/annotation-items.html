@@ -80,24 +80,26 @@
   {{- end -}}
 
   {{- $notice := index $fields "notice" -}}
+  {{- $noticeAttr := "" -}}
+  {{- $workAttr := "" -}}
+  {{- $licenceAttr := "" -}}
   {{- $licenceURL := "" -}}
   {{- if $valid -}}
     {{- $linkResult := partial "content/url.html" (dict
-      "name" "page annotation" "parameter" "upstream_link" "position" $path
+      "page" $page "name" "page annotation" "parameter" "upstream_link" "position" $path
       "value" $link "kind" "web") -}}
     {{- $noticeResult := partial "content/url.html" (dict
-      "name" "page annotation" "parameter" "upstream_notice" "position" $path
-      "value" $notice "kind" "web") -}}
+      "page" $page "name" "page annotation" "parameter" "upstream_notice" "position" $path
+      "value" $notice "kind" "web" "root" true) -}}
     {{- $licenceResult := partial "content/url.html" (dict
-      "name" "page annotation" "parameter" "upstream_license URL" "position" $path
+      "page" $page "name" "page annotation" "parameter" "upstream_license URL" "position" $path
       "value" (index $licence "url") "kind" "web") -}}
     {{- if and $linkResult.valid $noticeResult.valid $licenceResult.valid -}}
       {{- $link = $linkResult.href -}}
-      {{- if or $noticeResult.external (hasPrefix $notice "#") (hasPrefix $notice "?") -}}
-        {{- $notice = $noticeResult.href -}}
-      {{- else -}}
-        {{- $notice = strings.TrimPrefix "/" $noticeResult.raw | relLangURL -}}
-      {{- end -}}
+      {{- $notice = $noticeResult.href -}}
+      {{- $noticeAttr = $noticeResult.linkAttr -}}
+      {{- $licenceAttr = $licenceResult.linkAttr -}}
+      {{- $workAttr = $linkResult.linkAttr -}}
       {{- $licenceURL = $licenceResult.href -}}
     {{- else -}}
       {{- $valid = false -}}
@@ -119,13 +121,13 @@
          material was changed, and the verb carries it. Unmodified material is
          credited; modified material is adapted, and the credit gains a second
          link to the change history that stands as the record of what changed. */ -}}
-  {{- $work := printf `<a href="%s" target="_blank" rel="noopener">%s</a>` ($link | htmlEscape) (index $fields "name" | htmlEscape) -}}
+  {{- $work := printf `<a href="%s"%s target="_blank" rel="noopener">%s</a>` ($link | htmlEscape) $workAttr (index $fields "name" | htmlEscape) -}}
   {{- with index $fields "ref" }}{{ $work = printf "%s (%s)" $work (. | htmlEscape) }}{{ end -}}
   {{- $context := dict
     "work" $work
     "copyright" (index $fields "copyright" | htmlEscape)
-    "license" (printf `<a href="%s" target="_blank" rel="noopener">%s</a>` ($licenceURL | htmlEscape) (index $licence "name" | htmlEscape))
-    "notice" (printf `<a href="%s">%s</a>` ($notice | htmlEscape) (T "post_upstream_notice")) -}}
+    "license" (printf `<a href="%s"%s target="_blank" rel="noopener">%s</a>` ($licenceURL | htmlEscape) $licenceAttr (index $licence "name" | htmlEscape))
+    "notice" (printf `<a href="%s"%s>%s</a>` ($notice | htmlEscape) $noticeAttr (T "post_upstream_notice")) -}}
   {{- $key := "post_upstream" -}}
   {{- if $modified -}}
     {{- $key = "post_upstream_adapted_plain" -}}
@@ -150,7 +152,7 @@
   {{- $authority = false -}}
 {{- else if eq $authorityType "string" -}}
   {{- $languageCodes := slice -}}
-  {{- range hugo.Sites }}{{ $languageCodes = $languageCodes | append .Language.Lang }}{{ end -}}
+  {{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" }}{{ $languageCodes = $languageCodes | append .Language.Lang }}{{ end -}}
   {{- $languageCodes = uniq $languageCodes -}}
   {{- $authority = partial "validate.html" (dict
     "value" $authority "kind" "enum" "allowed" $languageCodes "fallback" ""
@@ -159,7 +161,7 @@
 {{- if and (eq (printf "%T" $authority) "string") (ne $page.Language.Lang $authority) $page.File (strings.TrimSpace $page.RawContent) -}}
   {{- $original := "" -}}
   {{- range $page.AllTranslations -}}
-    {{- if eq .Language.Lang $authority }}{{ $original = .RelPermalink }}{{ end -}}
+    {{- if eq .Language.Lang $authority }}{{ $original = cond (eq .Site.BaseURL $page.Site.BaseURL) .RelPermalink .Permalink }}{{ end -}}
   {{- end -}}
   {{- with $original -}}
     {{- $items = $items | append (dict

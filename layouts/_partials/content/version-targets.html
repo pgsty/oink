@@ -1,0 +1,29 @@
+{{- /* One ordered menu for desktop, mobile, keyboard and the palette. */ -}}
+{{- $page := . -}}
+{{- $site := .Site -}}
+{{- $identity := partialCached "content/version-identity.html" $page $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $entries := slice -}}
+{{- if $identity.native -}}
+  {{- $pages := dict -}}
+  {{- range .Rotate "version" }}{{ $pages = merge $pages (dict .Site.Version.Name .) }}{{ end -}}
+  {{- range partialCached "content/site-peers.html" (dict "site" $site "dimension" "version") $site.Language.Lang $site.Version.Name $site.Role.Name "version" -}}
+    {{- $name := .Version.Name -}}
+    {{- $peer := index $pages $name -}}
+    {{- $target := $peer | default .Home -}}
+    {{- $entries = $entries | append (dict "version" $name "name" $name "href" $target.RelPermalink
+      "active" (eq $identity.name $name) "home" (not $peer) "latest" .Version.IsDefault) -}}
+  {{- end -}}
+{{- end -}}
+{{- $base := strings.TrimSuffix "/" $site.BaseURL -}}
+{{- range $page.Site.Params.versions -}}
+  {{- if eq .name "---" -}}
+    {{- if .url }}{{ warnf "version menu %q: a separator must not carry a URL" ($page.Site.Params.version_menu | default "Version") }}{{ end -}}
+    {{- $entries = $entries | append (dict "separator" true) -}}
+  {{- else -}}
+    {{- $href := partial "content/version-url.html" (dict "page" $page "entry" . "native" $identity.native) -}}
+    {{- $active := and (not $identity.native) (or (eq .version $identity.name) (eq $base (strings.TrimSuffix "/" (.url | default "")))) -}}
+    {{- $entries = $entries | append (dict "version" .version "name" (.name | default .version) "href" $href
+      "active" $active "kind" (.kind | default (cond .url "" "text"))) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $entries -}}

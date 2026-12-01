@@ -53,6 +53,7 @@ default language's llms.txt even though Hugo publishes one per language. */ -}}
 {{/* Page content ------------------------------------------------------ */ -}}
 
 {{ $body := .RenderShortcodes | strings.TrimSpace -}}
+{{ $body = partial "content/markdown-links.html" (dict "page" . "body" $body) -}}
 {{ if .IsHome -}}
   {{ with partial "landing/text.html" (dict "page" . "data" (partial "landing/home-data.html" .) "presetTilesOnly" true) -}}
     {{ $body = printf "%s\n\n%s" $body . | strings.TrimSpace -}}

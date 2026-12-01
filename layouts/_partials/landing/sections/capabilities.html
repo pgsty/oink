@@ -7,14 +7,14 @@
   <div class="td-site-container">
     {{- partial "landing/heading.html" (dict "page" $page "data" $data "id" $id) }}
     {{- range $index, $module := $data.items }}{{- $scope := printf "%s-item-%v" $scope $index -}}
-    {{- $url := partial "landing/url.html" (dict "page" $page "value" ($module.url | default $module.href)) }}
+    {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" ($module.url | default $module.href)) }}
     <article class="td-landing-module{{ if eq (mod $index 2) 1 }} td-landing-module--reverse{{ end }}">
       <div class="td-landing-module__copy">
         {{- with $module.ref }}<p class="td-landing-module__ref">{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-capabilities-field-1" $scope) "value" .) }}</p>{{ end }}
         <h3>
-          {{- if $url }}<a href="{{ $url }}"{{ if $module.external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ end -}}
+          {{- if (and $url $url.href) }}<a href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if $module.external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ end -}}
           {{- partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-capabilities-field-2" $scope) "value" ($module.title | default $module.name)) -}}
-          {{- if $url }}</a>{{ end -}}
+          {{- if (and $url $url.href) }}</a>{{ end -}}
         </h3>
         {{- with $module.motto }}<p class="td-landing-module__motto">◇ {{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-capabilities-field-3" $scope) "value" .) }}</p>{{ end }}
         {{- with $module.bullets }}
@@ -97,12 +97,12 @@
            style="--td-component-columns: {{ $columns }}"
            {{- if $boardInteractive }} role="{{ $boardRole }}" aria-label="{{ .aria_label | default $module.title }}"{{ else }} aria-hidden="true"{{ end }}>
         {{- range .items }}
-          {{- $itemURL := partial "landing/url.html" (dict "page" $page "value" (.url | default .href)) }}
+          {{- $itemURL := partial "landing/url.html" (dict "details" true "page" $page "value" (.url | default .href)) }}
           {{- $itemPreset := lower (strings.TrimSpace (printf "%v" (.preset | default ""))) }}
           {{- if and $interactive $presetConfig.menu $itemPreset (in $presetConfig.offered $itemPreset) }}
         <button type="button" data-td-preset-select="{{ $itemPreset }}" aria-pressed="{{ cond (eq $itemPreset $presetConfig.preset) "true" "false" }}"><i class="{{ .icon }}" aria-hidden="true"></i><b>{{ .title }}</b>{{ with .detail }}<small>{{ . }}</small>{{ end }}</button>
-          {{- else if $itemURL }}
-        <a href="{{ $itemURL }}"{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}><i class="{{ .icon }}" aria-hidden="true"></i><b>{{ .title }}</b>{{ with .detail }}<small>{{ . }}</small>{{ end }}</a>
+          {{- else if (and $itemURL $itemURL.href) }}
+        <a href="{{ $itemURL.href }}"{{ with $itemURL.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}><i class="{{ .icon }}" aria-hidden="true"></i><b>{{ .title }}</b>{{ with .detail }}<small>{{ . }}</small>{{ end }}</a>
           {{- else }}
         <span><i class="{{ .icon }}" aria-hidden="true"></i><b>{{ .title }}</b>{{ with .detail }}<small>{{ . }}</small>{{ end }}</span>
           {{- end }}

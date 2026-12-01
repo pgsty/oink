@@ -3,7 +3,6 @@
 {{- $dropup := .dropup | default false -}}
 {{- $iconOnly := .iconOnly | default false -}}
 {{- $menuName := $page.Site.Params.version_menu | default "Version" -}}
-{{- $baseURL := strings.TrimSuffix "/" $page.Site.BaseURL -}}
 
 <div class="td-version-menu{{ if $dropup }} td-version-menu--up{{ end }}{{ if $iconOnly }} td-version-menu--icon-only{{ end }}" data-td-version-menu data-td-nav-hover>
   <button class="td-version-menu__title" type="button" data-td-nav-hover-trigger data-td-nav-hover-open
@@ -14,26 +13,16 @@
     {{- end }}
   </button>
   <ul class="td-version-menu__list">
-    {{- range $page.Site.Params.versions -}}
-      {{- $isSeparator := eq .name "---" -}}
+    {{- range partialCached "content/version-targets.html" $page $page.Site.BaseURL $page.Site.Version.Name $page.Site.Role.Name $page.RelPermalink -}}
       <li>
-        {{- if $isSeparator -}}
-          {{- if .url }}{{ warnf "version menu %q: a separator must not carry a URL" $menuName }}{{ end -}}
+        {{- if .separator -}}
           <hr class="dropdown-divider">
-        {{- else -}}
-          {{- $url := strings.TrimSuffix "/" (.url | default "") -}}
-          {{- $isActive := or (eq .version $page.Site.Params.version) (eq $baseURL $url) -}}
-          {{- $isDisabled := not $url -}}
-          {{- $name := .name | default .version -}}
-          {{- $kind := .kind | default (cond $isDisabled "text" "") -}}
-          {{- $href := partial "content/version-url.html" (dict "page" $page "entry" .) -}}
-          {{- if $href }}
-          <a class="dropdown-item{{ if $isActive }} active{{ end }}{{ with $kind }} dropdown-item-{{ . }}{{ end }}"
-            {{- if $isActive }} aria-current="page"{{ end }}
-            href="{{ $href }}">{{ $name | markdownify }}</a>
-          {{- else }}
-          <span class="dropdown-item disabled{{ with $kind }} dropdown-item-{{ . }}{{ end }}">{{ $name | markdownify }}</span>
-          {{- end -}}
+        {{- else if .href }}
+          <a class="dropdown-item{{ if .active }} active{{ end }}{{ with .kind }} dropdown-item-{{ . }}{{ end }}"
+            {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-version-home{{ end }}
+            href="{{ .href }}">{{ .name | markdownify }}</a>
+        {{- else }}
+          <span class="dropdown-item disabled{{ with .kind }} dropdown-item-{{ . }}{{ end }}">{{ .name | markdownify }}</span>
         {{- end -}}
       </li>
     {{- end }}

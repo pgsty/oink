@@ -265,6 +265,9 @@
     },
     "upstream_source": {
       "description": "Front matter key read by the theme's templates."
+    },
+    "version_status": {
+      "description": "Front matter key read by the theme's templates."
     }
   }
 }

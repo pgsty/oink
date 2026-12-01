@@ -1,0 +1,3 @@
+{{- $link := partial "content/site-link.html" (dict "page" .PageInner "value" .Destination) -}}
+<a href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /* Trim trailing inline whitespace. */ -}}

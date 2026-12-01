@@ -215,6 +215,7 @@ ui_download_channels: "下載管道"
 ui_download_unpublished: 待發布
 
 # Version banner
+version_banner_reading: "你正在閱讀 {{ .Version }} 版文件。最新版本為 {{ .Latest }}。"
 version_banner_archived: "說明文件 {{ .Version }} 版本已不再積極維護，你目前瀏覽的是一份封存快照。"
 version_banner_latest: 最新說明文件請參閱 {{ .Link }}。
 version_banner_latest_link: 最新版本

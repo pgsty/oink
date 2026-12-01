@@ -1,0 +1,14 @@
+{{- /* The slow path of site-link uses this table once per site. Roles are
+       isolated even when two sites share a language and version. */ -}}
+{{- $sites := dict -}}
+{{- $languages := dict -}}
+{{- $versions := dict -}}
+{{- $default := "" -}}
+{{- range where hugo.Sites "Role.Name" .Role.Name -}}
+  {{- $sites = merge $sites (dict (printf "%s|%s" .Version.Name .Language.Lang) .) -}}
+  {{- $languages = merge $languages (dict .Language.Lang true) -}}
+  {{- $versions = merge $versions (dict .Version.Name true) -}}
+  {{- if .Version.IsDefault }}{{ $default = .Version.Name }}{{ end -}}
+{{- end -}}
+{{- return (dict "sites" $sites "languages" $languages "versions" $versions "default" $default
+  "basePath" (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path)) -}}

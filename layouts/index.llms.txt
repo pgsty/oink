@@ -47,17 +47,19 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
     {{ end -}}
     {{ $description = .Description | strings.TrimSpace | replaceRE `\s+` " " -}}
   {{ else -}}
-    {{ $parsedEntry := try (urls.Parse .URL) -}}
+    {{ $value := or .PageRef .URL -}}
+    {{ $parsedEntry := try (urls.Parse $value) -}}
     {{ if $parsedEntry.Err -}}
       {{ $onSite = false -}}
     {{ else -}}
       {{ $u := $parsedEntry.Value -}}
-      {{ if or (and $u.Scheme (not (in (slice "http" "https") $u.Scheme))) (hasPrefix .URL "#") -}}
+      {{ if or (and $u.Scheme (not (in (slice "http" "https") $u.Scheme))) (hasPrefix $value "#") -}}
         {{ $onSite = false -}}
       {{ else if and $u.Host (ne $u.Host $siteHost) -}}
         {{ $onSite = false -}}
       {{ else -}}
-        {{ $url = cond (ne $u.Host "") .URL (strings.TrimPrefix "/" .URL | absLangURL) -}}
+        {{ $link := partial "content/menu-link.html" (dict "page" $ "entry" .) -}}
+        {{ $url = ((urls.Parse $.Site.BaseURL).ResolveReference (urls.Parse $link.href)).String -}}
       {{ end -}}
     {{ end -}}
   {{ end -}}
@@ -116,19 +118,34 @@ nothing here. */ -}}
 
 {{/* Multilingual sites ------------------------------------------------------- */ -}}
 
-{{ if gt (len hugo.Sites) 1 -}}
+{{ $languages := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{ if gt (len $languages) 1 -}}
   {{ "\n" -}}
 
   ## Site locales
 
   {{- "\n\n" -}}
-  {{ range hugo.Sites -}}
+  {{ range $languages -}}
     {{ $home := .Home -}}
     {{ $url := $home.Permalink -}}
     {{ with $home.OutputFormats.Get "markdown" -}}
       {{ $url = .Permalink -}}
     {{ end -}}
     - [{{ template "llms-label" ($home.Language.Label | default $home.Language.Lang) }}]({{ partial "content/markdown-url.html" $url }}) {{- "\n" -}}
+  {{ end -}}
+{{ end -}}
+
+{{ $versions := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "version") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "version" -}}
+{{ if gt (len $versions) 1 -}}
+  {{ "\n" -}}
+
+  ## Site versions
+
+  {{- "\n\n" -}}
+  {{ range $versions -}}
+    {{ $url := .Home.Permalink -}}
+    {{ with .Home.OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+    - [{{ template "llms-label" .Version.Name }}]({{ partial "content/markdown-url.html" $url }}) {{- "\n" -}}
   {{ end -}}
 {{ end -}}
 

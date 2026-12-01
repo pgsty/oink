@@ -35,7 +35,7 @@
 {{- $link := false -}}
 {{- if and .IsNamedParams (isset .Params "link") -}}
   {{- $link = partial "content/url.html" (dict
-    "name" .Name "parameter" "link" "position" .Position "value" (.Get "link")
+    "page" .Page "name" .Name "parameter" "link" "position" .Position "value" (.Get "link")
   ) -}}
 {{- end -}}
 {{- $outputFormat := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
@@ -50,7 +50,7 @@
 {{- else -}}
   {{- $class := printf "td-badge td-badge--%s" $tone -}}
   {{- if and $link $link.valid -}}
-<a class="{{ $class }}" href="{{ $link.href }}">{{ $badgeText }}</a>
+<a class="{{ $class }}" href="{{ $link.href }}"{{ with $link.linkAttr }}{{ . }}{{ end }}>{{ $badgeText }}</a>
   {{- else -}}
 <span class="{{ $class }}">{{ $badgeText }}</span>
   {{- end -}}

@@ -14,6 +14,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 - Single-key shortcuts yield to open shadow-root text fields. In comparison
   panes the close shortcut also works on radios and range sliders.
+- Site-owned bundles that concatenate `keyboard-nav.js` or `command-palette.js`
+  add `js/shortcut-input.js` before them. A bundle without it still loads, logs
+  one console warning per file and leaves single-key shortcuts off.
 - Book publication resolves percent-encoded deployment prefixes in both
   formats and reports invalid page records and missing base URL hosts.
 - Migration checks explicit file selections for a Markdown suffix, checks

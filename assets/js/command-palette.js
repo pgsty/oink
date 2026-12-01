@@ -10,7 +10,17 @@
   // Typing this prefix, or pressing "\\" outside a field, restricts the
   // palette to commands. "/" opens the full search surface.
   var COMMAND_PREFIX = '>';
-  var isTypingTarget = global.OinkIsTypingTarget || require('./shortcut-input.js');
+  // Bundles load js/shortcut-input.js first. A site-owned bundle without it
+  // still loads with "/" and "\\" off; Cmd/Ctrl+K keeps opening the palette.
+  var isTypingTarget = global.OinkIsTypingTarget ||
+    (typeof module === 'object' && typeof require === 'function'
+      ? require('./shortcut-input.js')
+      : missingInputGuard());
+
+  function missingInputGuard() {
+    if (global.console) global.console.warn('OINK palette: load js/shortcut-input.js before js/command-palette.js; single-key shortcuts are off.');
+    return function () { return true; };
+  }
 
   var extensions = new Map();
   var extensionsChanged = function () {};

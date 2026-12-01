@@ -36,7 +36,17 @@
   var WIDTH_STEP = 100; // px per - or = press
   var WIDTH_MIN = 600; // px: narrower than this stops being a reading column
 
-  var isTypingTarget = global.OinkIsTypingTarget || require('./shortcut-input.js');
+  // Bundles load js/shortcut-input.js first. A site-owned bundle without it
+  // still loads, but treats every key as typed text, so no bare key binds.
+  var isTypingTarget = global.OinkIsTypingTarget ||
+    (typeof module === 'object' && typeof require === 'function'
+      ? require('./shortcut-input.js')
+      : missingInputGuard());
+
+  function missingInputGuard() {
+    if (global.console) global.console.warn('OINK keyboard: load js/shortcut-input.js before js/keyboard-nav.js; single-key shortcuts are off.');
+    return function () { return true; };
+  }
 
   // Interactive widgets that own their own arrow / +/- / single-key controls
   // (an embedded Leaflet map, a native audio or video player, the theme's

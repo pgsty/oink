@@ -10,8 +10,7 @@
       <div class="td-landing-codeplate__head"><span><i></i><i></i><i></i></span><b>{{ $data.title | default $data.aria_label }}</b></div>
       {{- if $hasCode }}
         {{- $code := strings.TrimRight "\r\n" (printf "%v" $data.code) -}}{{- if not $code }}{{ warnf "%s: code-plate.code must not be empty; rendering an empty plate" $page.Path }}{{ end -}}
-        {{- $lang := strings.TrimSpace (printf "%v" ($data.lang | default "text")) -}}
-        {{- transform.Highlight $code $lang (dict "noClasses" false) -}}
+        {{- partial "landing/highlight-code.html" (dict "code" $code "data" $data "interactive" $interactive "position" (printf "%s: code-plate" $page.Path)) -}}
       {{- else }}<pre{{ if $interactive }} tabindex="0"{{ end }}><code>{{ partial "landing/code-lines.html" (dict "lines" $data.lines "position" (printf "%s: code-plate" $page.Path)) }}</code></pre>{{ end -}}
     </div>
   </div>

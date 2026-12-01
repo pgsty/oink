@@ -30,10 +30,21 @@
         {{- if not (in (slice "code" "shell" "components" "image" "card") $visualType) -}}
           {{- warnf "%s: capabilities item %d has unsupported visual.type %q; dropping the visual" $page.Path (add $index 1) $visualType -}}
         {{- end -}}
-        {{- if eq $visualType "code" }}
+        {{- $hasCode := isset . "code" -}}{{- $hasLines := isset . "lines" -}}
+        {{- if and (eq $visualType "code") (eq $hasCode $hasLines) -}}
+          {{- warnf "%s: capabilities item %d code visual requires exactly one of code or lines; dropping the visual" $page.Path (add $index 1) -}}
+        {{- else if and (eq $visualType "code") $hasCode (ne (printf "%T" .code) "string") -}}
+          {{- warnf "%s: capabilities item %d visual.code must be a string; dropping the visual" $page.Path (add $index 1) -}}
+        {{- else if and (eq $visualType "code") $hasCode (not (strings.TrimSpace .code)) -}}
+          {{- warnf "%s: capabilities item %d visual.code must not be blank; dropping the visual" $page.Path (add $index 1) -}}
+        {{- else if eq $visualType "code" }}
       <div class="td-landing-codeplate" data-bs-theme="dark" aria-label="{{ .aria_label | default .title }}">
         <div class="td-landing-codeplate__head"><span><i></i><i></i><i></i></span><b>{{ .title }}</b></div>
+        {{- if $hasCode }}
+          {{- partial "landing/highlight-code.html" (dict "code" .code "data" . "interactive" $interactive "position" (printf "%s: capabilities item %d visual" $page.Path (add $index 1))) -}}
+        {{- else }}
         <pre{{ if $interactive }} tabindex="0"{{ end }}><code>{{ partial "landing/code-lines.html" (dict "lines" .lines "position" (printf "%s: capabilities item %d visual" $page.Path (add $index 1))) }}</code></pre>
+        {{- end }}
       </div>
         {{- else if eq $visualType "shell" }}
       <div class="td-landing-shell-demo" aria-hidden="true">

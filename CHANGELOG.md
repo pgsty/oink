@@ -6,6 +6,16 @@ sites keep the `github.com/pgsty/oink` module path instead of moving to a
 `/v2` path. Version 1.6.0 retired several in this way, and 1.8.0 replaces
 the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
+## Unreleased
+
+### Added
+
+- **Highlighted `capabilities` code visuals.** A `visual.type: code` panel
+  takes `code` and `lang` as `code-plate` does, and Chroma highlights it.
+  `lines` keeps its per-line prefix colours. Conflicting inputs and missing,
+  blank or non-string source warn and drop the visual. Print shows the source
+  as plain text. Custom shells get the dark syntax palette in the Landing stylesheet.
+
 ## [1.8.0] — 2026-11-28
 
 Paper looks as it did in 1.6.0 again. Its 1.7.0 refresh grows into a preset

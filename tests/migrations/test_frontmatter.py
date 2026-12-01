@@ -6,6 +6,7 @@ non-YAML findings, idempotency, and the dry-run-first CLI.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -933,6 +934,28 @@ class FrontMatterCase(unittest.TestCase):
 
 
 class FrontMatterCliCase(unittest.TestCase):
+    def test_report_rejects_distinct_sites_with_the_same_output_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, second = root / "a/site", root / "b/site"
+            for site in (first, second):
+                (site / "content").mkdir(parents=True)
+                (site / "content/page.md").write_text("Page\n")
+            reports = [root / "report.json", root / "report.md"]
+            for report in reports:
+                report.write_text("previous report\n")
+            command = [sys.executable, str(CLI), "report", "--json", reports[0], "--md", reports[1], "--sites"]
+            result = subprocess.run([*command, first, second], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(str(first.resolve()), result.stderr)
+            self.assertIn(str(second.resolve()), result.stderr)
+            self.assertTrue(all(p.read_text() == "previous report\n" for p in reports))
+            alias = root / "alias"
+            alias.symlink_to(first, target_is_directory=True)
+            result = subprocess.run([*command, first, alias], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(list(json.loads(reports[0].read_text())["sites"]), ["site"])
+
     def test_report_import_does_not_load_command_line(self):
         result = subprocess.run(
             [sys.executable, "-c", "import sys; import oink06.report; assert 'oink06.cli' not in sys.modules"],

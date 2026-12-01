@@ -161,9 +161,16 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def cmd_report(args: argparse.Namespace) -> int:
     sites = {}
+    names = {}
     target_errors = []
     for path in args.sites:
         site = path.resolve()
+        if site in sites:
+            continue
+        if site.name in names:
+            target_errors.append(f"report sites share the name {site.name!r}: {names[site.name]} and {site}")
+            continue
+        names[site.name] = site
         sites[site], errors = scan_files(site)
         target_errors.extend(errors)
     if target_errors:

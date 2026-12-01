@@ -20,6 +20,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   checkers reject unsupported BookManifest versions before inspecting the book.
 - Migration checks explicit file selections for a Markdown suffix, checks
   discovered files against the site boundary, and deduplicates overlapping paths.
+  Multi-site reports reject distinct sites with the same directory name before
+  replacing an existing report.
 - Gallery and FileTree migration converts only the marked list, including a
   child list separated from its parent by a blank line. Ambiguous blocks and
   indented code stay in place with a finding identifying the marker.

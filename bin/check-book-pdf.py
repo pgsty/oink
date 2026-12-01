@@ -31,8 +31,6 @@ def main() -> int:
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         pages = manifest_pages(manifest, epub=False)
-        if manifest.get("schemaVersion") != 1:
-            errors.append("BookManifest schemaVersion/pages are invalid")
     except (OSError, ValueError) as error:
         print(f"PDF validation failed: cannot read BookManifest: {error}", file=sys.stderr)
         return 1

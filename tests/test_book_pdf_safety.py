@@ -91,6 +91,22 @@ class PublicationSafety(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "absolute HTTP"):
             pdf.load_manifest(self.manifest, epub=False)
 
+    def test_book_tools_require_a_supported_manifest_version(self):
+        manifest = json.loads(self.manifest.read_text())
+        for version in (2, True, None):
+            for fmt in ("epub", "pdf"):
+                with self.subTest(version=version, fmt=fmt):
+                    manifest["schemaVersion"] = version
+                    self.manifest.write_text(json.dumps(manifest))
+                    with self.assertRaisesRegex(ValueError, "schemaVersion"):
+                        pdf.load_manifest(self.manifest, epub=(fmt == "epub"))
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / f"bin/check-book-{fmt}.py"), self.root / f"book.{fmt}",
+                         "--manifest", self.manifest], capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("BookManifest schemaVersion must be 1", result.stderr)
+
     def test_epub_packager_and_checker_agree_on_page_fields(self):
         manifest = json.loads(self.manifest.read_text())
         for field, value in (("path", None), ("path", " "), ("aggregateId", ["chapter"]),

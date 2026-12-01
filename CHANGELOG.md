@@ -16,7 +16,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   bundles keep the same keyboard and Command Palette script members.
 - EPUB and PDF resolve deployment prefixes containing spaces or Unicode text
   and report invalid page records and missing base URL hosts. EPUB keeps
-  literal percent escapes in local filenames when embedding media.
+  literal percent escapes in local filenames when embedding media. Both artifact
+  checkers reject unsupported BookManifest versions before inspecting the book.
 - Migration checks explicit file selections for a Markdown suffix, checks
   discovered files against the site boundary, and deduplicates overlapping paths.
 - Gallery and FileTree migration converts only the marked list, including a

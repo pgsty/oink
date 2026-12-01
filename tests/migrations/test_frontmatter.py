@@ -1012,6 +1012,38 @@ class FrontMatterCliCase(unittest.TestCase):
             self.assertIn("feedback: false", page.read_text())
             self.assertEqual(config.read_text(), original)
 
+    def test_paths_narrow_the_configured_content_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "site"
+            content, assets = site / "docs", site / "assets"
+            content.mkdir(parents=True)
+            assets.mkdir()
+            (site / "hugo.toml").write_text('contentDir = "docs"\n')
+            original = "---\nhide_feedback: true\n---\nBody\n"
+            page, asset = content / "page.md", assets / "guide.md"
+            for path in (page, asset):
+                path.write_text(original)
+            commands = [sys.executable, str(CLI), "migrate", "--site", site, "--write", "--paths"]
+            for selection in ("assets", "assets/guide.md", "."):
+                with self.subTest(selection=selection):
+                    result = subprocess.run([*commands, "docs/page.md", selection], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2, result.stdout)
+                    self.assertIn("outside the content directory", result.stderr)
+                    self.assertEqual(page.read_text(), original)
+                    self.assertEqual(asset.read_text(), original)
+            link = content / "linked.md"
+            link.symlink_to(asset)
+            for command in (["check", "--site", site], ["report", "--sites", site],
+                            ["migrate", "--site", site, "--write"]):
+                result = subprocess.run([sys.executable, str(CLI), *command], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(page.read_text(), original)
+            result = subprocess.run([*commands, "docs/page.md"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("feedback: false", page.read_text())
+            self.assertEqual(asset.read_text(), original)
+
     def test_discovered_markdown_must_resolve_within_the_site(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp) / "site"

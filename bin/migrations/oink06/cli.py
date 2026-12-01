@@ -203,7 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
     migrate = sub.add_parser("migrate", help="rewrite one site (dry-run unless --write)")
     migrate.add_argument("--site", type=Path, required=True)
     migrate.add_argument("--only", help="comma-separated transformation keys")
-    migrate.add_argument("--paths", nargs="*", help="files/dirs relative to the site (default: content)")
+    paths_help = "site-relative files or directories within the configured content directory"
+    migrate.add_argument("--paths", nargs="*", help=paths_help)
     migrate.add_argument("--write", action="store_true")
     migrate.add_argument("--json", type=Path)
     migrate.add_argument("--quiet", action="store_true", help="suppress diffs")
@@ -212,7 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = sub.add_parser("check", help="scan for residual legacy syntax (exit 1 if any)")
     check.add_argument("--site", type=Path, required=True)
-    check.add_argument("--paths", nargs="*")
+    check.add_argument("--paths", nargs="*", help=paths_help)
     check.set_defaults(func=cmd_check)
 
     report = sub.add_parser("report", help="read-only inventory over many sites")

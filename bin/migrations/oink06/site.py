@@ -44,12 +44,19 @@ def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], 
     """Select each Markdown source once and report target errors before writing."""
     if not site.is_dir():
         return [], [f"site directory not found: {site}"]
-    roots = [site / p for p in paths] if paths else [site / content_dir(site)]
+    content = site / content_dir(site)
+    content_root = content.resolve()
+    if not content_root.is_relative_to(site):
+        return [], [f"scan target is outside the site: {content}"]
+    roots = [site / p for p in paths] if paths else [content]
     files: set[Path] = set()
     errors = []
     for root in roots:
-        if not root.is_relative_to(site) or not root.resolve().is_relative_to(site):
+        resolved = root.resolve()
+        if not root.is_relative_to(site) or not resolved.is_relative_to(site):
             errors.append(f"scan target is outside the site: {root}")
+        elif not resolved.is_relative_to(content_root):
+            errors.append(f"scan target is outside the content directory {content_root}: {root}")
         elif root.is_dir():
             for dirpath, dirnames, filenames in os.walk(root):
                 dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
@@ -65,8 +72,11 @@ def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], 
     selected = {}
     for path in sorted(files):
         entry = path.parent.resolve() / path.name
-        if not entry.is_relative_to(site) or not entry.resolve().is_relative_to(site):
+        resolved = entry.resolve()
+        if not entry.is_relative_to(site) or not resolved.is_relative_to(site):
             errors.append(f"scan target is outside the site: {path}")
+        elif not entry.is_relative_to(content_root) or not resolved.is_relative_to(content_root):
+            errors.append(f"scan target is outside the content directory {content_root}: {path}")
         else:
             selected.setdefault(entry, path)
     if not errors and not selected:

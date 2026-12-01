@@ -17,8 +17,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 - Site-owned bundles that concatenate `keyboard-nav.js` or `command-palette.js`
   add `js/shortcut-input.js` before them. A bundle without it still loads, logs
   one console warning per file and leaves single-key shortcuts off.
-- Book publication resolves percent-encoded deployment prefixes in both
-  formats and reports invalid page records and missing base URL hosts.
+- EPUB and PDF resolve deployment prefixes containing spaces or Unicode text
+  and report invalid page records and missing base URL hosts. EPUB keeps
+  literal percent escapes in local filenames when embedding media.
 - Migration checks explicit file selections for a Markdown suffix, checks
   discovered files against the site boundary, and deduplicates overlapping paths.
 - Gallery and FileTree migration leaves ambiguous list boundaries and indented

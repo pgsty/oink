@@ -15,6 +15,7 @@ from threading import Thread
 import unittest
 from urllib.error import HTTPError
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "bin"))
@@ -104,6 +105,37 @@ class PublicationSafety(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(field, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+    @unittest.skipUnless(shutil.which("pandoc"), "install Pandoc for the EPUB media probe")
+    def test_epub_distinguishes_literal_percent_escape_from_space(self):
+        fixtures = ROOT / "tests/site"
+        literal = (fixtures / "assets/media/content-primitives-global.png").read_bytes()
+        space = (fixtures / "content/fixtures/media-primitives/page.png").read_bytes()
+        self.assertNotEqual(literal, space)
+        (self.public / "literal%20code.png").write_bytes(literal)
+        (self.public / "literal code.png").write_bytes(space)
+        metadata = self.root / "metadata.yaml"
+        metadata.write_text("title: Image probe\nlang: en\n")
+
+        for url, expected, other in (
+            ("literal%2520code.png", literal, space),
+            ("literal%20code.png", space, literal),
+        ):
+            with self.subTest(url=url):
+                self.document.write_text(
+                    f'<main id="td-main-content"><h1>Chapter</h1><img src="/{url}" alt="Probe"></main>'
+                )
+                output = self.root / f"{url}.epub"
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "bin/book-epub.py"), "--manifest", self.manifest,
+                     "--public", self.public, "--metadata", metadata, "--output", output],
+                    capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                with ZipFile(output) as archive:
+                    members = {archive.read(name) for name in archive.namelist()}
+                self.assertTrue(expected in members, f"EPUB is missing the image requested by {url}")
+                self.assertFalse(other in members, f"EPUB included the other image for {url}")
 
     def test_refresh_is_rejected_even_with_remote_opt_in(self):
         for attributes in ('http-equiv="REFRESH"', 'http-equiv="refresh" http-equiv="ignored"'):

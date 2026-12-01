@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from book_publication import REMOTE_MEDIA_TAGS, fail, load_manifest, public_file
 
@@ -153,7 +153,7 @@ class BookHTML(HTMLParser):
         candidate = public_file(self.public, resource_url, self.base_path)
         if not candidate.is_file():
             fail(f"local publication resource is missing: {value} -> {candidate}")
-        return candidate.relative_to(self.public).as_posix()
+        return quote(candidate.relative_to(self.public).as_posix(), safe="/")
 
     @staticmethod
     def _attrs(attrs: list[tuple[str, str | None]]) -> tuple[dict[str, str | None], set[str]]:

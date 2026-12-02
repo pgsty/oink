@@ -8,15 +8,29 @@
     {{- $policy = dict -}}
   {{- end -}}
   {{- $mode := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
-  {{- /* Hugo logs a message once, so name the page that holds the link. A
-         site that has one version, language or role does not name it. */ -}}
+  {{- /* Hugo logs a message once. Site Markdown and configured links are
+         rendered inside every page, so a page is named only when its own
+         source links to the destination, and a configured link names its
+         setting. A site that has one version, language or role does not
+         name it. */ -}}
   {{- $where := .where -}}
-  {{- if not $where }}{{ $where = .page.Path }}{{ with .page.File }}{{ $where = .Path }}{{ end }}{{ end -}}
+  {{- if not $where -}}
+    {{- $source := .page.RawContent -}}
+    {{- $authored := false -}}
+    {{- range slice (print "(" .value) (print "<" .value ">") (print `"` .value `"`) (print "'" .value "'") (print ": " .value) -}}
+      {{- if strings.Contains $source . }}{{ $authored = true }}{{ end -}}
+    {{- end -}}
+    {{- if $authored -}}
+      {{- $where = .page.Path -}}
+      {{- with .page.File }}{{ $where = .Path }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
   {{- $scope := slice -}}
   {{- if $native }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
   {{- if gt (len $index.languages) 1 }}{{ $scope = $scope | append $site.Language.Lang }}{{ end -}}
   {{- if not $site.Role.IsDefault }}{{ $scope = $scope | append $site.Role.Name }}{{ end -}}
-  {{- $message := printf "unresolved site link %q in %s" .value $where -}}
+  {{- $message := printf "unresolved site link %q" (.shown | default .value) -}}
+  {{- with $where }}{{ $message = printf "%s in %s" $message . }}{{ end -}}
   {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
   {{- if eq $mode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $mode "warn" }}{{ warnf "%s" $message }}{{ end -}}
 {{- end -}}

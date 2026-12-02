@@ -4,8 +4,8 @@
 {{- $body := .body -}}
 {{- $page := .page -}}
 {{- $inline := `(!\[(?:\\.|[^\]\\])*)?\]\(\s*(?:<([^>]+)>|((?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\]|\([^()]*\))*\))+))(?:[ \t]+(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\([^)]*\)))?[ \t]*\)` -}}
-{{- /* A reference definition, never a footnote. */ -}}
-{{- $definition := `(?m)^( {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*)(?:<([^>\n]+)>|([^\s<]\S*))` -}}
+{{- /* A reference definition inside any quote or list item, never a footnote. */ -}}
+{{- $definition := `(?m)^((?:[ \t]*>)*[ \t]*\[([^\]^\n][^\]\n]*)\]:[ \t]*)(?:<([^>\n]+)>|([^\s<]\S*))` -}}
 {{- $links := slice -}}
 {{- if strings.Contains $body "](" }}{{ $links = findRESubmatch $inline $body }}{{ end -}}
 {{- $definitions := slice -}}
@@ -20,11 +20,16 @@
 {{- end -}}
 {{- if not $changed -}}
   {{- range $definitions -}}
-    {{- $dest := or (index . 2) (index . 3) -}}
+    {{- $dest := or (index . 3) (index . 4) -}}
     {{- if and (not (hasPrefix $dest "#")) (ne (partial "content/site-link.html" (dict "page" $page "value" $dest "quiet" true)).href $dest) }}{{ $changed = true }}{{ break }}{{ end -}}
   {{- end -}}
 {{- end -}}
-{{- if not $changed }}{{ return $body }}{{ end -}}
+{{- /* The body is cut at a character it does not contain. */ -}}
+{{- $cut := "" -}}
+{{- range slice "\x00" "\x01" "\x02" "\x03" -}}
+  {{- if and (not $cut) (not (strings.Contains $body .)) }}{{ $cut = . }}{{ end -}}
+{{- end -}}
+{{- if not (and $changed $cut) }}{{ return $body }}{{ end -}}
 
 {{- /* Only an indented line can be an indented code block, and only then
        does the nesting of list items decide whether it is one. */ -}}
@@ -34,7 +39,7 @@
 {{- $out := slice -}}
 {{- /* A fence opens or closes only on a line that starts with a fence run.
        Cut the body before each such line. */ -}}
-{{- range $at, $segment := split (replaceRE "(?m)^((?:[ \\t]*>)*[ \\t]*)(`{3,}|~{3,})" "\x00$1$2" $body) "\x00" -}}
+{{- range $at, $segment := split (replaceRE "(?m)^((?:[ \\t]*>)*[ \\t]*)(`{3,}|~{3,})" (print $cut "$1$2") $body) $cut -}}
   {{- $prose := $segment -}}
   {{- if $at -}}
     {{- $line := index (findRE `^[^\n]*` $segment 1) 0 -}}
@@ -46,8 +51,16 @@
       {{- $out = $out | append $line -}}
       {{- $prose = strings.TrimPrefix $line $segment -}}
     {{- else if or (hasPrefix $run "~") (not (strings.Contains $info "`")) -}}
-      {{- /* An info string has no backtick; such a line is inline code. */ -}}
-      {{- $fence = $run -}}
+      {{- /* An info string has no backtick; such a line is inline code. Four
+             columns past its container the line is indented code. */ -}}
+      {{- $opens := true -}}
+      {{- if $indented -}}
+        {{- $indent := partial "content/markdown-column.html" $line -}}
+        {{- $base := 0 -}}
+        {{- range $lists }}{{ if le . $indent }}{{ $base = . }}{{ end }}{{ end -}}
+        {{- $opens = lt $indent (add $base 4) -}}
+      {{- end -}}
+      {{- if $opens }}{{ $fence = $run }}{{ end -}}
     {{- end -}}
   {{- end -}}
   {{- if or $fence (not (or $indented (strings.Contains $prose "](") (strings.Contains $prose "]:"))) -}}
@@ -56,54 +69,93 @@
     {{- /* Paragraphs and the blank lines between them, in order. A line that
            holds only quote markers is blank. */ -}}
     {{- range findRE `\n(?:[ \t\r>]*\n)+|(?:[^\n]+|\n[ \t\r>]*[^ \t\r\n>])+|\n[ \t\r>]*` $prose -}}
-      {{- $block := . -}}
-      {{- $verbatim := not (strings.Trim $block " \t\r\n>") -}}
-      {{- if and $indented (not $verbatim) -}}
-        {{- $text := strings.TrimLeft "\n" $block -}}
-        {{- if strings.Contains $text ">" }}{{ $text = replaceRE `(?m)^(?:[ \t]{0,3}>[ \t]?)+` "" $text }}{{ end -}}
-        {{- if strings.Contains $text "\t" }}{{ $text = replace $text "\t" "    " }}{{ end -}}
-        {{- $indent := sub (len $text) (len (strings.TrimLeft " " $text)) -}}
-        {{- /* A block ends the list items it is not indented under. Indented
-               four columns past the innermost one left, it is code. */ -}}
+      {{- $kept := . -}}
+      {{- $text := "" -}}
+      {{- if strings.Trim . " \t\r\n>" -}}
+        {{- $kept = "" -}}
+        {{- $text = . -}}
+      {{- end -}}
+      {{- if and $text $indented -}}
+        {{- $first := strings.TrimLeft "\n" $text -}}
+        {{- $indent := 0 -}}
+        {{- if or (hasPrefix $first " ") (hasPrefix $first "\t") (hasPrefix $first ">") }}{{ $indent = partial "content/markdown-column.html" $first }}{{ end -}}
+        {{- /* A block ends the list items it is not indented under. */ -}}
         {{- $open := slice -}}
         {{- range $lists }}{{ if le . $indent }}{{ $open = $open | append . }}{{ end }}{{ end -}}
         {{- $lists = $open -}}
-        {{- $base := 0 -}}
-        {{- with $lists }}{{ $base = index . (sub (len .) 1) }}{{ end -}}
-        {{- if ge $indent (add $base 4) -}}
-          {{- $verbatim = true -}}
-        {{- else -}}
-          {{- /* List items, and the definitions of a definition list. */ -}}
-          {{- range findRESubmatch `(?m)^( *)(?:[-*+:]|[0-9]{1,9}[.)])( +|$)` $text -}}
-            {{- $marker := len (index . 1) -}}
-            {{- $gap := len (index . 2) -}}
-            {{- $content := len (index . 0) -}}
-            {{- if or (lt $gap 1) (gt $gap 4) }}{{ $content = add (sub $content $gap) 1 }}{{ end -}}
-            {{- $open = slice -}}
-            {{- range $lists }}{{ if le . $marker }}{{ $open = $open | append . }}{{ end }}{{ end -}}
-            {{- $lists = $open | append $content -}}
+        {{- $code := 4 -}}
+        {{- with $lists }}{{ $code = add 4 (index . (sub (len .) 1)) }}{{ end -}}
+        {{- if ge $indent $code -}}
+          {{- /* Indented code ends at the first line that is not indented. */ -}}
+          {{- $kept = $text -}}
+          {{- $text = "" -}}
+          {{- if strings.Contains $first "\n" -}}
+            {{- $lines := split $kept "\n" -}}
+            {{- range $n, $line := $lines -}}
+              {{- if and $line (not $text) (lt (partial "content/markdown-column.html" $line) $code) -}}
+                {{- $kept = print (delimit (first $n $lines) "\n") "\n" -}}
+                {{- $text = delimit (after $n $lines) "\n" -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if $text -}}
+              {{- $indent = partial "content/markdown-column.html" $text -}}
+              {{- $open = slice -}}
+              {{- range $lists }}{{ if le . $indent }}{{ $open = $open | append . }}{{ end }}{{ end -}}
+              {{- $lists = $open -}}
+            {{- end -}}
           {{- end -}}
         {{- end -}}
-      {{- end -}}
-      {{- if not $verbatim -}}
-        {{- if strings.Contains $block "](" -}}
-          {{- $block = partial "content/markdown-inline-links.html" (dict "page" $page "prose" $block "pattern" $inline) -}}
-        {{- end -}}
-        {{- if strings.Contains $block "]:" -}}
-          {{- range findRESubmatch $definition $block -}}
-            {{- $dest := or (index . 2) (index . 3) -}}
-            {{- if not (hasPrefix $dest "#") -}}
-              {{- $link := partial "content/site-link.html" (dict "page" $page "value" $dest "quiet" true) -}}
-              {{- if ne $link.href $dest -}}
-                {{- $url := $link.href -}}
-                {{- if or (index . 2) (findRE `\s` $url 1) }}{{ $url = printf "<%s>" $url }}{{ end -}}
-                {{- $block = replace $block (index . 0) (print (index . 1) $url) 1 -}}
-              {{- end -}}
+        {{- if $text -}}
+          {{- $scan := $text -}}
+          {{- if strings.Contains $scan ">" }}{{ $scan = replaceRE `(?m)^(?:[ \t]{0,3}>[ \t]?)+` "" $scan }}{{ end -}}
+          {{- /* List items, and the definitions of a definition list. */ -}}
+          {{- range findRESubmatch `(?m)^( *)([-*+:]|[0-9]{1,9}[.)])( +|$)([^\n]*)` $scan -}}
+            {{- $marker := index . 2 -}}
+            {{- $rest := index . 4 -}}
+            {{- /* `- - -` is a thematic break. */ -}}
+            {{- $rule := and (in "-*" $marker) (ge (strings.Count $marker $rest) 2) (not (strings.Trim $rest (print $marker " \t"))) -}}
+            {{- if not $rule -}}
+              {{- $start := len (index . 1) -}}
+              {{- $gap := len (index . 3) -}}
+              {{- if or (lt $gap 1) (gt $gap 4) }}{{ $gap = 1 }}{{ end -}}
+              {{- $open = slice -}}
+              {{- range $lists }}{{ if le . $start }}{{ $open = $open | append . }}{{ end }}{{ end -}}
+              {{- $lists = $open | append (add $start (len $marker) $gap) -}}
             {{- end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
-      {{- $out = $out | append $block -}}
+      {{- if $text -}}
+        {{- if strings.Contains $text "](" -}}
+          {{- $text = partial "content/markdown-inline-links.html" (dict "page" $page "prose" $text "pattern" $inline) -}}
+        {{- end -}}
+        {{- /* A definition cannot interrupt a paragraph, so only the lines
+               that open the block can be definitions. */ -}}
+        {{- if strings.Contains $text "]:" -}}
+          {{- with index (findRE `^\n*(?:(?:[ \t]*>)*[ \t]*\[[^\]^\n][^\]\n]*\]:[^\n]*(?:\n|$))+` $text 1) 0 -}}
+            {{- $head := . -}}
+            {{- $rest := strings.TrimPrefix $head $text -}}
+            {{- range findRESubmatch $definition $head -}}
+              {{- $dest := or (index . 3) (index . 4) -}}
+              {{- if not (hasPrefix $dest "#") -}}
+                {{- $link := partial "content/site-link.html" (dict "page" $page "value" $dest "quiet" true) -}}
+                {{- if ne $link.href $dest -}}
+                  {{- /* An image reference keeps its definition: images do
+                         not resolve as page links. */ -}}
+                  {{- $label := replaceRE `([\\.+*?()|\[\]{}^$])` `\$1` (index . 2) -}}
+                  {{- if not (findRE (printf `(?i)!\[[^\]]*\]\[%s\]|!\[%s\](?:\[\])?(?:[^(\[:]|$)` $label $label) $body 1) -}}
+                    {{- $url := $link.href -}}
+                    {{- if or (index . 3) (findRE `\s` $url 1) }}{{ $url = printf "<%s>" $url }}{{ end -}}
+                    {{- $head = replace $head (index . 0) (print (index . 1) $url) 1 -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- $text = print $head $rest -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $out = $out | append $kept $text -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

@@ -5,19 +5,28 @@
 {{- $path := $raw -}}
 {{- $suffix := "" -}}
 {{- /* Most destinations are plain logical paths. Parse only links with URL
-       syntax so the hot path is one GetPage and a page permalink. */ -}}
-{{- if or (strings.ContainsAny $raw ":?#%") (hasPrefix $raw "//") -}}
-  {{- $parsed := try (urls.Parse $raw) -}}
-  {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
-  {{- $u := $parsed.Value -}}
-  {{- if or $u.Scheme $u.Host }}{{ return (dict "href" $raw "state" "external") }}{{ end -}}
-  {{- $path = $u.Path -}}
-  {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
+       syntax, and look for a file name only where there is a dot, so the hot
+       path is one GetPage and a page permalink. */ -}}
+{{- $dotted := false -}}
+{{- if or (strings.ContainsAny $raw ":?#%.") (hasPrefix $raw "//") -}}
+  {{- $dotted = true -}}
+  {{- if or (strings.ContainsAny $raw ":?#%") (hasPrefix $raw "//") -}}
+    {{- $parsed := try (urls.Parse $raw) -}}
+    {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- $u := $parsed.Value -}}
+    {{- if or $u.Scheme $u.Host }}{{ return (dict "href" $raw "state" "external") }}{{ end -}}
+    {{- $path = $u.Path -}}
+    {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
+  {{- end -}}
 {{- end -}}
 {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
 {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+{{- /* Only a published route names an output; a relative .md is a source file. */ -}}
+{{- $named := "" -}}
+{{- if $dotted }}{{ $named = and (hasPrefix $path "/") (path.Ext $path) }}{{ end -}}
 {{- with $page.GetPage $path -}}
   {{- $href := .RelPermalink -}}
+  {{- if $named }}{{ $href = (partial "content/link-output.html" (dict "target" . "path" $path)).RelPermalink }}{{ end -}}
   {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
   {{- return (dict "href" $href "state" "page") -}}
 {{- end -}}
@@ -37,7 +46,9 @@
 {{- $deployed := and $index.basePath (or (eq $path $index.basePath) (hasPrefix $path (print $index.basePath "/"))) -}}
 {{- if $deployed -}}
   {{- $path = strings.TrimPrefix $index.basePath $path | default "/" -}}
-  {{- with $page.GetPage $path }}{{ return (dict "href" (print .RelPermalink $suffix) "state" "page") }}{{ end -}}
+  {{- with $page.GetPage $path -}}
+    {{- return (dict "href" (print (partial "content/link-output.html" (dict "target" . "path" $path)).RelPermalink $suffix) "state" "page") -}}
+  {{- end -}}
 {{- end -}}
 {{- $explicitVersion := false -}}
 {{- $explicitLanguage := false -}}
@@ -55,32 +66,61 @@
     {{- $path = strings.TrimPrefix (printf "/%s" .) $path | default "/" -}}
   {{- end -}}
 {{- end -}}
+{{- /* A route is a published URL path. A relative one starts at the page's
+       own URL, as it does for the reader's browser. */ -}}
+{{- $route := $path -}}
+{{- $absolute := hasPrefix $path "/" -}}
+{{- if not $absolute -}}
+  {{- with $page.OutputFormats.Get "html" -}}
+    {{- $base := strings.TrimPrefix $index.routes.root .RelPermalink -}}
+    {{- if not (hasSuffix $base "/") }}{{ $base = path.Dir $base }}{{ end -}}
+    {{- $route = path.Join "/" $base $path -}}
+  {{- end -}}
+{{- end -}}
 {{- $target := false -}}
+{{- $targetSite := $site -}}
+{{- /* A page found by its path can still be named by one of its outputs. */ -}}
+{{- $routed := false -}}
 {{- if or $explicitVersion $explicitLanguage -}}
   {{- with index $index.sites (printf "%s|%s" $version $lang) -}}
+    {{- $targetSite = . -}}
     {{- $target = .GetPage $path -}}
+    {{- if not $target }}{{ $routed = true }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $path) }}{{ end -}}
   {{- end -}}
   {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
+{{- else -}}
+  {{- if not $absolute }}{{ $target = $site.GetPage $route }}{{ end -}}
+  {{- /* Most sites publish few routes; ask only when they have any. */ -}}
+  {{- if and (not $target) (or $index.routes.aliases $index.routes.prefixes) -}}
+    {{- $routed = true -}}
+    {{- $target = partial "content/site-route.html" (dict "site" $site "routes" $index.routes "path" $route) -}}
+  {{- end -}}
 {{- end -}}
 {{- if and (not $target) (not $explicitVersion) (ne $version $index.default) -}}
   {{- with index $index.sites (printf "%s|%s" $index.default $lang) -}}
-    {{- /* Resolve relative filenames in the original page's directory. */ -}}
-    {{- if hasPrefix $path "/" -}}
-      {{- $target = .GetPage $path -}}
+    {{- $targetSite = . -}}
+    {{- $found := false -}}
+    {{- if $absolute -}}
+      {{- $found = .GetPage $path -}}
     {{- else -}}
-      {{- $dir := cond $page.IsNode $page.Path (path.Dir $page.Path) -}}
-      {{- $target = .GetPage (path.Join $dir $path) -}}
+      {{- /* Resolve relative filenames in the original page's directory. */ -}}
+      {{- $dir := cond $page.IsPage (path.Dir $page.Path) $page.Path -}}
+      {{- $found = or (.GetPage (path.Join $dir $path)) (.GetPage $route) -}}
     {{- end -}}
+    {{- $target = $found -}}
+    {{- $routed = not $found -}}
+    {{- if $routed }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $route) }}{{ end -}}
   {{- end -}}
   {{- $state = "latest" -}}
 {{- end -}}
+{{- if and $target $named (not $routed) }}{{ $target = partial "content/link-output.html" (dict "target" $target "path" $path) }}{{ end -}}
 {{- $resource := false -}}
 {{- if and (not $target) (not (hasSuffix $path "/")) -}}
   {{- $resource = or ($page.Resources.Get $path) (resources.Get $path) -}}
 {{- end -}}
 {{- if $target -}}
   {{- $href = $target.RelPermalink -}}
-  {{- if ne $target.Site.BaseURL $site.BaseURL }}{{ $href = $target.Permalink }}{{ end -}}
+  {{- if ne $targetSite.BaseURL $site.BaseURL }}{{ $href = $target.Permalink }}{{ end -}}
 {{- else if $resource -}}
   {{- $href = $resource.RelPermalink -}}
   {{- $state = "resource" -}}

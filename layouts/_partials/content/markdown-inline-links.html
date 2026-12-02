@@ -25,7 +25,7 @@
     {{- $escaped = and (hasSuffix $text `\`) (findRE `(?:^|[^\\])(?:\\\\)*\\$` $text) -}}
     {{- if and (not $span) (strings.Contains $text "](") -}}
       {{- $rest := $text -}}
-      {{- range findRESubmatch `(!\[(?:\\.|[^\]\\])*)?\]\(\s*(?:<([^>]+)>|((?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\]|\([^()]*\))*\))+))(?:[ \t]+(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\([^)]*\)))?[ \t]*\)` $text -}}
+      {{- range findRESubmatch $.pattern $text -}}
         {{- $match := index . 0 -}}
         {{- $before := index (split $rest $match) 0 -}}
         {{- $rest = strings.TrimPrefix (print $before $match) $rest -}}

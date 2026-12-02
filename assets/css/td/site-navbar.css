@@ -779,6 +779,24 @@ body.td-shell-chrome--navbar:has(#td-shell-sidebar)
   display: flex;
 }
 
+/* A manual can publish dozens of versions, so the version list scrolls
+   inside its popover, as it does in the footer. A scroll container clips
+   its own dead-zone bridge; the wrapper carries one under the trigger. */
+.td-nav-version-menu .td-nav-hover-menu__pop {
+  max-height: min(26rem, calc(100dvh - 5rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.td-nav-version-menu.td-is-open::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0;
+  top: 100%;
+  width: 10rem;
+  height: 9px;
+}
+
 .td-nav-hover-menu__option {
   display: flex;
   align-items: center;

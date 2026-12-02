@@ -1,3 +1,6 @@
+{{- $site := .page.Site -}}
+{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $native := gt (len $index.versions) 1 -}}
 {{- if not .quiet -}}
   {{- $policy := .page.Site.Params.links -}}
   {{- if not (reflect.IsMap $policy) -}}
@@ -5,10 +8,16 @@
     {{- $policy = dict -}}
   {{- end -}}
   {{- $mode := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
-  {{- $site := .page.Site -}}
-  {{- $message := printf "unresolved site link %q [%s %s %s]" .value $site.Version.Name $site.Language.Lang $site.Role.Name -}}
+  {{- /* Hugo logs a message once, so name the page that holds the link. A
+         site that has one version, language or role does not name it. */ -}}
+  {{- $where := .where -}}
+  {{- if not $where }}{{ $where = .page.Path }}{{ with .page.File }}{{ $where = .Path }}{{ end }}{{ end -}}
+  {{- $scope := slice -}}
+  {{- if $native }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
+  {{- if gt (len $index.languages) 1 }}{{ $scope = $scope | append $site.Language.Lang }}{{ end -}}
+  {{- if not $site.Role.IsDefault }}{{ $scope = $scope | append $site.Role.Name }}{{ end -}}
+  {{- $message := printf "unresolved site link %q in %s" .value $where -}}
+  {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
   {{- if eq $mode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $mode "warn" }}{{ warnf "%s" $message }}{{ end -}}
 {{- end -}}
-{{- $p := .page -}}
-{{- $identity := partialCached "content/version-identity.html" $p $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
-{{- return (dict "href" .value "state" "missing" "marker" (cond $identity.native "missing" "")) -}}
+{{- return (dict "href" .value "state" "missing" "marker" (cond $native "missing" "")) -}}

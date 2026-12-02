@@ -14,7 +14,11 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   Logical page links, Markdown exports, language and version menus, and search
   follow the reader's version. A native version can redirect its home to its
   manual and mark archived pages through cascade. Separately hosted archives
-  remain available in the same menu.
+  remain available in the same menu, and a long version list scrolls.
+  On every site, internal links resolve through aliases, relative URLs and
+  published outputs such as `/_print/docs/` and `/docs/install/index.md`.
+  A link without a target warns with the content file that holds it;
+  `params.links.missing` selects `warn`, `error` or `ignore`.
 
 - **Highlighted `capabilities` code visuals.** A `visual.type: code` panel
   takes `code` and `lang` as `code-plate` does, and Chroma highlights it.

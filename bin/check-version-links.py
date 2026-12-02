@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check native version isolation. By default build the three-version fixture.
+"""Check site links and native version isolation. By default build the
+three-version fixture and a site with one version and one language.
 
 For an existing build pass --public DIR --version v4.1 [--version v3.2]
 and its --base-url (including any deployment subpath). For a multihost build
@@ -129,20 +130,33 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
             "fallback": latest + "/blog/", "bundle": deployment + "/docs/links/notes.txt",
             "global": deployment + "/sample.txt", "missing": "/nowhere/",
             "explicit-miss": "/v3.2/docs/vault/", "titled": zh + "/docs/install/",
+            # Published routes that are not page paths, and Markdown that
+            # only a list-aware reading tells apart from indented code.
+            "alias": zh + "/docs/install/", "print": zh + "/_print/docs/",
+            "url-relative": zh + "/docs/install/", "markdown-output": zh + "/docs/install/index.md",
+            "markdown-english": en + "/docs/install/index.md",
+            "markdown-version": deployment + "/v3.2/zh/docs/install/index.md",
+            "nested-four": zh + "/docs/install/", "item-paragraph": zh + "/docs/install/",
+            "quoted": zh + "/docs/install/", "definition": zh + "/docs/install/",
+            "definition-paragraph": zh + "/docs/install/",
         }
         for label, url in expected.items():
             anchor = re.search(r'<a href="([^"]*)"([^>]*)>' + label + r'</a>', source)
             expect(anchor and anchor[1] == url, f"{folder} HTML {label}: expected {url}")
             marker = ("missing" if label in {"missing", "explicit-miss"} else
                       "latest" if label == "fallback" and root else
-                      "version" if label in {"other", "both", "reversed"} and version != "v3.2" else "")
+                      "version" if label in {"other", "both", "reversed", "markdown-version"} and version != "v3.2" else "")
             expect((re.findall(r'data-td-link="([^"]*)"', anchor[2]) == ([marker] if marker else [])),
                    f"{folder} {label}: incorrect cross-version marker")
             md_url = "#hba" if label == "self" else url
             title = ' "install guide"' if label == "titled" else ""
             expect(f"[{label}]({md_url}{title})" in markdown, f"{folder} Markdown {label}: expected {md_url}")
-        for label in ("inline", "double-tick", "after-escape-code", "multiline", "fenced", "tilde"):
+        for label in ("inline", "double-tick", "after-escape-code", "multiline", "fenced", "tilde",
+                      "list-code", "indented-code", "quote-code"):
             expect(f"[{label}](/docs/install/)" in markdown, f"{folder} rewrote code: {label}")
+        expect(f'<a href="{zh}/docs/install/" title="Install">reference</a>' in source
+               and f'[install-ref]: {zh}/docs/install/ "Install"' in markdown
+               and "[^note]: /docs/install/" in markdown, f"{folder}: reference definition or footnote")
         for label in ("outside", "after-span", "after-unpaired", "after-escape", "after-multiline"):
             expect(f'[{label}]({zh}/docs/install/)' in markdown, f"{folder}: link next to inline code")
         download_url = f"https://downloads.example.org/{version}/manual-{version}.zip"
@@ -205,6 +219,37 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
     data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', untranslated, re.S)[1])
     langs = next(a["options"] for a in data["actions"] if a["id"] == "switch_language")
     expect(langs[1]["url"] == deployment + "/v4.1/zh/", "missing translation left its version")
+
+
+def check_plain(temp: Path, hugo: str) -> None:
+    """Without versions or translations an alias and a relative URL still
+    resolve, and a dead link names its page and nothing else. Only a published
+    route names a Markdown output; a relative index.md is a source file."""
+    site = temp / "plain"
+    docs = site / "content/docs"
+    docs.mkdir(parents=True)
+    (site / "hugo.yaml").write_text("baseURL: https://plain.example.org/\ntheme: oink\n"
+                                    "outputs: {section: [HTML, markdown]}\n")
+    (docs / "_index.md").write_text("---\ntitle: Docs\n---\n")
+    (docs / "guide.md").write_text("---\ntitle: Guide\naliases: [/docs/old-guide/]\n---\n")
+    (docs / "links.md").write_text("---\ntitle: Links\n---\n"
+                                   "[alias](/docs/old-guide/) [relative](../guide/) [dead](/docs/nope/) "
+                                   "[output](/docs/index.md) [source](index.md)\n")
+    result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+                               "--destination", str(site / "public"), "--cacheDir", str(temp / "cache"),
+                               "--noBuildLock"], capture_output=True, text=True)
+    log = result.stdout + result.stderr
+    if result.returncode:
+        raise ValueError(log)
+    missing = [line.split("WARN", 1)[-1].strip() for line in log.splitlines() if "unresolved site link" in line]
+    if missing != ['unresolved site link "/docs/nope/" in docs/links.md']:
+        raise ValueError(f"plain site: unexpected missing-link diagnostics: {missing}")
+    page = (site / "public/docs/links/index.html").read_text(encoding="utf-8")
+    for anchor in ('<a href="/docs/guide/">alias</a>', '<a href="/docs/guide/">relative</a>',
+                   '<a href="/docs/nope/">dead</a>', '<a href="/docs/index.md">output</a>',
+                   '<a href="/docs/">source</a>'):
+        if anchor not in page:
+            raise ValueError(f"plain site: expected {anchor}")
 
 
 def check_multihost(public: Path, hosts: dict[str, str]) -> None:
@@ -272,8 +317,18 @@ def main() -> int:
                 if status:
                     raise ValueError(log)
                 missing = [line for line in log.splitlines() if "unresolved site link" in line]
+                # A configured link is rendered on every page and reported once per site.
+                configured = sorted(line.split("WARN", 1)[-1].strip() for line in missing if '"/tracker/"' in line)
+                if configured != sorted(f'unresolved site link "/tracker/" in params.ui.page_context_menu.links [{version} {lang}]'
+                                        for version in VERSIONS for lang in ("en", "zh")):
+                    raise ValueError(f"{name}: a configured link must be reported once per site: {configured}")
+                missing = [line for line in missing if '"/tracker/"' not in line]
                 if len(missing) != 6 or any('"/nowhere/"' not in line and '"/v3.2/docs/vault/"' not in line for line in missing):
                     raise ValueError(f"{name}: unexpected missing-link diagnostics: {missing}")
+                # Each names its page and the version and language that differ.
+                scopes = [re.search(r" in docs/links/index\.zh\.md \[([^\]]+)\]$", line.strip()) for line in missing]
+                if sorted(scope[1] for scope in scopes if scope) != sorted(f"{version} zh" for version in VERSIONS * 2):
+                    raise ValueError(f"{name}: missing-link diagnostics must name their source: {missing}")
                 check_fixture(public, url, redirect=not extra)
                 checked, leaks = scan(public, list(VERSIONS[1:]), url)
                 count += checked
@@ -299,6 +354,8 @@ def main() -> int:
                 checked, leaks = scan(public / lang, list(VERSIONS[1:]), host)
                 count += checked
                 errors.extend(leaks)
+
+            check_plain(temp, args.hugo)
 
             for mode in ("ignore", "error"):
                 status, log, _ = build(mode, base, f"params:\n  links: {{missing: {mode}}}\n")

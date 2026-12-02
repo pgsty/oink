@@ -1,0 +1,20 @@
+{{- /* Find what one site publishes at a logical route that is not a page
+       path: the page behind an alias, or an output that keeps its page's
+       path under a prefix, such as /_print/docs/. A file name such as
+       /llms.txt stays a shared static destination. `routes` is the site's
+       own table when the caller already holds it. Returns a Page, an
+       OutputFormat or false. */ -}}
+{{- $site := .site -}}
+{{- $key := strings.TrimSuffix "/" .path | default "/" -}}
+{{- $routes := .routes | default (partialCached "content/site-routes.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name) -}}
+{{- with index $routes.aliases $key }}{{ return . }}{{ end -}}
+{{- with index (findRE `^/[^/]+` $key 1) 0 -}}
+  {{- if index $routes.prefixes . -}}
+    {{- with $site.GetPage (strings.TrimPrefix . $key | default "/") -}}
+      {{- range .OutputFormats -}}
+        {{- if eq (strings.TrimSuffix "/" (strings.TrimPrefix $routes.root .RelPermalink)) $key }}{{ return . }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return false -}}

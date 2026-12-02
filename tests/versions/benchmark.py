@@ -22,6 +22,8 @@ def write_site(site: Path) -> None:
         (site / path).mkdir(parents=True)
     for name in ("_markup/render-link.html", "_partials/content/site-link.html",
                  "_partials/content/site-index.html", "_partials/content/missing-link.html",
+                 "_partials/content/link-output.html", "_partials/content/site-route.html",
+                 "_partials/content/site-routes.html",
                  "_partials/content/version-identity.html", "_partials/validate.html"):
         shutil.copyfile(ROOT / "layouts" / name, site / "layouts" / name)
     (site / "layouts/all.html").write_text("{{ .Content }}")

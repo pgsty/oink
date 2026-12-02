@@ -22,6 +22,12 @@ translation_notice: en
 [missing](/nowhere/)
 [explicit-miss](/v3.2/docs/vault/)
 [titled](/docs/install/ "install guide")
+[alias](/docs/setup/)
+[print](/_print/docs/)
+[url-relative](../install/)
+[markdown-output](/docs/install/index.md)
+[markdown-english](/en/docs/install/index.md)
+[markdown-version](/v3.2/docs/install/index.md)
 
 `[inline](/docs/install/)` and [outside](/docs/install/).
 
@@ -42,6 +48,33 @@ An escaped \` before [after-escape](/docs/install/) and `[after-escape-code](/do
 ~~~
 [tilde](/docs/install/)
 ~~~
+
+- parent
+    - [nested-four](/docs/install/)
+
+1. step
+
+    [item-paragraph](/docs/install/)
+
+        [list-code](/docs/install/)
+
+Paragraph.
+
+    [indented-code](/docs/install/)
+
+> [quoted](/docs/install/)
+>
+>     [quote-code](/docs/install/)
+
+Term
+:   [definition](/docs/install/)
+
+    [definition-paragraph](/docs/install/)
+
+[reference][install-ref] and a note[^note].
+
+[install-ref]: /docs/install/ "Install"
+[^note]: /docs/install/
 
 {{< badge text="BadgeBlog" link="/blog/" >}}
 

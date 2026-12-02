@@ -26,9 +26,9 @@
   };
   function copy(source, status) {
     status.textContent = '';
-    window.OinkClipboard.writeText(source).then(
-      () => { status.textContent = labels.copied; },
-      () => { status.textContent = labels.copyError; },
+    return window.OinkClipboard.writeText(source).then(
+      () => { status.textContent = labels.copied; return true; },
+      () => { status.textContent = labels.copyError; return false; },
     );
   }
   function collapseSource(entry) {
@@ -276,6 +276,32 @@
   const status = dialog.querySelector('[data-td-diagram-status]');
   const closeButton = dialog.querySelector('[data-td-diagram-zoom-close]');
   const download = dialog.querySelector('[data-td-diagram-download]');
+  const copyControl = dialog.querySelector('[data-td-diagram-copy]');
+  const copyLabel = copyControl.querySelector('.td-diagram-zoom__copy-label');
+  const copyIcon = copyControl.querySelector('i');
+  let copyTimer = 0;
+  // The status line sits at the far corner of a viewer that fills the window,
+  // so the button reports its own result, as the code block's does.
+  function showCopy(state, text, icon) {
+    clearTimeout(copyTimer);
+    copyTimer = 0;
+    if (state === 'idle') {
+      delete copyControl.dataset.tdState;
+      copyControl.style.removeProperty('min-inline-size');
+    } else {
+      // A shorter word must not pull the button out from under the pointer.
+      if (!copyControl.dataset.tdState) copyControl.style.minInlineSize = copyControl.offsetWidth + 'px';
+      copyControl.dataset.tdState = state;
+      copyTimer = setTimeout(resetCopy, 1500);
+    }
+    copyControl.setAttribute('aria-label', text);
+    copyControl.title = text;
+    copyLabel.textContent = text;
+    copyIcon.className = icon;
+  }
+  function resetCopy() {
+    showCopy('idle', labels.copy, 'fa-regular fa-copy');
+  }
   let openEntry = null;
   let origin = null;
   let paintRevision = 0;
@@ -370,7 +396,15 @@
   }
   pictureButton.addEventListener('click', () => showSource(false));
   sourceButton.addEventListener('click', () => showSource(true));
-  dialog.querySelector('[data-td-diagram-copy]').addEventListener('click', () => copy(openEntry.source, status));
+  copyControl.addEventListener('click', () => {
+    const entry = openEntry;
+    copy(entry.source, status).then(copied => {
+      // The viewer may have closed, or moved to another diagram, meanwhile.
+      if (openEntry !== entry) return;
+      if (copied) showCopy('success', labels.copied, 'fa-solid fa-check');
+      else showCopy('error', labels.copyError, 'fa-solid fa-triangle-exclamation');
+    });
+  });
   download.addEventListener('click', () => {
     status.textContent = '';
     try {
@@ -451,6 +485,7 @@
     ++paintRevision;
     canvas.replaceChildren();
     openEntry = null;
+    resetCopy();
     for (const id of pointers.keys()) {
       if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
     }

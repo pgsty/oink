@@ -236,6 +236,18 @@ dialog.drawioframe > .drawioframe__close:focus-visible {
   display: none;
 }
 
+/* A modal dialog makes the article inert but leaves it scrollable. A wheel,
+   swipe or Page Down that starts on the toolbar or the source would move the
+   page, and the reader would close the viewer somewhere else. The gutter
+   stays, so a scrollbar that takes width does not reflow the article behind
+   the viewer when it goes. */
+@media screen {
+  html:has(.td-diagram-zoom[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+}
+
 .td-diagram-zoom__surface {
   position: relative;
   display: flex;
@@ -303,6 +315,14 @@ dialog.drawioframe > .drawioframe__close:focus-visible {
 .td-diagram-zoom__actions [aria-label] {
   padding-inline: 0.5rem;
   overflow-wrap: anywhere;
+}
+
+.td-diagram-zoom [data-td-diagram-copy][data-td-state="success"] {
+  color: var(--bs-success-text-emphasis);
+}
+
+.td-diagram-zoom [data-td-diagram-copy][data-td-state="error"] {
+  color: var(--bs-danger-text-emphasis);
 }
 
 @media (max-width: 36rem) {

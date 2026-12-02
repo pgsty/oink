@@ -38,6 +38,10 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Fixed
 
+- The Mermaid and PlantUML viewer keeps the article behind it still. A wheel,
+  swipe or scrolling key on its toolbar or source no longer moves the page, so
+  closing the viewer returns to the same place. **Copy source** shows its
+  result on the button and then returns to its label.
 - Static sidebar group labels now sit between their parent row and the links
   they introduce. They use the navigation type size at medium weight, and a
   font-relative gap above the label marks each group. The sidebar rail

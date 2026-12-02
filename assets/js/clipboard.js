@@ -52,20 +52,23 @@
     if (!copied) throw new Error('clipboard fallback was rejected');
   }
 
-  function writeText(text, doc, nav) {
+  function writeText(text, doc, nav, isCurrent) {
     doc = doc || global.document;
     nav = nav || global.navigator;
     var clipboard = nav && nav.clipboard;
-    if (clipboard && typeof clipboard.writeText === 'function') {
-      return Promise.resolve()
-        .then(function () { return clipboard.writeText(text); })
-        .catch(function () {
-          fallbackCopy(text, doc);
-        });
+    function checkCurrent() {
+      if (isCurrent && !isCurrent()) throw new DOMException('Copy request expired', 'AbortError');
     }
+    function fallback() {
+      // A native write can reject after the originating viewer has closed.
+      checkCurrent();
+      fallbackCopy(text, doc);
+    }
+    if (!clipboard || typeof clipboard.writeText !== 'function') return Promise.resolve().then(fallback);
     return Promise.resolve().then(function () {
-        fallbackCopy(text, doc);
-    });
+      checkCurrent();
+      return clipboard.writeText(text);
+    }).catch(fallback);
   }
 
   var api = { writeText: writeText };

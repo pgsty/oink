@@ -26,9 +26,9 @@
   };
   function copy(source, status) {
     status.textContent = '';
-    return window.OinkClipboard.writeText(source).then(
-      () => { status.textContent = labels.copied; return true; },
-      () => { status.textContent = labels.copyError; return false; },
+    window.OinkClipboard.writeText(source).then(
+      () => { status.textContent = labels.copied; },
+      () => { status.textContent = labels.copyError; },
     );
   }
   function collapseSource(entry) {
@@ -280,6 +280,7 @@
   const copyLabel = copyControl.querySelector('.td-diagram-zoom__copy-label');
   const copyIcon = copyControl.querySelector('i');
   let copyTimer = 0;
+  let copyRevision = 0;
   // The status line sits at the far corner of a viewer that fills the window,
   // so the button reports its own result, as the code block's does.
   function showCopy(state, text, icon) {
@@ -288,9 +289,10 @@
     if (state === 'idle') {
       delete copyControl.dataset.tdState;
       copyControl.style.removeProperty('min-inline-size');
+      if (status.textContent === labels.copied || status.textContent === labels.copyError) status.textContent = '';
     } else {
-      // A shorter word must not pull the button out from under the pointer.
-      if (!copyControl.dataset.tdState) copyControl.style.minInlineSize = copyControl.offsetWidth + 'px';
+      // A retry may replace a wide failure label before its timer expires.
+      copyControl.style.minInlineSize = copyControl.getBoundingClientRect().width + 'px';
       copyControl.dataset.tdState = state;
       copyTimer = setTimeout(resetCopy, 1500);
     }
@@ -301,6 +303,10 @@
   }
   function resetCopy() {
     showCopy('idle', labels.copy, 'fa-regular fa-copy');
+  }
+  function endCopySession() {
+    ++copyRevision;
+    resetCopy();
   }
   let openEntry = null;
   let origin = null;
@@ -372,6 +378,12 @@
     // A tap in Safari can leave focus on the article. Give the native dialog
     // the same return target for touch, mouse, and keyboard activation.
     entry.expand.focus({ preventScroll: true });
+    const root = document.documentElement;
+    const position = { left: scrollX, top: scrollY, behavior: 'instant' };
+    const previousBox = root.getBoundingClientRect();
+    const style = getComputedStyle(root);
+    dialog.toggleAttribute('data-td-keep-gutter', style.scrollbarGutter === 'auto' && root.clientWidth < innerWidth);
+    dialog.removeAttribute('data-td-compensate-gutter');
     try {
       dialog.showModal();
     } catch {
@@ -382,6 +394,20 @@
       entry.details.querySelector('summary').focus();
       return;
     }
+    const box = root.getBoundingClientRect();
+    const left = previousBox.left - box.left;
+    const right = box.right - previousBox.right;
+    if (left || right) {
+      // A styled scrollbar can take space and still ignore scrollbar-gutter.
+      // Measure both edges since a shell or platform can put the bar on either side.
+      const rtl = style.direction === 'rtl';
+      root.style.setProperty('--td-diagram-margin-start', (parseFloat(style.marginInlineStart) + (rtl ? right : left)) + 'px');
+      root.style.setProperty('--td-diagram-margin-end', (parseFloat(style.marginInlineEnd) + (rtl ? left : right)) + 'px');
+      dialog.setAttribute('data-td-compensate-gutter', '');
+    }
+    // Preserve the opening position through layout and end any smooth scroll in flight.
+    window.scrollTo(position);
+    endCopySession(); // A previous opening's native close event can still be queued.
     origin = entry.expand;
     openEntry = entry;
     status.textContent = '';
@@ -396,14 +422,22 @@
   }
   pictureButton.addEventListener('click', () => showSource(false));
   sourceButton.addEventListener('click', () => showSource(true));
-  copyControl.addEventListener('click', () => {
-    const entry = openEntry;
-    copy(entry.source, status).then(copied => {
-      // The viewer may have closed, or moved to another diagram, meanwhile.
-      if (openEntry !== entry) return;
-      if (copied) showCopy('success', labels.copied, 'fa-solid fa-check');
-      else showCopy('error', labels.copyError, 'fa-solid fa-triangle-exclamation');
-    });
+  copyControl.addEventListener('click', async () => {
+    const revision = ++copyRevision;
+    const isCurrent = () => dialog.open && copyRevision === revision;
+    status.textContent = '';
+    let copied = true;
+    try {
+      await window.OinkClipboard.writeText(openEntry.source, document, navigator, isCurrent);
+    } catch {
+      copied = false;
+    }
+    if (!isCurrent()) return;
+    const text = copied ? labels.copied : labels.copyError;
+    showCopy(copied ? 'success' : 'error', text, copied ? 'fa-solid fa-check' : 'fa-solid fa-triangle-exclamation');
+    // A focused button exposes its new name. If focus has moved, use the
+    // live region unless a newer action, such as a download, has claimed it.
+    if (document.activeElement !== copyControl && !status.textContent) status.textContent = text;
   });
   download.addEventListener('click', () => {
     status.textContent = '';
@@ -485,7 +519,9 @@
     ++paintRevision;
     canvas.replaceChildren();
     openEntry = null;
-    resetCopy();
+    endCopySession();
+    document.documentElement.style.removeProperty('--td-diagram-margin-start');
+    document.documentElement.style.removeProperty('--td-diagram-margin-end');
     for (const id of pointers.keys()) {
       if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
     }

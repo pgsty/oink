@@ -63,6 +63,17 @@ function harness(command = () => true) {
   assert.equal(copiedField.value, '中文 -> "quotes" & source');
   assert.equal(modal.doc.activeElement, modal.previous);
 
+  let current = true;
+  const pending = Promise.withResolvers();
+  const guarded = harness(() => assert.fail('a superseded copy used the fallback'));
+  const obsolete = clipboard.writeText('Older source', guarded.doc, {
+    clipboard: { writeText: () => pending.promise },
+  }, () => current);
+  await Promise.resolve(); // The native write is already pending.
+  current = false;
+  pending.reject(new Error('denied'));
+  await assert.rejects(obsolete, { name: 'AbortError' });
+
   const newerFocus = {};
   const changed = harness(doc => { doc.activeElement = newerFocus; return true; });
   await clipboard.writeText('Copy text', changed.doc, {});

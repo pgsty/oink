@@ -47,6 +47,7 @@
       .map(node => ({ id: node.id, y: node.getBoundingClientRect().top + win.scrollY }));
   }
   function maxScroll(win) { return Math.max(0, win.document.documentElement.scrollHeight - win.innerHeight); }
+  function diagramOpen(pane) { return pane.document.querySelector('[data-td-diagram-zoom-dialog][open]'); }
   function motionBehavior() {
     return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
   }
@@ -74,6 +75,9 @@
     if (Math.abs(y - win.scrollY) >= 1) scroll(pane, y);
   }
   function scroll(pane, y, behavior = 'instant') {
+    // Both heading restoration and peer sync write directly to the viewport,
+    // which can scroll programmatically even when a diagram locks it.
+    if (diagramOpen(pane)) return;
     const win = pane.frame.contentWindow;
     pane.expected = geometry.clamp(y, 0, maxScroll(win));
     pane.following = behavior === 'smooth';
@@ -313,6 +317,7 @@
       if (!(event.key in pages || event.key in lines || event.key in edges) || (event.shiftKey && event.key !== ' ')) return false;
       const pane = state.panes[narrow.matches ? visibleSide : state.owner];
       if (!pane?.ready) return false;
+      if (diagramOpen(pane)) return true;
       const win = pane.frame.contentWindow;
       state.owner = pane.index;
       pane.following = false;

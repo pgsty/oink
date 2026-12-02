@@ -180,7 +180,7 @@ function stubLeaflet(calls, { touch = false } = {}) {
     },
     control: {
       zoom(options) {
-        calls.push(['zoom', options.zoomInTitle, options.zoomOutTitle]);
+        calls.push(['zoom', options.zoomInTitle, options.zoomOutTitle, options.position]);
         return chain;
       },
       attribution() {
@@ -346,6 +346,7 @@ function mount(source, opts = {}) {
     }),
   };
   vm.runInNewContext(SOURCE, {
+    getComputedStyle: () => ({ direction: opts.direction || 'ltr' }),
     window,
     document,
     URL,
@@ -421,7 +422,7 @@ test('a due map mounts with numbered accessible markers, a route, and text-only 
   const mapOpts = page.calls[0][1];
   assert.equal(mapOpts.scrollWheelZoom, false, 'scroll-wheel zoom stays off');
   assert.equal(mapOpts.dragging, true, 'desktop dragging stays on');
-  assert.deepEqual(page.calls[1], ['zoom', 'Vergrößern', 'Verkleinern']);
+  assert.deepEqual(page.calls[1], ['zoom', 'Vergrößern', 'Verkleinern', 'topright']);
   assert.deepEqual(page.calls[2], ['attribution', '&lt;b&gt;© Example&lt;/b&gt;']);
   assert.equal(
     JSON.stringify(page.calls[3]),
@@ -459,6 +460,12 @@ test('attribution_url builds an https link safely and ignores non-https URLs', a
   );
   await unsafe.due();
   assert.deepEqual(unsafe.calls[2], ['attribution', '© OSM']);
+});
+
+test('zoom controls follow the reading direction', async () => {
+  const page = mount({ places: [{ name: 'A', lat: 1, lng: 2 }] }, { direction: 'rtl' });
+  await page.due();
+  assert.equal(page.calls.find(call => call[0] === 'zoom').at(-1), 'topleft');
 });
 
 test('a single place centers at the authored zoom', async () => {

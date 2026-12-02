@@ -22,6 +22,7 @@
   const state = (entry, value) => {
     entry.block.setAttribute('data-td-diagram-state', value);
     if (entry.kind === 'plantuml') entry.block.setAttribute('data-td-plantuml-state', value);
+    if (entry.expand) entry.expand.hidden = !entry.result;
   };
   function copy(source, status) {
     status.textContent = '';
@@ -30,13 +31,12 @@
       () => { status.textContent = labels.copyError; },
     );
   }
-  function button(text, action) {
-    const node = document.createElement('button');
-    node.type = 'button';
-    node.className = 'td-diagram__action';
-    node.textContent = text;
-    node.addEventListener('click', action);
-    return node;
+  function collapseSource(entry) {
+    if (entry.expand) {
+      if (entry.details.contains(document.activeElement)) entry.expand.focus({ preventScroll: true });
+      entry.details.hidden = true;
+    }
+    entry.details.open = false;
   }
   function release(result) {
     if (!result) return;
@@ -83,9 +83,9 @@
         entry.block.dataset.tdDiagramRendered = 'true';
         entry.block.dataset.tdDiagramTheme = theme;
         if (entry.kind === 'plantuml') entry.block.setAttribute('data-td-plantuml-theme', theme);
-        if (!previous && !entry.sourceTouched) entry.details.open = false;
         state(entry, 'rendered');
-        if (openEntry === entry && dialog.open) paint(entry, true);
+        if (!previous && (!entry.details.open || !entry.sourceTouched)) collapseSource(entry);
+        if (openEntry === entry && dialog.open) paint(entry);
         release(previous);
       } catch (error) {
         release(result);
@@ -93,6 +93,7 @@
         entry.requested = null;
         if (mode() !== theme) { wake(); return; }
         entry.error = error;
+        entry.details.hidden = false;
         entry.details.open = true;
         entry.status.textContent = labels.error;
         entry.status.setAttribute('role', 'alert');
@@ -125,28 +126,28 @@
     entry.details.addEventListener('focusin', () => { entry.sourceTouched = true; });
     const summary = document.createElement('summary');
     summary.textContent = labels.source;
-    summary.addEventListener('click', () => { entry.sourceTouched = true; });
+    summary.addEventListener('click', event => {
+      entry.sourceTouched = true;
+      if (entry.expand && entry.result && !entry.error && entry.details.open) {
+        event.preventDefault();
+        collapseSource(entry);
+      }
+    });
     entry.status = document.createElement('span');
     entry.status.className = 'td-diagram__status';
     entry.status.setAttribute('role', 'status');
-    entry.details.append(summary, button(labels.copy, () => copy(entry.source, entry.status)), entry.pre);
+    const copyButton = document.createElement('button');
+    copyButton.type = 'button';
+    copyButton.className = 'td-diagram__action';
+    copyButton.textContent = labels.copy;
+    copyButton.addEventListener('click', () => copy(entry.source, entry.status));
+    entry.details.append(summary, copyButton, entry.pre);
     entry.block.append(entry.details, entry.status);
-    let expand = entry.block.querySelector('[data-td-diagram-expand]');
-    if (!expand) {
-      expand = button(labels.expand, () => open(entry, expand));
-      expand.className = 'td-diagram__expand';
-      expand.dataset.tdDiagramExpand = '';
-      expand.setAttribute('aria-haspopup', 'dialog');
-      const icon = document.createElement('i');
-      icon.className = 'fa-solid fa-up-right-and-down-left-from-center';
-      icon.setAttribute('aria-hidden', 'true');
-      const text = document.createElement('span');
-      text.className = 'visually-hidden';
-      text.textContent = labels.expand;
-      expand.replaceChildren(icon, text);
-      entry.block.append(expand);
-    } else expand.addEventListener('click', () => open(entry, expand));
-    expand.hidden = typeof dialog.showModal !== 'function';
+    if (typeof dialog.showModal === 'function') {
+      entry.expand = dialog.querySelector('[data-td-diagram-trigger]').content.firstElementChild.cloneNode(true);
+      entry.expand.addEventListener('click', () => open(entry));
+      entry.block.append(entry.expand);
+    }
     state(entry, 'idle');
     entries.push(entry);
     intersection?.observe(entry.block);
@@ -184,15 +185,22 @@
     }
     entries.forEach(entry => {
       entry.printOpen = entry.details.open;
+      entry.printHidden = entry.details.hidden;
       // Dark Mermaid colors assume a dark canvas. Source is ready synchronously
       // and remains legible even when the browser omits print backgrounds.
-      if (!entry.result || (entry.kind === 'mermaid' && entry.theme === 'dark')) entry.details.open = true;
+      if (!entry.result || (entry.kind === 'mermaid' && entry.theme === 'dark')) {
+        entry.details.hidden = false;
+        entry.details.open = true;
+      }
     });
   }
   function endPrint() {
     if (!printing) return;
     printing = false;
-    entries.forEach(entry => { entry.details.open = entry.printOpen ?? entry.details.open; });
+    entries.forEach(entry => {
+      entry.details.open = entry.printOpen ?? entry.details.open;
+      entry.details.hidden = entry.printHidden ?? entry.details.hidden;
+    });
     wake();
   }
   addEventListener('beforeprint', beginPrint);
@@ -262,11 +270,12 @@
   const viewport = dialog.querySelector('[data-td-diagram-zoom-viewport]');
   const canvas = dialog.querySelector('[data-td-diagram-zoom-canvas]');
   const sourcePane = dialog.querySelector('[data-td-diagram-zoom-source]');
-  const sourceToggle = dialog.querySelector('[data-td-diagram-source-toggle]');
+  const drawing = dialog.querySelector('.td-diagram-zoom__drawing');
+  const pictureButton = dialog.querySelector('[data-td-diagram-picture]');
+  const sourceButton = dialog.querySelector('[data-td-diagram-source-toggle]');
   const status = dialog.querySelector('[data-td-diagram-status]');
   const closeButton = dialog.querySelector('[data-td-diagram-zoom-close]');
   const download = dialog.querySelector('[data-td-diagram-download]');
-  const zoomControls = [...dialog.querySelectorAll('[data-td-diagram-zoom-in], [data-td-diagram-zoom-out], [data-td-diagram-zoom-reset]')];
   let openEntry = null;
   let origin = null;
   let paintRevision = 0;
@@ -297,15 +306,16 @@
     applyView();
   }
   function showSource(value) {
-    viewport.hidden = value;
+    drawing.hidden = value;
+    pictureButton.setAttribute('aria-pressed', String(!value));
     sourcePane.hidden = !value;
-    sourceToggle.setAttribute('aria-pressed', String(value));
-    zoomControls.forEach(control => { control.disabled = value || !openEntry?.result; });
+    sourceButton.setAttribute('aria-pressed', String(value));
+    if (!value && canvas.firstElementChild && !canvas.style.transform) fit(true);
   }
-  async function paint(entry, keep = false) {
+  async function paint(entry) {
     const revision = ++paintRevision;
     download.disabled = !entry.result;
-    if (!entry.result) { showSource(true); return; }
+    if (!entry.result) { pictureButton.disabled = true; showSource(true); return; }
     try {
       const img = new Image();
       img.alt = entry.kind === 'plantuml' ? 'PlantUML' : 'Mermaid';
@@ -317,10 +327,11 @@
       img.width = entry.result.width;
       img.height = entry.result.height;
       canvas.replaceChildren(img);
-      if (!keep) { showSource(false); fit(true); }
-      else zoomControls.forEach(control => { control.disabled = viewport.hidden; });
+      pictureButton.disabled = false;
+      if (!drawing.hidden && !canvas.style.transform) fit(true);
     } catch (error) {
       if (openEntry !== entry || revision !== paintRevision) return;
+      pictureButton.disabled = true;
       status.textContent = labels.error;
       showSource(true);
     }
@@ -330,23 +341,35 @@
     suppressRestoreFocus = restoreFocus === false;
     dialog.close();
   });
-  function open(entry, trigger) {
+  function open(entry) {
     window.OinkSurfaceCoordinator?.closeOthers('diagram-zoom');
-    origin = trigger;
+    // A tap in Safari can leave focus on the article. Give the native dialog
+    // the same return target for touch, mouse, and keyboard activation.
+    entry.expand.focus({ preventScroll: true });
+    try {
+      dialog.showModal();
+    } catch {
+      entry.expand.remove();
+      entry.expand = null;
+      entry.details.hidden = false;
+      entry.details.open = true;
+      entry.details.querySelector('summary').focus();
+      return;
+    }
+    origin = entry.expand;
     openEntry = entry;
     status.textContent = '';
     sourcePane.querySelector('code').textContent = entry.source;
     canvas.replaceChildren();
-    dialog.showModal();
+    canvas.style.removeProperty('transform');
+    pictureButton.disabled = !entry.result;
     showSource(!entry.result);
     paint(entry);
     schedule(entry);
     closeButton.focus({ preventScroll: true });
   }
-  sourceToggle.addEventListener('click', () => {
-    showSource(sourcePane.hidden);
-    if (!viewport.hidden) fit();
-  });
+  pictureButton.addEventListener('click', () => showSource(false));
+  sourceButton.addEventListener('click', () => showSource(true));
   dialog.querySelector('[data-td-diagram-copy]').addEventListener('click', () => copy(openEntry.source, status));
   download.addEventListener('click', () => {
     status.textContent = '';
@@ -365,7 +388,7 @@
   dialog.querySelector('[data-td-diagram-zoom-reset]').addEventListener('click', () => fit());
   closeButton.addEventListener('click', () => dialog.close());
   viewport.addEventListener('dblclick', () => fit());
-  addEventListener('resize', () => { if (dialog.open && !viewport.hidden) fit(); });
+  addEventListener('resize', () => { if (dialog.open && !drawing.hidden) fit(); });
   viewport.addEventListener('wheel', event => {
     event.preventDefault();
     const rect = viewport.getBoundingClientRect();
@@ -407,7 +430,7 @@
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) viewport.addEventListener(name, endPointer);
   dialog.addEventListener('keydown', event => {
-    if (!dialog.open || viewport.hidden || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!dialog.open || drawing.hidden || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const moves = { ArrowLeft: [48, 0], ArrowRight: [-48, 0], ArrowUp: [0, 48], ArrowDown: [0, -48] };
     if (moves[event.key]) {
       view.x += moves[event.key][0]; view.y += moves[event.key][1]; applyView();

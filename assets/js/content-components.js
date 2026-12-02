@@ -512,7 +512,11 @@
       });
     }
     L.control
-      .zoom({ zoomInTitle: site.zoomIn || 'Zoom in', zoomOutTitle: site.zoomOut || 'Zoom out' })
+      .zoom({
+        position: getComputedStyle(canvas).direction === 'rtl' ? 'topleft' : 'topright',
+        zoomInTitle: site.zoomIn || 'Zoom in',
+        zoomOutTitle: site.zoomOut || 'Zoom out',
+      })
       .addTo(map);
     L.control
       .attribution({ prefix: false })

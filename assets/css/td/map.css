@@ -260,35 +260,9 @@
   color: var(--bs-body-color);
 }
 
-.td-map .leaflet-container a.leaflet-popup-close-button:focus-visible,
-.td-map .leaflet-container .leaflet-bar a:focus-visible {
-  outline: 2px solid var(--bs-focus-ring-color, var(--bs-link-color));
+.td-map .leaflet-container a.leaflet-popup-close-button:focus-visible {
+  outline: 2px solid var(--bs-link-color);
   outline-offset: -2px;
-}
-
-.td-map .leaflet-container .leaflet-bar {
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--td-map-radius);
-  box-shadow: var(--td-brand-shadow-sm, 0 1px 5px rgba(0, 0, 0, 0.25));
-  overflow: hidden;
-}
-
-.td-map .leaflet-container .leaflet-bar a {
-  background: var(--bs-body-bg);
-  color: var(--bs-body-color);
-  border-bottom-color: var(--bs-border-color);
-  border-radius: 0;
-}
-
-.td-map .leaflet-container .leaflet-bar a:hover,
-.td-map .leaflet-container .leaflet-bar a:focus-visible {
-  background: var(--bs-secondary-bg);
-  color: var(--bs-emphasis-color, var(--bs-body-color));
-}
-
-.td-map .leaflet-container .leaflet-bar a.leaflet-disabled {
-  background: var(--bs-tertiary-bg, var(--bs-secondary-bg));
-  color: var(--bs-secondary-color);
 }
 
 .td-map .leaflet-container .leaflet-control-attribution {

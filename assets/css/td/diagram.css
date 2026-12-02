@@ -51,64 +51,172 @@
   margin-inline: auto;
 }
 
-/* Corner control, the same idea as the code block's own: present for keyboard
-   and touch, quiet until the pointer arrives. */
-.td-diagram__expand {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  display: grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  padding: 0;
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius);
-  background: var(--bs-body-bg);
-  color: var(--bs-secondary-color);
-  opacity: 0;
-  transition: opacity 0.15s ease-in-out;
+/* Shared tools for article diagrams. Leaflet owns the map's corner containers;
+   its zoom links use the same surface and hit targets as the diagram buttons. */
+@media screen {
+  .td-diagram:has(> .td-diagram__expand) {
+    --td-diagram-corner-space: calc(var(--td-diagram-tool-size, 2rem) + 0.75rem);
+  }
+
+  .td-diagram__stage:not(:empty) {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--td-diagram-corner-space, 0px);
+  }
+
+  /* Equal flexible margins center a small picture. A wide one gives up only
+     the width of the corner button, so even the last node remains readable. */
+  .td-diagram__stage::before, .td-diagram__stage::after {
+    content: "";
+    flex: 1 0 0;
+  }
+
+  .td-diagram__stage::after {
+    min-inline-size: var(--td-diagram-corner-space, 0px);
+  }
+
+  .td-diagram__stage > :is(svg, img) {
+    min-inline-size: 0;
+  }
 }
 
-.td-diagram__expand:hover {
+.td-diagram-tool,
+dialog.drawioframe > .drawioframe__close,
+.td-map .leaflet-container .leaflet-control-zoom a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-inline-size: var(--td-diagram-tool-size, 2rem);
+  min-block-size: var(--td-diagram-tool-size, 2rem);
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--td-control-radius);
+  background: transparent;
+  color: var(--bs-body-color);
+  font-family: var(--td-meta-font-family);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+dialog.drawioframe > .drawioframe__close {
+  padding-inline: 0.75rem;
+}
+
+.td-diagram-tool > i {
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.td-diagram-corner,
+.td-map .leaflet-container .leaflet-control-zoom,
+.td-diagram-zoom__navigation,
+dialog.drawioframe > .drawioframe__close {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--td-control-radius);
+  background: var(--bs-body-bg);
+  box-shadow: var(--td-brand-shadow-sm, var(--bs-box-shadow-sm));
+}
+
+.td-diagram-corner,
+.td-diagram-zoom__navigation {
+  display: inline-flex;
+  align-items: center;
+}
+
+.td-diagram-corner {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0.375rem;
+  inset-inline-end: 0.375rem;
+}
+
+.td-map .leaflet-container .leaflet-control-zoom {
+  margin: 0.375rem;
+}
+
+.td-map .leaflet-container .leaflet-control-zoom a {
+  display: flex;
+  inline-size: auto;
+  block-size: auto;
+  text-decoration: none;
+  font-size: 1rem;
+}
+
+.td-diagram-corner,
+.td-map .leaflet-control-zoom {
+  opacity: 0;
+  transition: opacity var(--td-motion-duration-fast) ease;
+}
+
+:is(.td-diagram, .markmap, .drawio):is(:hover, :focus-within) > .td-diagram-corner,
+.td-map__canvas:is(:hover, :focus-within) .leaflet-control-zoom {
+  opacity: 1;
+}
+
+.td-diagram-tool:enabled:hover,
+dialog.drawioframe > .drawioframe__close:hover,
+.td-map .leaflet-container .leaflet-control-zoom a:hover {
   background: var(--bs-tertiary-bg);
+  color: var(--bs-link-color);
+}
+
+.td-diagram-tool:focus-visible,
+dialog.drawioframe > .drawioframe__close:focus-visible,
+.td-map .leaflet-container .leaflet-control-zoom a:focus-visible {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: -2px;
   color: var(--bs-body-color);
 }
 
-.td-diagram__expand:focus-visible {
-  opacity: 1;
-  outline: 3px solid currentColor;
-  outline-offset: 2px;
+.td-diagram-corner:focus-visible,
+dialog.drawioframe > .drawioframe__close:focus-visible {
+  background: var(--bs-body-bg);
 }
 
-.td-diagram:hover > .td-diagram__expand,
-.td-diagram:focus-within > .td-diagram__expand {
-  opacity: 1;
+.td-diagram-tool:disabled,
+.td-map .leaflet-container .leaflet-control-zoom a.leaflet-disabled {
+  opacity: 0.5;
+  color: var(--bs-secondary-color);
+  cursor: default;
 }
 
-/* Without hover there is nothing to reveal the control, so it stays out. */
-@media (hover: none) {
-  .td-diagram__expand {
+@media (hover: none), (any-pointer: coarse), (forced-colors: active) {
+  .td-diagram-corner, .td-map .leaflet-control-zoom {
     opacity: 1;
   }
 }
 
+@media (any-pointer: coarse) {
+  .td-diagram, .td-diagram-zoom, .markmap, .drawio, .drawioframe, .td-map {
+    --td-diagram-tool-size: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .td-diagram__expand {
+  .td-diagram-corner, .td-map .leaflet-control-zoom {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .td-diagram__expand {
-    opacity: 1;
+  .td-diagram-corner,
+  .td-diagram-zoom__navigation, .td-diagram-zoom__modes {
     border-color: ButtonBorder;
+  }
+}
+
+@media print {
+  .td-diagram-corner {
+    display: none !important;
   }
 }
 
 /* ---------------------------------------------------------------- dialog -- */
 .td-diagram-zoom {
-  inline-size: auto;
+  inline-size: fit-content;
   max-inline-size: 100vw;
   max-block-size: 100vh;
   max-block-size: 100dvh;
@@ -136,7 +244,7 @@
   block-size: calc(100vh - 2rem);
   block-size: calc(100dvh - 2rem);
   border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius-lg);
+  border-radius: var(--td-control-radius);
   background: var(--bs-body-bg);
   box-shadow: var(--bs-box-shadow-lg);
   overflow: hidden;
@@ -144,41 +252,103 @@
 
 .td-diagram-zoom__controls {
   display: flex;
-  flex-wrap: wrap;
   flex-shrink: 0;
-  justify-content: flex-end;
-  gap: 0.25rem;
-  padding: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.375rem 0.625rem;
   border-block-end: 1px solid var(--bs-border-color);
 }
 
-.td-diagram-zoom__control {
-  display: grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  padding: 0;
+.td-diagram-zoom__modes,
+.td-diagram-zoom__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.td-diagram-zoom__modes {
+  max-inline-size: 100%;
+  padding: 2px;
   border: 1px solid var(--bs-border-color);
-  border-radius: 50%;
-  background: var(--bs-body-bg);
-  color: var(--bs-body-color);
-}
-
-.td-diagram-zoom__control svg,
-.td-diagram-zoom__control i {
-  inline-size: 1rem;
-  block-size: 1rem;
-  font-size: 0.875rem;
-  line-height: 1;
-}
-
-.td-diagram-zoom__control:hover {
+  border-radius: var(--td-control-radius);
   background: var(--bs-tertiary-bg);
 }
 
-.td-diagram-zoom__control:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 2px;
+.td-diagram-zoom__modes .td-diagram-tool {
+  padding-inline: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.td-diagram-zoom__modes [aria-pressed="true"] {
+  background: var(--bs-body-bg);
+  color: var(--bs-link-color);
+  box-shadow: inset 0 -2px currentColor;
+}
+
+@media (forced-colors: active) {
+  .td-diagram-zoom__modes [aria-pressed="true"] {
+    border-block-end: 2px solid Highlight;
+  }
+}
+
+.td-diagram-zoom__actions {
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.td-diagram-zoom__actions [aria-label] {
+  padding-inline: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 36rem) {
+  .td-diagram-zoom__download-label {
+    display: none;
+  }
+}
+
+.td-diagram-zoom__close {
+  margin-inline-start: 0.375rem;
+}
+
+@media (max-width: 28rem) {
+  .td-diagram-zoom__controls {
+    column-gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
+  .td-diagram-zoom__modes i {
+    display: none;
+  }
+  .td-diagram-zoom__modes .td-diagram-tool {
+    padding-inline: 0.375rem;
+  }
+  .td-diagram-zoom__close {
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 24rem) {
+  .td-diagram-zoom__copy-label {
+    display: none;
+  }
+}
+
+.td-diagram-zoom__drawing {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* The fit calculation measures the unobstructed viewport above these tools. */
+.td-diagram-zoom__navigation {
+  align-self: center;
+  flex-shrink: 0;
+  margin-block: 0.125rem 0.75rem;
 }
 
 .td-diagram-zoom__viewport {
@@ -250,6 +420,10 @@
   font-size: 0.875rem;
 }
 
+.td-diagram__source[hidden] + .td-diagram__status {
+  display: none;
+}
+
 .td-diagram__stage {
   overflow: auto;
 }
@@ -266,7 +440,6 @@
 
 .td-diagram-zoom__status {
   flex-shrink: 0;
-  min-block-size: 1.5rem;
   margin: 0;
   padding-inline: 0.75rem;
   font-size: 0.875rem;
@@ -274,16 +447,6 @@
 
 .td-diagram-zoom [hidden] {
   display: none !important;
-}
-
-.td-diagram-zoom__control:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.td-diagram-zoom__control[aria-pressed="true"] {
-  background: var(--bs-tertiary-bg);
-  border-color: currentColor;
 }
 
 .td-diagram__source > summary:focus-visible,
@@ -296,18 +459,14 @@
 }
 
 @media (pointer: coarse) {
-  .td-diagram__expand, .td-diagram-zoom__control {
-    inline-size: 44px;
-    block-size: 44px;
-  }
   .td-diagram__source > summary, .td-diagram__action {
     min-block-size: 44px;
   }
 }
 
 @media print {
-  .td-diagram__expand, .td-diagram__action, .td-diagram__status,
-.td-diagram__source > summary {
+  .td-diagram__action, .td-diagram__status,
+  .td-diagram__source > summary {
     display: none !important;
   }
   .td-diagram[data-td-diagram-rendered="true"] > .td-diagram__source {

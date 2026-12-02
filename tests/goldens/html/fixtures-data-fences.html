@@ -62,7 +62,7 @@ document.documentElement.setAttribute('data-theme', theme);
 <meta property="og:image" content="https://example.org/images/oink.webp">
 <meta itemprop="name" content="Data fences">
 <meta itemprop="description" content="Declarative charts, infographics and checksum lists as fenced code blocks.">
-<meta itemprop="wordCount" content="29">
+<meta itemprop="wordCount" content="27">
 <meta itemprop="image" content="https://example.org/images/oink.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://example.org/images/oink.webp">
@@ -823,8 +823,6 @@ data-td-echarts>
 <div class="td-diagram__stage" data-td-diagram-stage></div>
 <pre class="td-mermaid-source" tabindex="0"><code class="language-mermaid">flowchart LR
 Fence --&gt; Figure --&gt; Runtime</code></pre>
-<button class="td-diagram__expand d-print-none" type="button" hidden data-td-diagram-expand aria-haspopup="dialog"><i class="td-shell-icon td-shell-icon--expand fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i><span class="visually-hidden">Enlarge diagram</span>
-</button>
 <script type="application/json" data-td-diagram-source>"flowchart LR\n  Fence --\u003e Figure --\u003e Runtime"</script>
 </figure>
 <div class="td-page-end">
@@ -1152,32 +1150,46 @@ data-td-label-expand="Show footer links"><i class="td-shell-icon td-shell-icon--
 <script src="/js/core.min.<hash>.js" integrity="<sri>" crossorigin="anonymous"></script>
 <dialog class="td-diagram-zoom d-print-none" data-td-diagram-zoom-dialog
 aria-label="Diagram preview">
-<script type="application/json" data-td-diagram-labels>{"copied":"Copied","copy":"Copy code","copyError":"Copy failed","downloadError":"Could not download SVG","downloadStarted":"SVG download requested","error":"The diagram could not be rendered","expand":"Enlarge diagram","source":"Source"}</script>
+<script type="application/json" data-td-diagram-labels>{"copied":"Copied","copy":"Copy source","copyError":"Copy failed","downloadError":"Could not download SVG","downloadStarted":"SVG download requested","error":"The diagram could not be rendered","source":"Source"}</script>
+<template data-td-diagram-trigger>
+<button class="td-diagram-tool td-diagram-corner td-diagram__expand" type="button" data-td-diagram-expand aria-haspopup="dialog" title="Enlarge diagram and view source"><i class="td-shell-icon td-shell-icon--expand fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i><span class="visually-hidden">Enlarge diagram and view source</span>
+</button>
+</template>
 <div class="td-diagram-zoom__surface">
 <div class="td-diagram-zoom__controls">
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-out title="Zoom out"><i class="td-shell-icon td-shell-icon--zoom-out fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i><span class="visually-hidden">Zoom out</span>
+<div class="td-diagram-zoom__modes" role="group" aria-label="Diagram preview">
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-picture aria-pressed="true" aria-controls="td-diagram-picture-view"><i class="td-shell-icon td-shell-icon--image fa-regular fa-image" aria-hidden="true"></i><span>Diagram</span>
 </button>
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-in title="Zoom in"><i class="td-shell-icon td-shell-icon--zoom-in fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i><span class="visually-hidden">Zoom in</span>
-</button>
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-reset title="Fit to window"><i class="td-shell-icon td-shell-icon--fit fa-solid fa-compress" aria-hidden="true"></i><span class="visually-hidden">Fit to window</span>
-</button>
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-source-toggle aria-pressed="false" aria-controls="td-diagram-source-view" title="Source">
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-source-toggle aria-pressed="false" aria-controls="td-diagram-source-view">
 <i class="fa-solid fa-code" aria-hidden="true"></i>
-<span class="visually-hidden">Source</span>
-</button>
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-copy title="Copy code">
-<i class="fa-regular fa-copy" aria-hidden="true"></i>
-<span class="visually-hidden">Copy code</span>
-</button>
-<button class="td-diagram-zoom__control" type="button" data-td-diagram-download title="Download SVG">
-<i class="fa-solid fa-download" aria-hidden="true"></i>
-<span class="visually-hidden">Download SVG</span>
-</button>
-<button class="td-diagram-zoom__control td-diagram-zoom__close" type="button" data-td-diagram-zoom-close title="Close diagram preview"><i class="td-shell-icon td-shell-icon--x fa-solid fa-xmark" aria-hidden="true"></i><span class="visually-hidden">Close diagram preview</span>
+<span>Source</span>
 </button>
 </div>
+<div class="td-diagram-zoom__actions">
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-copy aria-label="Copy source" title="Copy source">
+<i class="fa-regular fa-copy" aria-hidden="true"></i>
+<span class="td-diagram-zoom__copy-label">Copy source</span>
+</button>
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-download aria-label="Download SVG" title="Download SVG">
+<i class="fa-solid fa-download" aria-hidden="true"></i>
+<span class="td-diagram-zoom__download-label">Download SVG</span>
+</button>
+<button class="td-diagram-tool td-diagram-zoom__control td-diagram-zoom__close" type="button" data-td-diagram-zoom-close title="Close diagram preview"><i class="td-shell-icon td-shell-icon--x fa-solid fa-xmark" aria-hidden="true"></i><span class="visually-hidden">Close diagram preview</span>
+</button>
+</div>
+</div>
+<div class="td-diagram-zoom__drawing" id="td-diagram-picture-view">
 <div class="td-diagram-zoom__viewport" data-td-diagram-zoom-viewport tabindex="0" role="region" aria-label="Diagram preview">
 <div class="td-diagram-zoom__canvas" data-td-diagram-zoom-canvas></div>
+</div>
+<div class="td-diagram-zoom__navigation">
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-out title="Zoom out"><i class="td-shell-icon td-shell-icon--zoom-out fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i><span class="visually-hidden">Zoom out</span>
+</button>
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-in title="Zoom in"><i class="td-shell-icon td-shell-icon--zoom-in fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i><span class="visually-hidden">Zoom in</span>
+</button>
+<button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-reset title="Fit to window"><i class="td-shell-icon td-shell-icon--fit fa-solid fa-compress" aria-hidden="true"></i><span class="visually-hidden">Fit to window</span>
+</button>
+</div>
 </div>
 <pre class="td-diagram-zoom__source" data-td-diagram-zoom-source id="td-diagram-source-view" tabindex="0" hidden><code></code></pre>
 <p class="td-diagram-zoom__status" data-td-diagram-status role="status" aria-live="polite"></p>

@@ -26,6 +26,16 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   blank or non-string source warn and drop the visual. Print shows the source
   as plain text. Custom shells get the dark syntax palette in the Landing stylesheet.
 
+### Changed
+
+- Mermaid, local PlantUML, Markmap, Draw.io and map zoom place their article
+  controls at the top right (top left in RTL). Hover or keyboard focus reveals them.
+  Touch and forced-colors modes show them at rest. The Mermaid and PlantUML
+  viewer has labelled Diagram and Source views. A successful drawing leaves
+  the article clear of the source row. Failed rendering or an unavailable
+  viewer keeps source accessible in place. The buttons leave static diagrams
+  fully visible, and editable images keep their original links.
+
 ### Fixed
 
 - Static sidebar group labels now sit between their parent row and the links

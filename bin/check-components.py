@@ -249,10 +249,13 @@ def check_data_fences(hugo: str) -> list[str]:
             '<div class="td-diagram__stage" data-td-diagram-stage></div>',
             '<pre class="td-mermaid-source" tabindex="0"><code class="language-mermaid">graph TD; A--&gt;B;</code></pre>',
             'data-td-mermaid-config',
-            'data-td-diagram-source-toggle',
+            '<template data-td-diagram-trigger>',
+            'data-td-diagram-picture aria-pressed="true" aria-controls="td-diagram-picture-view"',
+            'data-td-diagram-source-toggle aria-pressed="false" aria-controls="td-diagram-source-view"',
+            'data-td-diagram-copy aria-label="Copy source"',
             'data-td-diagram-download',
             '<script type="application/json" data-td-diagram-source>"graph TD; A--\\u003eB;"</script>',
-            'data-td-diagram-expand aria-haspopup="dialog"',
+            'data-td-diagram-expand aria-haspopup="dialog" title="Enlarge diagram and view source"',
         ):
             require(marker in html, f"data fence HTML missing {marker}", errors)
         require(

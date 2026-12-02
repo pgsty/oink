@@ -77,7 +77,7 @@
 {{ $_ := partialCached "content/video-embeds.html" . .Site.Language.Lang -}}
 {{ $_ = partialCached "content/map-config.html" . .Site.Language.Lang -}}
 {{ if $drawioActive -}}
-<script type="application/json" id="td-drawio-config">{{ dict "server" $drawioServer "close" (T "ui_search_close") | jsonify | safeJS }}</script>
+<script type="application/json" id="td-drawio-config">{{ dict "server" $drawioServer "edit" (T "ui_drawio_edit") "close" (T "ui_search_close") | jsonify | safeJS }}</script>
 {{ end -}}
 
 {{/* The registry reads this manifest synchronously while js/actions.js loads,

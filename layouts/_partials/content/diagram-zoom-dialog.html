@@ -2,40 +2,58 @@
        the independent image viewer retains ownership of ordinary image zoom. */ -}}
 <dialog class="td-diagram-zoom d-print-none" data-td-diagram-zoom-dialog
         aria-label="{{ T "ui_diagram_zoom_dialog" }}">
-  <script type="application/json" data-td-diagram-labels>{{ dict "source" (T "ui_release_source") "expand" (T "ui_diagram_expand") "copy" (T "ui_code_copy_label") "copied" (T "ui_code_copied") "copyError" (T "ui_code_copy_error") "error" (T "ui_diagram_error") "downloadStarted" (T "ui_diagram_download_started") "downloadError" (T "ui_diagram_download_error") | jsonify | safeJS }}</script>
+  <script type="application/json" data-td-diagram-labels>{{ dict "source" (T "ui_release_source") "copy" (T "ui_diagram_copy_source") "copied" (T "ui_code_copied") "copyError" (T "ui_code_copy_error") "error" (T "ui_diagram_error") "downloadStarted" (T "ui_diagram_download_started") "downloadError" (T "ui_diagram_download_error") | jsonify | safeJS }}</script>
+  <template data-td-diagram-trigger>
+    <button class="td-diagram-tool td-diagram-corner td-diagram__expand" type="button" data-td-diagram-expand aria-haspopup="dialog" title="{{ T "ui_diagram_expand" }}">
+      {{- partialCached "shell/icon.html" "expand" "diagram-expand" -}}
+      <span class="visually-hidden">{{ T "ui_diagram_expand" }}</span>
+    </button>
+  </template>
   <div class="td-diagram-zoom__surface">
     <div class="td-diagram-zoom__controls">
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-out title="{{ T "ui_diagram_zoom_out" }}">
-        {{- partialCached "shell/icon.html" "zoom-out" "diagram-zoom-out" -}}
-        <span class="visually-hidden">{{ T "ui_diagram_zoom_out" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-in title="{{ T "ui_diagram_zoom_in" }}">
-        {{- partialCached "shell/icon.html" "zoom-in" "diagram-zoom-in" -}}
-        <span class="visually-hidden">{{ T "ui_diagram_zoom_in" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-zoom-reset title="{{ T "ui_diagram_fit" }}">
-        {{- partialCached "shell/icon.html" "fit" "diagram-zoom-fit" -}}
-        <span class="visually-hidden">{{ T "ui_diagram_fit" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-source-toggle aria-pressed="false" aria-controls="td-diagram-source-view" title="{{ T "ui_release_source" }}">
-        <i class="fa-solid fa-code" aria-hidden="true"></i>
-        <span class="visually-hidden">{{ T "ui_release_source" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-copy title="{{ T "ui_code_copy_label" }}">
-        <i class="fa-regular fa-copy" aria-hidden="true"></i>
-        <span class="visually-hidden">{{ T "ui_code_copy_label" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control" type="button" data-td-diagram-download title="{{ T "ui_diagram_download" }}">
-        <i class="fa-solid fa-download" aria-hidden="true"></i>
-        <span class="visually-hidden">{{ T "ui_diagram_download" }}</span>
-      </button>
-      <button class="td-diagram-zoom__control td-diagram-zoom__close" type="button" data-td-diagram-zoom-close title="{{ T "ui_diagram_zoom_close" }}">
-        {{- partialCached "shell/icon.html" "x" "diagram-zoom-close" -}}
-        <span class="visually-hidden">{{ T "ui_diagram_zoom_close" }}</span>
-      </button>
+      <div class="td-diagram-zoom__modes" role="group" aria-label="{{ T "ui_diagram_zoom_dialog" }}">
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-picture aria-pressed="true" aria-controls="td-diagram-picture-view">
+          {{- partialCached "shell/icon.html" "image" "diagram-picture" -}}
+          <span>{{ T "ui_diagram_picture" }}</span>
+        </button>
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-source-toggle aria-pressed="false" aria-controls="td-diagram-source-view">
+          <i class="fa-solid fa-code" aria-hidden="true"></i>
+          <span>{{ T "ui_release_source" }}</span>
+        </button>
+      </div>
+      <div class="td-diagram-zoom__actions">
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-copy aria-label="{{ T "ui_diagram_copy_source" }}" title="{{ T "ui_diagram_copy_source" }}">
+          <i class="fa-regular fa-copy" aria-hidden="true"></i>
+          <span class="td-diagram-zoom__copy-label">{{ T "ui_diagram_copy_source" }}</span>
+        </button>
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-download aria-label="{{ T "ui_diagram_download" }}" title="{{ T "ui_diagram_download" }}">
+          <i class="fa-solid fa-download" aria-hidden="true"></i>
+          <span class="td-diagram-zoom__download-label">{{ T "ui_diagram_download" }}</span>
+        </button>
+        <button class="td-diagram-tool td-diagram-zoom__control td-diagram-zoom__close" type="button" data-td-diagram-zoom-close title="{{ T "ui_diagram_zoom_close" }}">
+          {{- partialCached "shell/icon.html" "x" "diagram-zoom-close" -}}
+          <span class="visually-hidden">{{ T "ui_diagram_zoom_close" }}</span>
+        </button>
+      </div>
     </div>
-    <div class="td-diagram-zoom__viewport" data-td-diagram-zoom-viewport tabindex="0" role="region" aria-label="{{ T "ui_diagram_zoom_dialog" }}">
-      <div class="td-diagram-zoom__canvas" data-td-diagram-zoom-canvas></div>
+    <div class="td-diagram-zoom__drawing" id="td-diagram-picture-view">
+      <div class="td-diagram-zoom__viewport" data-td-diagram-zoom-viewport tabindex="0" role="region" aria-label="{{ T "ui_diagram_zoom_dialog" }}">
+        <div class="td-diagram-zoom__canvas" data-td-diagram-zoom-canvas></div>
+      </div>
+      <div class="td-diagram-zoom__navigation">
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-out title="{{ T "ui_diagram_zoom_out" }}">
+          {{- partialCached "shell/icon.html" "zoom-out" "diagram-zoom-out" -}}
+          <span class="visually-hidden">{{ T "ui_diagram_zoom_out" }}</span>
+        </button>
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-in title="{{ T "ui_diagram_zoom_in" }}">
+          {{- partialCached "shell/icon.html" "zoom-in" "diagram-zoom-in" -}}
+          <span class="visually-hidden">{{ T "ui_diagram_zoom_in" }}</span>
+        </button>
+        <button class="td-diagram-tool td-diagram-zoom__control" type="button" data-td-diagram-zoom-reset title="{{ T "ui_diagram_fit" }}">
+          {{- partialCached "shell/icon.html" "fit" "diagram-zoom-fit" -}}
+          <span class="visually-hidden">{{ T "ui_diagram_fit" }}</span>
+        </button>
+      </div>
     </div>
     <pre class="td-diagram-zoom__source" data-td-diagram-zoom-source id="td-diagram-source-view" tabindex="0" hidden><code></code></pre>
     <p class="td-diagram-zoom__status" data-td-diagram-status role="status" aria-live="polite"></p>

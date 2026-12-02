@@ -141,7 +141,10 @@ ui_action_unavailable: unavailable
 ui_image_zoom_dialog: Image preview
 ui_image_zoom_open: Open image preview
 ui_image_zoom_close: Close image preview
-ui_diagram_expand: Enlarge diagram
+ui_diagram_picture: "Diagram"
+ui_diagram_copy_source: "Copy source"
+ui_drawio_edit: "Edit in Draw.io"
+ui_diagram_expand: Enlarge diagram and view source
 ui_diagram_zoom_dialog: Diagram preview
 ui_diagram_zoom_close: Close diagram preview
 ui_diagram_zoom_in: Zoom in

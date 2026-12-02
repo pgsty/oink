@@ -74,7 +74,7 @@
       function makeControl(className, iconClass, label) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'td-markmap__control ' + className;
+        button.className = 'td-diagram-tool td-markmap__control ' + className;
         button.title = label;
         const icon = document.createElement('i');
         icon.className = iconClass;
@@ -86,7 +86,7 @@
         return button;
       }
       const controls = document.createElement('div');
-      controls.className = 'td-markmap__controls';
+      controls.className = 'td-diagram-corner td-markmap__controls';
       const reset = makeControl('td-markmap__fit', 'fa-solid fa-compress', fitLabel);
       const download = makeControl('td-markmap__download', 'fa-solid fa-download', downloadLabel);
       controls.append(reset, download);

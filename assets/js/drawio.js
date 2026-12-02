@@ -2,7 +2,7 @@
   'use strict';
 
   var shade, iframe, activeHandler, opener;
-  var server, closeLabel;
+  var server, editLabel, closeLabel;
 
   var closeFrame = function (restoreFocus) {
     if (activeHandler) {
@@ -52,8 +52,14 @@
     close.addEventListener('click', function () { closeFrame(); });
     shade.appendChild(close);
     document.body.appendChild(shade);
-    shade.showModal();
+    try {
+      shade.showModal();
+    } catch {
+      closeFrame(false);
+      return false;
+    }
     close.focus();
+    return true;
   };
 
   var imghandler = function (img, imgdata) {
@@ -64,27 +70,41 @@
     };
     Object.keys(options).forEach(function (key) { url.searchParams.set(key, options[key]); });
 
-    var wrapper = document.createElement('div');
-    wrapper.classList.add('drawio');
-    // Zoom may already own a button around the image. Wrap that whole control
-    // so Edit stays its sibling, never an interactive child of another button.
-    var imageControl = img.closest('.td-image-zoom__trigger') || img;
-    imageControl.parentNode.insertBefore(wrapper, imageControl);
-    wrapper.appendChild(imageControl);
+    // Keep the author's link or the image viewer's button intact. Two editable
+    // images in the same link share one adjacent group of editing buttons.
+    var imageControl = img.closest('a, .td-image-zoom__trigger') || img;
+    var controls = imageControl.nextElementSibling;
+    if (!controls || !controls.classList.contains('td-drawio-tools')) {
+      var wrapper = document.createElement('span');
+      wrapper.classList.add('drawio');
+      imageControl.parentNode.insertBefore(wrapper, imageControl);
+      wrapper.appendChild(imageControl);
+      controls = document.createElement('span');
+      controls.classList.add('td-diagram-corner', 'td-drawio-tools');
+      wrapper.appendChild(controls);
+    }
 
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.tabIndex = 0; // Keep Edit in Safari's Tab sequence.
-    btn.classList.add('drawiobtn');
-    btn.setAttribute('aria-label', 'Draw.io');
+    btn.classList.add('drawiobtn', 'td-diagram-tool');
+    btn.title = editLabel;
+    btn.setAttribute('aria-label', img.alt ? editLabel + ' · ' + img.alt : editLabel);
+    btn.setAttribute('aria-haspopup', 'dialog');
     btn.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>');
-    wrapper.appendChild(btn);
+    controls.appendChild(btn);
 
     btn.addEventListener('click', function () {
       if (iframe) return;
       if (window.OinkSurfaceCoordinator) window.OinkSurfaceCoordinator.closeOthers('drawio');
       opener = btn;
-      insertFrame();
+      if (!insertFrame()) {
+        btn.remove();
+        if (!controls.childElementCount) controls.parentNode.replaceWith(imageControl);
+        if (imageControl === img) img.tabIndex = -1;
+        imageControl.focus({ preventScroll: true });
+        return;
+      }
       activeHandler = function (evt) {
         if (!iframe || evt.source !== iframe.contentWindow || evt.origin !== url.origin
           || typeof evt.data !== 'string' || !evt.data) return;
@@ -129,9 +149,10 @@
 
   var initDrawio = function () {
     var config = document.getElementById('td-drawio-config');
-    if (!config) return;
+    if (!config || typeof window.HTMLDialogElement?.prototype.showModal !== 'function') return;
     var options = JSON.parse(config.textContent);
     server = options.server;
+    editLabel = options.edit || 'Draw.io';
     closeLabel = options.close || 'Close';
     if (window.OinkSurfaceCoordinator) window.OinkSurfaceCoordinator.register('drawio', closeFrame);
     window.addEventListener('beforeprint', function () { closeFrame(false); });

@@ -26,10 +26,6 @@
 <figure class="td-diagram td-diagram--mermaid{{ with $policy.class }} {{ . }}{{ end }}" data-td-diagram{{ partial "content/attrs.html" $policy.generic }}>
   <div class="td-diagram__stage" data-td-diagram-stage></div>
   <pre class="td-mermaid-source" tabindex="0"><code class="language-mermaid">{{ $source }}</code></pre>
-  <button class="td-diagram__expand d-print-none" type="button" hidden data-td-diagram-expand aria-haspopup="dialog">
-    {{- partialCached "shell/icon.html" "expand" "diagram-expand" -}}
-    <span class="visually-hidden">{{ T "ui_diagram_expand" }}</span>
-  </button>
   <script type="application/json" data-td-diagram-source>{{ $source | jsonify | safeJS }}</script>
 </figure>
 {{- end -}}

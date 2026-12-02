@@ -49,11 +49,12 @@ function editor(server = 'https://editor.example/edit?lang=zh#diagram') {
   const document = {
     baseURI: 'https://site.example/docs/', body,
     createElement: element,
-    getElementById() { return { textContent: JSON.stringify({ server }) }; },
+    getElementById() { return { textContent: JSON.stringify({ server, edit: 'In Draw.io bearbeiten' }) }; },
     querySelectorAll() { return [image]; },
     addEventListener(event, fn) { listeners.set(event, fn); },
   };
   const window = {
+    HTMLDialogElement: { prototype: { showModal() {} } },
     addEventListener(event, fn) { listeners.set(event, fn); },
     removeEventListener(event, fn) { if (listeners.get(event) === fn) listeners.delete(event); },
   };
@@ -93,6 +94,8 @@ test('Draw.io preserves editor query parameters and fragments', () => {
   for (const server of ['https://editor.example/edit?lang=zh#diagram', '/edit?lang=zh#diagram']) {
     const runtime = editor(server);
     const url = new URL(runtime.frame.getAttribute('src'), 'https://site.example/docs/');
+    assert.equal(runtime.opener.getAttribute('aria-label'), 'In Draw.io bearbeiten');
+    assert.equal(runtime.opener.title, runtime.opener.getAttribute('aria-label'));
     assert.equal(url.searchParams.get('lang'), 'zh');
     assert.equal(url.searchParams.get('embed'), '1');
     assert.equal(url.searchParams.get('proto'), 'json');
@@ -174,7 +177,7 @@ function probedSources(images) {
       querySelectorAll() { return nodes; },
       addEventListener(event, fn) { if (event === 'DOMContentLoaded') ready = fn; },
     },
-    window: { addEventListener() {}, removeEventListener() {} },
+    window: { HTMLDialogElement: { prototype: { showModal() {} } }, addEventListener() {}, removeEventListener() {} },
     URL,
     XMLHttpRequest: class {
       open(method, src) { requested.push(src); }

@@ -24,6 +24,11 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Fixed
 
+- Static sidebar group labels now sit between their parent row and the links
+  they introduce. They use the navigation type size at medium weight, and a
+  font-relative gap above the label marks each group. The sidebar rail
+  breaks at the label, so each group keeps its own length of rail. This
+  replaces the horizontal rule.
 - Invalid site and page `keyboard_nav` values now warn and fall back
   to enabled across the keyboard runtime, shortcut hints and browsing history.
   An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.

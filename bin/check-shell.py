@@ -196,6 +196,22 @@ def check_sources() -> list[str]:
             and "td-shell-sidebar__footer" not in sidebar_styles
             and 'aria-label="GitHub"' not in footer_line,
             "sidebar or bottom bar still carries the retired utility/GitHub dock", errors)
+    divider_label = css_family(sidebar_styles, ".td-shell-tree__heading-label")
+    require("padding-inline" in divider_label and "--td-shell-indent" in divider_label,
+            "static sidebar labels must follow the navigation depth in both directions", errors)
+    divider_weight = re.search(r"font-weight:\s*(\d+)", divider_label)
+    require(divider_weight is not None and int(divider_weight.group(1)) % 100 == 0,
+            "static sidebar labels need a named weight; an in-between one resolves to a different face per script", errors)
+    divider_rest = re.search(r"padding-block:\s*([\d.]+)em;",
+                             css_family(sidebar_styles, ".td-shell-tree__heading"))
+    divider_lead = re.search(r"padding-block-start:\s*([\d.]+)em;",
+                             css_family(sidebar_styles, ".td-shell-tree__item + .td-shell-tree__heading"))
+    require(divider_rest is not None and divider_lead is not None
+            and 0 < float(divider_rest.group(1)) < 1 < float(divider_lead.group(1)),
+            "a divider after another row needs more than an em above it and a short gap below", errors)
+    require(".td-shell-tree__list--2 > li:not(.td-shell-tree__heading)::before" in sidebar_styles
+            and ".td-shell-tree__list--2::before" not in sidebar_styles,
+            "the sidebar rail must break at a static label instead of running past it", errors)
     # The theme color's own docstring lists "the section's own mark in the root
     # switcher" among the surfaces it owns. The open list colours each root from
     # its own section; the closed trigger shows the root the reader is already

@@ -197,28 +197,32 @@
   background: var(--bs-border-color);
 }
 
-/* Content authors may insert a non-link grouping label into a long sidebar
-   with `sidebar_divider: true`. It is intentionally neither focusable nor a
-   pager destination. */
+/* A static label opens a group of links. The space above it is the break
+   between groups, scaled to the type size of this navigation tree. The space
+   below keeps the hover or selected ground of the first link off the label. */
 .td-shell-tree__heading {
-  margin-block: 0.9rem 0.25rem;
-  padding-block-start: 0.65rem;
-  border-block-start: 1px solid var(--bs-border-color);
+  padding-block: 0.25em;
+  line-height: 1.4;
+}
+
+.td-shell-tree__item + .td-shell-tree__heading {
+  padding-block-start: 1.75em;
 }
 
 .td-shell-tree__heading-label {
   display: block;
-  padding-inline: 0.65rem;
-  color: var(--td-shell-muted-fg);
-  font-family: var(--td-meta-font-family);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  /* Bring the label 6px forward, stopping at the parent when levels align. */
+  padding-inline: max(var(--td-shell-parent-indent), calc(var(--td-shell-indent, 8px) - 6px)) 8px;
+  color: color-mix(in srgb, var(--bs-body-color) 50%, var(--td-shell-muted-fg));
+  /* A weight between two named ones exists only in variable faces, so it
+     would give each script and preset a different face. */
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 /* ------------------------------------------------------ navigation tree */
 .td-shell-tree ul {
+  --td-shell-parent-indent: var(--td-shell-indent, 8px);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -440,17 +444,30 @@ html:not([data-td-shell-initialized]) [data-td-sidebar-hydrate-active] .td-shell
   --td-shell-indent: 60px;
 }
 
-.td-shell-tree .td-shell-tree__list--2 {
+/* Each second-level item draws its own length of the rail, and adjoining
+   lengths read as one line. A static label draws none, so the rail stops
+   above the label and starts again at the first link of its group. */
+.td-shell-tree .td-shell-tree__list--2 > li {
   position: relative;
 }
 
-.td-shell-tree .td-shell-tree__list--2::before {
+.td-shell-tree .td-shell-tree__list--2 > li:not(.td-shell-tree__heading)::before {
   content: '';
   position: absolute;
-  inset-block: 4px;
+  inset-block: 0;
   inset-inline-start: 10px;
   width: 1px;
   background: var(--td-shell-rail);
+}
+
+.td-shell-tree .td-shell-tree__list--2 > li:first-child::before,
+.td-shell-tree .td-shell-tree__list--2 > .td-shell-tree__heading + li::before {
+  inset-block-start: 4px;
+}
+
+.td-shell-tree .td-shell-tree__list--2 > li:last-child::before,
+.td-shell-tree .td-shell-tree__list--2 > li:has(+ .td-shell-tree__heading)::before {
+  inset-block-end: 4px;
 }
 
 /* Paint an accent segment over the rail beside the active row. */

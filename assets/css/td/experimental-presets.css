@@ -573,6 +573,12 @@
   :is([data-td-preset='ink'], [data-td-preset='news'], [data-td-preset='terminal']) .td-content .chroma {
     box-shadow: none;
   }
+  /* Kai and Song give the navigation a single weight, so a group label
+     cannot sit between a section row and a link by weight. It takes body
+     ink instead. */
+  :is([data-td-preset='ink'], [data-td-preset='news']) .td-shell-tree__heading-label {
+    color: var(--bs-body-color);
+  }
   :is([data-td-preset='ink'], [data-td-preset='news'], [data-td-preset='terminal']) .td-content kbd {
     box-shadow: none;
   }
@@ -835,6 +841,11 @@
   [data-td-preset='terminal'] .td-shell-search__item[aria-selected='true'] :is(.td-shell-search__item-icon, .td-shell-search__item-ref, .td-shell-search__item-excerpt, mark) {
     color: inherit;
   }
+  /* IBM Plex Mono ships 400 and 600. A medium label would set its Latin in
+     the regular face beside medium CJK. */
+  [data-td-preset='terminal'] .td-shell-tree__heading-label {
+    font-weight: 600;
+  }
   [data-td-preset='terminal'] .td-shell-tree .td-shell-tree__row.td-shell-active {
     --td-shell-row-selected-fg: var(--bs-body-bg);
     color: var(--bs-body-bg);
@@ -881,7 +892,8 @@
   [data-td-preset='terminal'] .td-shell-tree__row {
     padding-block: 4px;
   }
-  [data-td-preset='terminal'] .td-shell-tree__link {
+  [data-td-preset='terminal'] .td-shell-tree__link,
+  [data-td-preset='terminal'] .td-shell-tree__heading {
     font-size: 0.8125rem;
   }
 }

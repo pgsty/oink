@@ -78,16 +78,20 @@
             {{- partialCached "shell/icon.html" "code-branch" "navbar-version-code-branch" -}}
           </button>
           <div class="td-nav-hover-menu__pop" role="group" aria-label="{{ $menuName | plainify }}">
-            {{- range . }}
-            {{- if .separator }}
-            <hr class="td-nav-hover-menu__divider">
-            {{- else if .href }}
-            <a class="td-nav-hover-menu__option{{ if .active }} td-is-active{{ end }}"
-              {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-version-home{{ end }} href="{{ .href }}">{{ .name | markdownify }}</a>
-            {{- else }}
-            <span class="td-nav-hover-menu__option td-is-disabled">{{ .name | markdownify }}</span>
-            {{- end }}
-            {{- end }}
+            {{- /* The list scrolls inside the popover, which stays unclipped
+                 and keeps its hover bridge. */}}
+            <div class="td-nav-hover-menu__scroll">
+              {{- range . }}
+              {{- if .separator }}
+              <hr class="td-nav-hover-menu__divider">
+              {{- else if .href }}
+              <a class="td-nav-hover-menu__option{{ if .active }} td-is-active{{ end }}"
+                {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-version-home{{ end }} href="{{ .href }}">{{ .name | markdownify }}</a>
+              {{- else }}
+              <span class="td-nav-hover-menu__option td-is-disabled">{{ .name | markdownify }}</span>
+              {{- end }}
+              {{- end }}
+            </div>
           </div>
         </div>
         {{- end }}

@@ -1,5 +1,8 @@
 {{- /* Resolve a logical content link from its authoring page. An explicit
-       version is binding. Static assets are shared across versions. */ -}}
+       version is binding. Static assets are shared across versions. A
+       destination that is a published address and not a content path keeps
+       that address: the resolver places it in the right site and never
+       replaces it with another page. */ -}}
 {{- $page := .page -}}
 {{- $raw := .value -}}
 {{- $path := $raw -}}
@@ -20,34 +23,41 @@
   {{- end -}}
 {{- end -}}
 {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
-{{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
-{{- /* Only a published route names an output; a relative .md is a source file. */ -}}
+{{- /* Only a route the author wrote from the root can name an output. A
+       relative .md path is a source file. */ -}}
 {{- $named := "" -}}
 {{- if $dotted }}{{ $named = and (hasPrefix $path "/") (path.Ext $path) }}{{ end -}}
+{{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+{{- $site := $page.Site -}}
 {{- with $page.GetPage $path -}}
-  {{- $href := .RelPermalink -}}
-  {{- if $named }}{{ $href = (partial "content/link-output.html" (dict "target" . "path" $path)).RelPermalink }}{{ end -}}
+  {{- $found := . -}}
+  {{- if $named -}}
+    {{- $routes := (partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name).routes -}}
+    {{- $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $routes.root) -}}
+  {{- end -}}
+  {{- $href := $found.RelPermalink -}}
   {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
   {{- return (dict "href" $href "state" "page") -}}
 {{- end -}}
-{{- $href := "" -}}
 {{- $state := "page" -}}
 {{- /* Hugo expands angle-delimited shortcodes such as relref after the
        render hook. The placeholder already represents a computed URL. */ -}}
 {{- if and (strings.Contains $path "HAHAHUGOSHORTCODE") (findRE `HAHAHUGOSHORTCODE[0-9]+[sp][0-9]+HBHB` $path) -}}
   {{- return (dict "href" $raw "state" "page") -}}
 {{- end -}}
-{{- $site := $page.Site -}}
 {{- $lang := $site.Language.Lang -}}
 {{- $version := $site.Version.Name -}}
 {{- $index := partialCached "content/site-index.html" $site $lang $version $site.Role.Name -}}
+{{- $own := $index.routes -}}
 {{- /* Hugo menu URLs and rendered shortcodes can already carry baseURL's
        path. Strip it once, after trying the literal logical path. */ -}}
 {{- $deployed := and $index.basePath (or (eq $path $index.basePath) (hasPrefix $path (print $index.basePath "/"))) -}}
 {{- if $deployed -}}
   {{- $path = strings.TrimPrefix $index.basePath $path | default "/" -}}
   {{- with $page.GetPage $path -}}
-    {{- return (dict "href" (print (partial "content/link-output.html" (dict "target" . "path" $path)).RelPermalink $suffix) "state" "page") -}}
+    {{- $found := . -}}
+    {{- if $named }}{{ $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $own.root) }}{{ end -}}
+    {{- return (dict "href" (print $found.RelPermalink $suffix) "state" "page") -}}
   {{- end -}}
 {{- end -}}
 {{- $explicitVersion := false -}}
@@ -66,61 +76,96 @@
     {{- $path = strings.TrimPrefix (printf "/%s" .) $path | default "/" -}}
   {{- end -}}
 {{- end -}}
-{{- /* A route is a published URL path. A relative one starts at the page's
-       own URL, as it does for the reader's browser. */ -}}
-{{- $route := $path -}}
+{{- /* A route is a published address in logical form. For a relative
+       destination it is the address the reader's browser would request. */ -}}
 {{- $absolute := hasPrefix $path "/" -}}
+{{- $route := $path -}}
 {{- if not $absolute -}}
-  {{- with $page.OutputFormats.Get "html" -}}
-    {{- $base := strings.TrimPrefix $index.routes.root .RelPermalink -}}
+  {{- $route = "" -}}
+  {{- with and $own.known ($page.OutputFormats.Get "html") -}}
+    {{- $base := strings.TrimPrefix $own.root .RelPermalink -}}
     {{- if not (hasSuffix $base "/") }}{{ $base = path.Dir $base }}{{ end -}}
     {{- $route = path.Join "/" $base $path -}}
+    {{- if and (hasSuffix $path "/") (ne $route "/") }}{{ $route = print $route "/" }}{{ end -}}
   {{- end -}}
 {{- end -}}
-{{- $target := false -}}
+{{- $rel := "" -}}
+{{- $abs := "" -}}
 {{- $targetSite := $site -}}
-{{- /* A page found by its path can still be named by one of its outputs. */ -}}
-{{- $routed := false -}}
 {{- if or $explicitVersion $explicitLanguage -}}
   {{- with index $index.sites (printf "%s|%s" $version $lang) -}}
     {{- $targetSite = . -}}
-    {{- $target = .GetPage $path -}}
-    {{- if not $target }}{{ $routed = true }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $path) }}{{ end -}}
+    {{- $routes := false -}}
+    {{- if and (eq $version $site.Version.Name) (eq $lang $site.Language.Lang) }}{{ $routes = $own }}{{ end -}}
+    {{- with .GetPage $path -}}
+      {{- $found := . -}}
+      {{- if $named -}}
+        {{- if not $routes }}{{ $routes = partialCached "content/site-routes.html" $targetSite $lang $version $site.Role.Name }}{{ end -}}
+        {{- $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $routes.root) -}}
+      {{- end -}}
+      {{- $rel = $found.RelPermalink -}}
+      {{- $abs = $found.Permalink -}}
+    {{- else -}}
+      {{- with partial "content/site-route.html" (dict "site" . "routes" $routes "path" $path) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+    {{- end -}}
   {{- end -}}
   {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
-{{- else -}}
-  {{- if not $absolute }}{{ $target = $site.GetPage $route }}{{ end -}}
-  {{- /* Most sites publish few routes; ask only when they have any. */ -}}
-  {{- if and (not $target) (or $index.routes.aliases $index.routes.prefixes) -}}
-    {{- $routed = true -}}
-    {{- $target = partial "content/site-route.html" (dict "site" $site "routes" $index.routes "path" $route) -}}
+{{- else if $route -}}
+  {{- /* The same address in this site: a relative URL that reaches a page,
+         or an alias. Neither is replaced by the page it leads to. */ -}}
+  {{- if or (and (not $absolute) ($site.GetPage $route)) (index $own.aliases (strings.TrimSuffix "/" $route | default "/")) -}}
+    {{- $rel = print $own.root $route -}}
+    {{- $abs = print $own.origin $route -}}
   {{- end -}}
 {{- end -}}
-{{- if and (not $target) (not $explicitVersion) (ne $version $index.default) -}}
-  {{- with index $index.sites (printf "%s|%s" $index.default $lang) -}}
-    {{- $targetSite = . -}}
-    {{- $found := false -}}
-    {{- if $absolute -}}
-      {{- $found = .GetPage $path -}}
-    {{- else -}}
-      {{- /* Resolve relative filenames in the original page's directory. */ -}}
-      {{- $dir := cond $page.IsPage (path.Dir $page.Path) $page.Path -}}
-      {{- $found = or (.GetPage (path.Join $dir $path)) (.GetPage $route) -}}
-    {{- end -}}
-    {{- $target = $found -}}
-    {{- $routed = not $found -}}
-    {{- if $routed }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $route) }}{{ end -}}
-  {{- end -}}
-  {{- $state = "latest" -}}
+{{- $latest := false -}}
+{{- if and (not $explicitVersion) (ne $version $index.default) -}}
+  {{- $latest = index $index.sites (printf "%s|%s" $index.default $lang) -}}
 {{- end -}}
-{{- if and $target $named (not $routed) }}{{ $target = partial "content/link-output.html" (dict "target" $target "path" $path) }}{{ end -}}
+{{- if and (not $rel) $latest -}}
+  {{- $found := false -}}
+  {{- if $absolute -}}
+    {{- $found = $latest.GetPage $path -}}
+  {{- else -}}
+    {{- /* Resolve relative filenames in the original page's directory. */ -}}
+    {{- $dir := cond $page.IsPage (path.Dir $page.Path) $page.Path -}}
+    {{- $found = $latest.GetPage (path.Join $dir $path) -}}
+  {{- end -}}
+  {{- with $found -}}
+    {{- $found = . -}}
+    {{- if $named }}{{ $found = partial "content/link-output.html" (dict "target" . "path" $path "root" (partialCached "content/site-routes.html" $latest $lang $index.default $site.Role.Name).root) }}{{ end -}}
+    {{- $rel = $found.RelPermalink -}}
+    {{- $abs = $found.Permalink -}}
+    {{- $targetSite = $latest -}}
+    {{- $state = "latest" -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Outputs published under their own path come after the pages of the
+       default version, which the hot fallback above must not pay for. */ -}}
+{{- if and (not $rel) $route (not $explicitVersion) (not $explicitLanguage) -}}
+  {{- with partial "content/site-route.html" (dict "site" $site "routes" $own "path" $route) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+{{- end -}}
+{{- if and (not $rel) $route $latest -}}
+  {{- $routes := partialCached "content/site-routes.html" $latest $lang $index.default $site.Role.Name -}}
+  {{- if and (not $absolute) ($latest.GetPage $route) -}}
+    {{- $rel = print $routes.root $route -}}
+    {{- $abs = print $routes.origin $route -}}
+  {{- else -}}
+    {{- with partial "content/site-route.html" (dict "site" $latest "routes" $routes "path" $route) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+  {{- end -}}
+  {{- if $rel -}}
+    {{- $targetSite = $latest -}}
+    {{- $state = "latest" -}}
+  {{- end -}}
+{{- end -}}
+{{- $href := "" -}}
 {{- $resource := false -}}
-{{- if and (not $target) (not (hasSuffix $path "/")) -}}
+{{- if and (not $rel) (not (hasSuffix $path "/")) -}}
   {{- $resource = or ($page.Resources.Get $path) (resources.Get $path) -}}
 {{- end -}}
-{{- if $target -}}
-  {{- $href = $target.RelPermalink -}}
-  {{- if ne $targetSite.BaseURL $site.BaseURL }}{{ $href = $target.Permalink }}{{ end -}}
+{{- if $rel -}}
+  {{- $href = $rel -}}
+  {{- if ne $targetSite.BaseURL $site.BaseURL }}{{ $href = $abs }}{{ end -}}
 {{- else if $resource -}}
   {{- $href = $resource.RelPermalink -}}
   {{- $state = "resource" -}}

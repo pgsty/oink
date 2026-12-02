@@ -23,6 +23,9 @@ translation_notice: en
 [explicit-miss](/v3.2/docs/vault/)
 [titled](/docs/install/ "install guide")
 [alias](/docs/setup/)
+[alias-version](/v3.2/docs/setup/)
+[alias-latest](/docs/safe/)
+[alias-over-latest](/docs/next/)
 [print](/_print/docs/)
 [url-relative](../install/)
 [markdown-output](/docs/install/index.md)
@@ -70,6 +73,35 @@ Term
 :   [definition](/docs/install/)
 
     [definition-paragraph](/docs/install/)
+
+- - -
+
+    [rule-code](/docs/install/)
+
+`span
+[span-reference]: /docs/install/
+end` and [after-span-reference](/docs/install/).
+
+Body.
+
+    ~~~
+
+[after-indented-fence](/docs/install/)
+
+Body.
+
+    indented
+[after-indented-line](/docs/install/)
+
+-  item
+
+ 	  [tab-paragraph](/docs/install/)
+
+![pictured][picture] and [quoted-reference][quote-ref].
+
+[picture]: /docs/install/
+
+> [quote-ref]: /docs/install/
 
 [reference][install-ref] and a note[^note].
 

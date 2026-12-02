@@ -1,18 +1,25 @@
-{{- /* Find what one site publishes at a logical route that is not a page
-       path: the page behind an alias, or an output that keeps its page's
-       path under a prefix, such as /_print/docs/. A file name such as
-       /llms.txt stays a shared static destination. `routes` is the site's
-       own table when the caller already holds it. Returns a Page, an
-       OutputFormat or false. */ -}}
+{{- /* Report where one site publishes a logical route that is not a page
+       path. An alias keeps its own address under the site's root, so
+       whatever serves that address still answers. An output published under
+       a path of its own, such as /_print/docs/, is found through its page
+       and matched by its whole address. `path` is the route as written.
+       Returns false, or the `rel` and `abs` URL. */ -}}
 {{- $site := .site -}}
+{{- $routes := .routes -}}
+{{- if not $routes }}{{ $routes = partialCached "content/site-routes.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name }}{{ end -}}
+{{- if not $routes.known }}{{ return false }}{{ end -}}
 {{- $key := strings.TrimSuffix "/" .path | default "/" -}}
-{{- $routes := .routes | default (partialCached "content/site-routes.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name) -}}
-{{- with index $routes.aliases $key }}{{ return . }}{{ end -}}
-{{- with index (findRE `^/[^/]+` $key 1) 0 -}}
-  {{- if index $routes.prefixes . -}}
-    {{- with $site.GetPage (strings.TrimPrefix . $key | default "/") -}}
+{{- if index $routes.aliases $key -}}
+  {{- return (dict "rel" (print $routes.root .path) "abs" (print $routes.origin .path)) -}}
+{{- end -}}
+{{- $segments := split (strings.TrimPrefix "/" $key) "/" -}}
+{{- range $strip := slice 1 2 -}}
+  {{- if ge (len $segments) $strip -}}
+    {{- with $site.GetPage (print "/" (delimit (after $strip $segments) "/")) -}}
       {{- range .OutputFormats -}}
-        {{- if eq (strings.TrimSuffix "/" (strings.TrimPrefix $routes.root .RelPermalink)) $key }}{{ return . }}{{ end -}}
+        {{- if and .Format.Path (eq (strings.TrimSuffix "/" (strings.TrimPrefix $routes.root .RelPermalink)) $key) -}}
+          {{- return (dict "rel" .RelPermalink "abs" .Permalink) -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

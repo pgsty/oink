@@ -1,16 +1,17 @@
 {{- /* The slow path of site-link uses this table once per site. Roles are
-       isolated even when two sites share a language and version. `routes`
-       are this site's own aliases and output prefixes. */ -}}
+       isolated even when two sites share a language and version. `all` keeps
+       Hugo's order of sites. `routes` are this site's own root and aliases. */ -}}
+{{- $all := where hugo.Sites "Role.Name" .Role.Name -}}
 {{- $sites := dict -}}
 {{- $languages := dict -}}
 {{- $versions := dict -}}
 {{- $default := "" -}}
-{{- range where hugo.Sites "Role.Name" .Role.Name -}}
+{{- range $all -}}
   {{- $sites = merge $sites (dict (printf "%s|%s" .Version.Name .Language.Lang) .) -}}
   {{- $languages = merge $languages (dict .Language.Lang true) -}}
   {{- $versions = merge $versions (dict .Version.Name true) -}}
   {{- if .Version.IsDefault }}{{ $default = .Version.Name }}{{ end -}}
 {{- end -}}
-{{- return (dict "sites" $sites "languages" $languages "versions" $versions "default" $default
+{{- return (dict "all" $all "sites" $sites "languages" $languages "versions" $versions "default" $default
   "basePath" (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path)
   "routes" (partial "content/site-routes.html" .)) -}}

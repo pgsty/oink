@@ -40,7 +40,7 @@ params:
   ui:
     compare: true
     page_context_menu:
-      links: [{name: Tracker, url: /tracker/}]
+      links: [{name: Tracker, url: '/tracker/?t={title}'}]
     quick_links: [install, blog]
     command_palette:
       commands:

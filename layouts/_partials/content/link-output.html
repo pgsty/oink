@@ -1,11 +1,12 @@
-{{- /* A route such as /docs/install/index.md names an output of its page, not
-       a source file. Only a leaf bundle's own index.md is ambiguous, and it
-       stays a source reference. Returns the Page or one of its outputs. */ -}}
+{{- /* A published route such as /docs/install/index.md names an output of
+       its page, and only the whole address counts. A leaf bundle's own
+       index.md is also its source file and stays a source reference.
+       `root` is the URL path under which the page's site is published.
+       Returns the Page or one of its outputs. */ -}}
 {{- $target := .target -}}
-{{- if and (path.Ext .path) (ne $target.BundleType "leaf") -}}
-  {{- $name := path.Base .path -}}
+{{- if ne $target.BundleType "leaf" -}}
   {{- range $target.OutputFormats -}}
-    {{- if eq (path.Base .RelPermalink) $name }}{{ return . }}{{ end -}}
+    {{- if eq (strings.TrimPrefix $.root .RelPermalink) $.path }}{{ return . }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- return $target -}}

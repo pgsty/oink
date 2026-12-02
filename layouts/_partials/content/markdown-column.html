@@ -1,0 +1,15 @@
+{{- /* The column at which the first line of a text starts, past any quote
+       markers. A tab advances to the next multiple of four. */ -}}
+{{- $line := replaceRE `^(?:[ \t]{0,3}>[ \t]?)+` "" (index (findRE `^[^\n]*` .) 0 | default "") -}}
+{{- $space := strings.TrimSuffix (strings.TrimLeft " \t" $line) $line -}}
+{{- $column := len $space -}}
+{{- if strings.Contains $space "\t" -}}
+  {{- $column = 0 -}}
+  {{- $runs := split $space "\t" -}}
+  {{- $last := sub (len $runs) 1 -}}
+  {{- range $at, $run := $runs -}}
+    {{- $column = add $column (len $run) -}}
+    {{- if lt $at $last }}{{ $column = add $column (sub 4 (mod $column 4)) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $column -}}

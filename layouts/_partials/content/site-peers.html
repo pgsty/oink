@@ -1,5 +1,9 @@
-{{- /* The home exists even when the current page has no counterpart. Rotate
-       preserves the other dimensions and Hugo's configured sort order. */ -}}
-{{- $peers := slice -}}
-{{- range .site.Home.Rotate .dimension }}{{ $peers = $peers | append .Site }}{{ end -}}
-{{- return $peers -}}
+{{- /* The sites that differ from this one along one dimension, in Hugo's
+       order. A site is a peer whether or not its home page is a translation
+       of this one. */ -}}
+{{- $site := .site -}}
+{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- if eq .dimension "version" -}}
+  {{- return where $index.all "Language.Lang" $site.Language.Lang -}}
+{{- end -}}
+{{- return where $index.all "Version.Name" $site.Version.Name -}}

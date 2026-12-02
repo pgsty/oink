@@ -841,7 +841,7 @@
   [data-td-preset='terminal'] .td-shell-search__item[aria-selected='true'] :is(.td-shell-search__item-icon, .td-shell-search__item-ref, .td-shell-search__item-excerpt, mark) {
     color: inherit;
   }
-  /* IBM Plex Mono ships 400 and 600. A medium label would set its Latin in
+  /* Plex Mono ships 400 and 600. A medium label would set its Latin in
      the regular face beside medium CJK. */
   [data-td-preset='terminal'] .td-shell-tree__heading-label {
     font-weight: 600;

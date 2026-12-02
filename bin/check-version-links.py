@@ -121,6 +121,13 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         markdown = read(f"{folder}/docs/links/index.md")
         expect(('fa-box-archive td-page-notice__icon' in source) == (version != VERSIONS[0]),
                f"{folder}: archive cascade must respect its path and version")
+        for locale in (root, root + "/zh"):
+            docs = public / locale.lstrip("/") / "docs"
+            bundle = (docs / "llms-full.txt").read_text(encoding="utf-8")
+            body = (docs / "links/index.md").read_text(encoding="utf-8").strip()
+            pointer = urljoin(base, (locale + "/docs/links/index.md").lstrip("/"))
+            expect(f"Source: {pointer}\n================\n\n{body}\n" in bundle,
+                   f"{locale}/docs: full text must match this edition's Markdown")
         expected = {
             "local": zh + "/docs/install/", "anchor": zh + "/docs/install/?tab=hba#hba",
             "relative": zh + "/docs/install/", "self": zh + "/docs/links/#hba",

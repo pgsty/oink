@@ -28,6 +28,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Changed
 
+- Per-page Markdown and section `llms-full.txt` reuse the rendered document
+  within the same site, language, version and role.
+
 - Mermaid, local PlantUML, Markmap, Draw.io and map zoom place their article
   controls at the top right (top left in RTL). Hover or keyboard focus reveals them.
   Touch and forced-colors modes show them at rest. The Mermaid and PlantUML

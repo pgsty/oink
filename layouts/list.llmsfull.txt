@@ -18,7 +18,7 @@
     {{- printf "================\nSource: %s\n================\n\n" $source -}}
     {{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
     {{- $page.Store.Set "tdOutputFormat" "markdown" -}}
-    {{- partial "content/markdown-document.md" $page -}}
+    {{- partialCached "content/markdown-document.md" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path -}}
     {{- if $previousFormat }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
     {{- printf "\n\n" -}}
   {{- end -}}

@@ -236,15 +236,18 @@ dialog.drawioframe > .drawioframe__close:focus-visible {
   display: none;
 }
 
-/* A modal dialog makes the article inert but leaves it scrollable. A wheel,
-   swipe or Page Down that starts on the toolbar or the source would move the
-   page, and the reader would close the viewer somewhere else. The gutter
-   stays, so a scrollbar that takes width does not reflow the article behind
-   the viewer when it goes. */
+/* The modal makes the article inert, but the viewport can still scroll.
+   Keep the shell's gutters. Reserve a new stable gutter only when opening
+   removes an existing scrollbar, and compensate for browsers that ignore it. */
 @media screen {
   html:has(.td-diagram-zoom[open]) {
     overflow: hidden;
+  }
+  html:has(.td-diagram-zoom[open][data-td-keep-gutter]) {
     scrollbar-gutter: stable;
+  }
+  html:has(.td-diagram-zoom[open][data-td-compensate-gutter]) {
+    margin-inline: var(--td-diagram-margin-start) var(--td-diagram-margin-end);
   }
 }
 

@@ -405,6 +405,7 @@ def main() -> int:
             for name, settings, front in (
                 ("site", invalid_value(config), ""),
                 ("page", toggle_off(config), 'keyboard_nav: ["x y"]'),
+                ("page-null", toggle_off(config), "keyboard_nav:"),
             ):
                 output, log = build_action_site(workspace, f"kbd-invalid-{name}", settings, front)
                 warnings = [line for line in log.splitlines() if line.startswith("WARN")]
@@ -413,6 +414,9 @@ def main() -> int:
                 if name == "page":
                     require(any('["x y"]' in line and "/docs/guides/tutorial" in line for line in warnings),
                             "page warning must identify the source and preserve the invalid value's structure")
+                elif name == "page-null":
+                    require(any("got null at /docs/guides/tutorial" in line for line in warnings),
+                            "null page keyboard_nav must warn with page location instead of silently overriding false")
                 page = (output / "en/docs/guides/tutorial/index.html").read_text(encoding="utf-8")
                 require('src="/js/chunks/keyboard.js"' in page and 'id="td-shell-history"' in page
                         and 'data-td-page-shortcut aria-keyshortcuts="Y"' in page,

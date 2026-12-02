@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
@@ -45,28 +46,43 @@ def content_dir(site: Path) -> str:
 
 def project_content_mounts(site: Path) -> set[Path]:
     """Ask Hugo about extra project-owned content sources without loading theme modules."""
-    configs = (site / (name + suffix) for name in ("hugo", "config")
+    site_root = site.resolve()
+    configs = (site_root / (name + suffix) for name in ("hugo", "config")
                for suffix in (".toml", ".yaml", ".yml", ".json"))
     config = next((path for path in configs if path.is_file()), None)
-    if config is None and not (site / "config").is_dir():
+    config_dir = site_root / "config"
+    has_config_dir = config_dir.is_dir()
+    if config is None and not has_config_dir:
         return set()
+    no_modules = '{"theme":[],"module":{"imports":[],"workspace":"off"}}'
     with tempfile.TemporaryDirectory() as temp:
-        overlay = Path(temp) / "project-only.json"
-        overlay.write_text('{"theme":[],"module":{"imports":[],"workspace":"off"}}')
-        inputs = f"{config},{overlay}" if config else str(overlay)
+        temp_root = Path(temp)
+        command = ["hugo", "config", "mounts", "--source", str(site_root), "--cacheDir", temp, "--noBuildLock"]
+        if config is not None:
+            overlay = temp_root / "project-only.json"
+            overlay.write_text(no_modules, encoding="utf-8")
+            command.extend(("--config", f"{config},{overlay}"))
+        if has_config_dir:
+            staged_config = temp_root / "config"
+            shutil.copytree(config_dir, staged_config, symlinks=True)
+            env_name = "oink_project_only"
+            while (staged_config / env_name).exists():
+                env_name += "_"
+            env_overlay = staged_config / env_name
+            env_overlay.mkdir(parents=True)
+            (env_overlay / "hugo.json").write_text(no_modules, encoding="utf-8")
+            (env_overlay / "module.json").write_text('{"imports":[],"workspace":"off"}', encoding="utf-8")
+            command.extend(("--configDir", str(staged_config), "--environment", env_name))
         env = dict(os.environ, GOWORK="off", HUGO_MODULE_WORKSPACE="off", GOPROXY="off", GONOPROXY="none")
         env.pop("HUGO_MODULE_REPLACEMENTS", None)
-        proc = subprocess.run(
-            ["hugo", "config", "mounts", "--source", str(site), "--config", inputs,
-             "--cacheDir", temp, "--noBuildLock"],
-            env=env, capture_output=True, text=True, timeout=30,
-        )
+        env.pop("HUGO_THEME", None)
+        proc = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
         if proc.returncode:
             raise ValueError(proc.stderr.strip() or f"Hugo exited with status {proc.returncode}")
     project, _ = json.JSONDecoder().raw_decode(proc.stdout.lstrip())
-    if Path(project["dir"]).resolve() != site:
+    if Path(project["dir"]).resolve() != site_root:
         raise ValueError("Hugo returned mounts for a different project")
-    return {(site / mount["source"]).resolve() for mount in project["mounts"]
+    return {(site_root / mount["source"]).resolve() for mount in project["mounts"]
             if mount["target"].split("/", 1)[0] == "content"}
 
 
@@ -74,23 +90,24 @@ def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], 
     """Select each Markdown source once and report target errors before writing."""
     if not site.is_dir():
         return [], [f"site directory not found: {site}"]
+    site_root = site.resolve()
     content = site / content_dir(site)
     content_root = content.resolve()
-    if not content_root.is_relative_to(site):
+    if not content_root.is_relative_to(site_root):
         return [], [f"scan target is outside the site: {content}"]
     roots = [site / p for p in paths] if paths else [content]
     allowed = {content_root}
     extra = (root.resolve() for root in roots) if paths else ()
-    if any(path.is_relative_to(site) and not path.is_relative_to(content_root) for path in extra):
+    if any(path.is_relative_to(site_root) and not path.is_relative_to(content_root) for path in extra):
         try:
-            allowed.update(project_content_mounts(site))
+            allowed.update(project_content_mounts(site_root))
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
             return [], [f"cannot verify content mounts with Hugo for {site}: {exc}"]
     files: set[Path] = set()
     errors = []
     for root in roots:
         resolved = root.resolve()
-        if not root.is_relative_to(site) or not resolved.is_relative_to(site):
+        if not root.is_relative_to(site) or not resolved.is_relative_to(site_root):
             errors.append(f"scan target is outside the site: {root}")
         elif not any(resolved.is_relative_to(directory) for directory in allowed):
             errors.append(f"scan target is outside the content directory or a project content mount: {root}")
@@ -110,7 +127,7 @@ def scan_files(site: Path, paths: list[str] | None = None) -> tuple[list[Path], 
     for path in sorted(files):
         entry = path.parent.resolve() / path.name
         resolved = entry.resolve()
-        if not entry.is_relative_to(site) or not resolved.is_relative_to(site):
+        if not entry.is_relative_to(site_root) or not resolved.is_relative_to(site_root):
             errors.append(f"scan target is outside the site: {path}")
         elif not (any(entry.is_relative_to(directory) for directory in allowed)
                   and any(resolved.is_relative_to(directory) for directory in allowed)):

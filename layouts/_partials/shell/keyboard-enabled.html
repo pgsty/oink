@@ -2,7 +2,7 @@
 {{- $enabled := true -}}
 {{- if eq (printf "%T" $value) "bool" -}}
   {{- $enabled = $value -}}
-{{- else if ne $value nil -}}
+{{- else if or (ne $value nil) (isset .Params "keyboard_nav") -}}
   {{- $where := "" -}}
   {{- if isset .Params "keyboard_nav" }}{{ $where = printf " at %s (%s)" .Path .Language.Lang }}{{ end -}}
   {{- $raw := jsonify $value -}}

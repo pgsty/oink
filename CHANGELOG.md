@@ -20,11 +20,13 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   A link without a target warns with the content file that holds it;
   `params.links.missing` selects `warn`, `error` or `ignore`.
 
-- **Highlighted `capabilities` code visuals.** A `visual.type: code` panel
-  takes `code` and `lang` as `code-plate` does, and Chroma highlights it.
-  `lines` keeps its per-line prefix colours. Conflicting inputs and missing,
-  blank or non-string source warn and drop the visual. Print shows the source
-  as plain text. Custom shells get the dark syntax palette in the Landing stylesheet.
+- **Highlighted `capabilities` code visuals.** A `visual.type: code` panel now
+  accepts `code` and `lang` just like `code-plate`, highlighted with Chroma at
+  build time, while `lines` keeps its per-line prefix colors for terminal
+  output. Missing or conflicting inputs, or a blank or non-string `code` value,
+  warn and omit the visual without dropping the item. Print renders the source
+  as plain text, and custom shells that load `chrome` plus `landing` receive
+  the dark Chroma syntax palette.
 
 ### Changed
 
@@ -52,24 +54,35 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   font-relative gap above the label marks each group. The sidebar rail
   breaks at the label, so each group keeps its own length of rail. This
   replaces the horizontal rule.
-- Invalid site and page `keyboard_nav` values now warn and fall back
-  to enabled across the keyboard runtime, shortcut hints and browsing history.
-  An invalid `dark_mode.enable` warns and inherits the validated `show_menu` value.
-- Single-key shortcuts yield to open shadow-root text fields. In comparison
-  panes the close shortcut also works on radios and range sliders. Site-owned
-  bundles keep the same keyboard and Command Palette script members.
-- EPUB and PDF resolve deployment prefixes containing spaces or Unicode text
-  and report invalid page records and missing base URL hosts. EPUB keeps
-  literal percent escapes in local filenames when embedding media. Both artifact
-  checkers reject unsupported BookManifest versions before inspecting the book.
-- Migration limits Markdown selections to the content directory or an explicitly
-  selected project content mount, and deduplicates overlapping paths.
-  Multi-site reports reject distinct sites with the same directory name before
-  replacing an existing report.
-- Gallery and FileTree migration converts only the marked list, including a
-  child list separated from its parent by a blank line. Ambiguous blocks and
-  indented code stay in place with a finding identifying the marker. Literal
-  Gallery and FileTree markers inside raw HTML examples stay in the source.
+- Invalid site and page `keyboard_nav` values (including explicit `null` page
+  overrides) now warn once and fall back to enabled across the keyboard
+  runtime, shortcut hints, and browsing history. An invalid `dark_mode.enable`
+  warns and inherits the validated `show_menu` value instead of aborting the
+  build.
+- Core and action scripts run synchronously ahead of `hooks/body-end.html` even
+  when a site overrides `script-resource.html` to defer optional chunks.
+  Single-key shortcuts yield to text fields inside open shadow roots, the
+  comparison reader's close shortcut continues to work when focus is on a radio
+  button or range slider, and site-owned bundles can load `keyboard-nav.js` or
+  `command-palette.js` independently with the same input guards.
+- EPUB and PDF publication tools resolve deployment prefixes containing spaces
+  or Unicode text, reject unsupported `BookManifest` schema versions in both
+  packagers and artifact checkers, and report invalid page records or missing
+  base-URL hosts. EPUB preserves literal percent escapes in local filenames
+  when embedding media.
+- `bin/migrations/oink06.py` restricts `--paths` selections to `contentDir` or
+  Hugo-verified project content mounts and per-language content directories
+  (across both root config files and `config/_default/` directories, with theme
+  imports disabled), deduplicates overlapping selections, and accepts symlinked
+  site paths. Multi-site `report --sites` runs exit with status `2` when two
+  distinct sites share the same directory name instead of overwriting an
+  earlier entry.
+- Gallery and FileTree list migration converts only the marked list—including a
+  child list separated from its parent by a blank line or preceded by a sibling
+  list with a different bullet—while leaving ambiguous blocks and indented code
+  intact with a finding at the marker line. Literal `{.gallery}` and
+  `{.filetree}` markers inside raw HTML blocks remain untouched, and quoted
+  markers inside blockquotes are reported for manual migration.
 
 ## [1.8.0] — 2026-11-28
 

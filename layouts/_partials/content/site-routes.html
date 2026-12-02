@@ -1,0 +1,34 @@
+{{- /* Routes of one site that Page.GetPage cannot find. `aliases` maps a
+       logical path to its page. `prefixes` holds the first path segment of
+       outputs published under a prefix, such as /_print. `root` is the URL
+       path under which the site is published. Page.Aliases returns publish
+       paths: no baseURL path, and a language directory first when every
+       language has its own host. */ -}}
+{{- $root := "" -}}
+{{- with .Home.OutputFormats.Get "html" }}{{ $root = replaceRE `/(?:index\.html)?$` "" .RelPermalink }}{{ end -}}
+{{- $published := strings.TrimPrefix (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) $root -}}
+{{- if hugo.IsMultihost }}{{ $published = printf "/%s%s" .Language.Lang $published }}{{ end -}}
+{{- $routes := newScratch -}}
+{{- /* Output formats belong to a page kind, so the first section and the
+       first regular page show every prefix the site uses. */ -}}
+{{- $section := false -}}
+{{- $regular := false -}}
+{{- range $page := .Pages -}}
+  {{- if not $regular }}{{ if $page.IsPage }}{{ $regular = $page }}{{ end }}{{ end -}}
+  {{- if not $section }}{{ if $page.IsSection }}{{ $section = $page }}{{ end }}{{ end -}}
+  {{- range $page.Aliases -}}
+    {{- $routes.SetInMap "aliases" (strings.TrimPrefix $published . | default "/") $page -}}
+  {{- end -}}
+{{- end -}}
+{{- range slice $section $regular -}}
+  {{- with . -}}
+    {{- $own := "" -}}
+    {{- with .OutputFormats.Get "html" }}{{ $own = .RelPermalink }}{{ end -}}
+    {{- range .OutputFormats -}}
+      {{- if and $own (not (hasPrefix .RelPermalink $own)) (not (path.Ext .RelPermalink)) -}}
+        {{- with index (findRE `^/[^/]+` (strings.TrimPrefix $root .RelPermalink) 1) 0 }}{{ $routes.SetInMap "prefixes" . true }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "root" $root "aliases" ($routes.Get "aliases" | default dict) "prefixes" ($routes.Get "prefixes" | default dict)) -}}

@@ -64,7 +64,7 @@
   {{- if not $scheme -}}
     {{- if and .page (in (slice "link" "web") $kind) -}}
       {{- $markdownBody := and (eq $kind "link") (eq (.page.Store.Get "tdOutputFormat") "markdown") -}}
-      {{- $link := partial "content/configured-link.html" (dict "page" .page "value" $raw "root" .root "quiet" $markdownBody) -}}
+      {{- $link := partial "content/configured-link.html" (dict "page" .page "value" $raw "root" .root "quiet" $markdownBody "where" .where) -}}
       {{- $href = $link.href -}}
       {{- if $markdownBody -}}
         {{- $identity := partialCached "content/version-identity.html" .page .page.Language.Lang .page.Site.Version.Name .page.Site.Role.Name -}}

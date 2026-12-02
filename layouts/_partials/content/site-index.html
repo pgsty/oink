@@ -1,5 +1,6 @@
 {{- /* The slow path of site-link uses this table once per site. Roles are
-       isolated even when two sites share a language and version. */ -}}
+       isolated even when two sites share a language and version. `routes`
+       are this site's own aliases and output prefixes. */ -}}
 {{- $sites := dict -}}
 {{- $languages := dict -}}
 {{- $versions := dict -}}
@@ -11,4 +12,5 @@
   {{- if .Version.IsDefault }}{{ $default = .Version.Name }}{{ end -}}
 {{- end -}}
 {{- return (dict "sites" $sites "languages" $languages "versions" $versions "default" $default
-  "basePath" (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path)) -}}
+  "basePath" (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path)
+  "routes" (partial "content/site-routes.html" .)) -}}

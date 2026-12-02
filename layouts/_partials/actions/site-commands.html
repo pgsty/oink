@@ -110,7 +110,7 @@
   {{- end -}}
   {{- if $keep -}}
   {{- if $url -}}
-    {{- $url = (partial "content/configured-link.html" (dict "page" $ "value" $url "root" true)).href -}}
+    {{- $url = (partial "content/configured-link.html" (dict "page" $ "value" $url "root" true "where" "params.ui.command_palette.commands")).href -}}
   {{- end -}}
   {{- $keywords := $record.keywords | default (slice) -}}
   {{- $normalizedKeywords := slice -}}

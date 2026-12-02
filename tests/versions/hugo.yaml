@@ -39,6 +39,8 @@ params:
   versions: [{version: v2.7, url: 'https://archive.example.org/v2.7/'}]
   ui:
     compare: true
+    page_context_menu:
+      links: [{name: Tracker, url: /tracker/}]
     quick_links: [install, blog]
     command_palette:
       commands:

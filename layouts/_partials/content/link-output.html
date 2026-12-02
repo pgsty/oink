@@ -1,0 +1,11 @@
+{{- /* A route such as /docs/install/index.md names an output of its page, not
+       a source file. Only a leaf bundle's own index.md is ambiguous, and it
+       stays a source reference. Returns the Page or one of its outputs. */ -}}
+{{- $target := .target -}}
+{{- if and (path.Ext .path) (ne $target.BundleType "leaf") -}}
+  {{- $name := path.Base .path -}}
+  {{- range $target.OutputFormats -}}
+    {{- if eq (path.Base .RelPermalink) $name }}{{ return . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $target -}}

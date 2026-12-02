@@ -35,6 +35,10 @@ outputs:
   page: [HTML, markdown]
 
 params:
+  # The copied posts link to manual pages this fixture does not carry.
+  # tests/versions owns link resolution and its diagnostics.
+  links:
+    missing: ignore
   description: Every block on this landing page comes from one YAML file.
   # Page actions derive from the repository, branch, and subdirectory.
   github_repo: https://github.com/pgsty/oink

@@ -758,7 +758,7 @@
       defer(root, {
         engine: 'echarts',
         ready: function () {
-          return !!window.echarts;
+          return typeof window.echarts?.init === 'function';
         },
         mount: initEcharts,
         source: function () {

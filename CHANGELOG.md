@@ -38,6 +38,7 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Fixed
 
+- ECharts loads its engine on pages with an `#echarts` heading anchor.
 - The Mermaid and local PlantUML viewer preserves the width and reading position
   of the theme's article column, including in Expo and synchronized Duo View.
   **Copy source** shows the latest result for the open diagram and keeps the

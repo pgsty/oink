@@ -150,6 +150,7 @@ function build({ observer = true, preloaded = false, themes = null, theme = null
   vm.runInNewContext(SOURCE, context);
 
   return {
+    window,
     charts,
     player,
     requests,
@@ -205,6 +206,16 @@ test('due charts share one engine request, verified, and mount when it arrives',
   await page.settle();
   assert.deepEqual(page.mounted, ['first', 'second']);
   assert.equal(page.observed.has(page.charts[0]), false);
+});
+
+test('a heading whose id is echarts still lets a due chart load its engine', async () => {
+  const page = build();
+  page.window.echarts = element('h3');
+  page.due(page.charts[0]);
+  assert.deepEqual(page.requests.map((script) => script.src), [ENGINES.echarts.src]);
+  page.arrive();
+  await page.settle();
+  assert.deepEqual(page.mounted, ['first']);
 });
 
 test('one kind of component does not fetch the engine of another', () => {

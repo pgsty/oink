@@ -240,13 +240,14 @@ dialog.drawioframe > .drawioframe__close:focus-visible {
    Keep the shell's gutters. Reserve a new stable gutter only when opening
    removes an existing scrollbar, and compensate for browsers that ignore it. */
 @media screen {
-  html:has(.td-diagram-zoom[open]) {
+  html:has(.td-diagram-zoom[open][data-td-scroll-lock]) {
     overflow: hidden;
   }
-  html:has(.td-diagram-zoom[open][data-td-keep-gutter]) {
+  html:has(.td-diagram-zoom[open][data-td-scroll-lock="stable"]) {
     scrollbar-gutter: stable;
   }
   html:has(.td-diagram-zoom[open][data-td-compensate-gutter]) {
+    inline-size: var(--td-diagram-root-size);
     margin-inline: var(--td-diagram-margin-start) var(--td-diagram-margin-end);
   }
 }

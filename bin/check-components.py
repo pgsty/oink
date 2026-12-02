@@ -258,6 +258,11 @@ def check_data_fences(hugo: str) -> list[str]:
             'data-td-diagram-expand aria-haspopup="dialog" title="Enlarge diagram and view source"',
         ):
             require(marker in html, f"data fence HTML missing {marker}", errors)
+        viewer = re.search(r'<dialog\b[^>]*\bdata-td-diagram-zoom-dialog\b[^>]*>.*?</dialog>', html, re.S)
+        live_regions = re.findall(r'<[^>]+\b(?:role="(?:status|alert)"|aria-live="(?:polite|assertive)")[^>]*>',
+                                  viewer.group() if viewer else "")
+        require(len(live_regions) == 1 and "data-td-diagram-status" in live_regions[0],
+                "the diagram viewer must share one live status for feedback", errors)
         require(
             '<pre class="mermaid">' not in html,
             "mermaid still hands Mermaid a <pre> to consume in place",

@@ -47,7 +47,6 @@
       .map(node => ({ id: node.id, y: node.getBoundingClientRect().top + win.scrollY }));
   }
   function maxScroll(win) { return Math.max(0, win.document.documentElement.scrollHeight - win.innerHeight); }
-  function diagramOpen(pane) { return pane.document.querySelector('[data-td-diagram-zoom-dialog][open]'); }
   function motionBehavior() {
     return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
   }
@@ -77,7 +76,7 @@
   function scroll(pane, y, behavior = 'instant') {
     // Both heading restoration and peer sync write directly to the viewport,
     // which can scroll programmatically even when a diagram locks it.
-    if (diagramOpen(pane)) return;
+    if (pane.diagram?.open) return;
     const win = pane.frame.contentWindow;
     pane.expected = geometry.clamp(y, 0, maxScroll(win));
     pane.following = behavior === 'smooth';
@@ -223,6 +222,8 @@
     };
     active = state;
     const alive = () => active === state;
+    const diagramOpen = () => state.panes.some(pane => pane.ready && pane.diagram?.open);
+    let waitingForScroll = false;
 
     function updateLanguageMenu(index) {
       const descriptor = targets[index];
@@ -317,7 +318,7 @@
       if (!(event.key in pages || event.key in lines || event.key in edges) || (event.shiftKey && event.key !== ' ')) return false;
       const pane = state.panes[narrow.matches ? visibleSide : state.owner];
       if (!pane?.ready) return false;
-      if (diagramOpen(pane)) return true;
+      if (pane.diagram?.open) return true;
       const win = pane.frame.contentWindow;
       state.owner = pane.index;
       pane.following = false;
@@ -335,7 +336,7 @@
     // A single discrete jump, such as a fragment link, still eases when motion
     // is allowed.
     function follow() {
-      if (!state.map || !state.map.syncable || !state.syncWanted || !alive()) return;
+      if (!state.map || !state.map.syncable || !state.syncWanted || !alive() || waitingForScroll || diagramOpen()) return;
       const source = state.panes[state.owner], target = state.panes[1 - state.owner];
       if (!source.ready || !target.ready) return;
       const now = performance.now();
@@ -345,6 +346,14 @@
         continuous ? 'instant' : motionBehavior());
       target.mark = bookmark(target.frame.contentWindow);
       scheduleSave();
+    }
+
+    // Record the scroll when it happens. A frame queued by the other pane
+    // while a diagram is open must not catch up after the reader presses Esc.
+    function scheduleFollow() {
+      waitingForScroll = diagramOpen();
+      cancelAnimationFrame(state.pendingScroll);
+      if (!waitingForScroll) state.pendingScroll = requestAnimationFrame(follow);
     }
 
     // While both panes load, the switch keeps the reader's preference and is
@@ -460,11 +469,13 @@
           clearTimeout(timeout);
           pane.ready = true;
           pane.document = doc;
+          pane.diagram = doc.querySelector('[data-td-diagram-zoom-dialog]');
           syncPaneAppearance(pane);
           pane.body.removeAttribute('aria-busy');
           loading.remove();
           restore(pane, mark); pane.mark = bookmark(win);
           const own = () => {
+            if (pane.diagram?.open) return;
             state.owner = pane.index;
             pane.following = false;
             pane.expected = null;
@@ -515,8 +526,7 @@
             pane.mark = bookmark(win);
             scheduleSave();
             if (state.owner !== pane.index) return;
-            cancelAnimationFrame(state.pendingScroll);
-            state.pendingScroll = requestAnimationFrame(follow);
+            scheduleFollow();
           }, { passive: true, signal: paneSignal });
           doc.addEventListener('click', event => {
             const link = event.target.closest('a');
@@ -542,7 +552,7 @@
                 scroll(pane, 0, motionBehavior());
                 pane.mark = bookmark(win);
                 scheduleSave();
-                requestAnimationFrame(follow);
+                scheduleFollow();
                 return;
               }
               let decodedId = rawId;
@@ -559,7 +569,7 @@
               target.scrollIntoView({ behavior: 'instant', block: 'start' });
               pane.mark = bookmark(win);
               scheduleSave();
-              requestAnimationFrame(follow);
+              scheduleFollow();
             } else if (url.origin !== location.origin || linkTarget === '_blank') {
               event.preventDefault(); window.open(url.href, '_blank', 'noopener');
             } else {
@@ -572,7 +582,12 @@
           observer = new ResizeObserver(scheduleMeasure);
           observer.observe(article(win));
           doc.addEventListener('load', scheduleMeasure, { capture: true, signal: paneSignal });
-          doc.addEventListener('toggle', scheduleMeasure, { capture: true, signal: paneSignal });
+          doc.addEventListener('toggle', event => {
+            if (event.target === pane.diagram) {
+              pane.mark = bookmark(win);
+              if (pane.diagram.open) waitingForScroll = true;
+            } else scheduleMeasure();
+          }, { capture: true, signal: paneSignal });
           // OINK tabs announce td:tab-shown; equal-height panels change the
           // visible headings without resizing the article.
           doc.addEventListener('td:tab-shown', scheduleMeasure, { signal: paneSignal });
@@ -671,6 +686,7 @@
       const mark = state.panes[0].ready ? bookmark(state.panes[0].frame.contentWindow) : sourceMark;
       state.owner = 0;
       load(state.panes[1], descriptor, mark);
+      waitingForScroll = diagramOpen();
       closeLanguageMenu(true);
     }
     languageOptions.forEach((option, index) => {
@@ -743,7 +759,7 @@
       writePreference({ sync: state.syncWanted });
       scheduleSave(0);
       updateSyncState();
-      follow();
+      scheduleFollow();
     }, { signal });
     // A tap or click pins the note; hover and keyboard focus show it too.
     syncWarning.addEventListener('click', () => {

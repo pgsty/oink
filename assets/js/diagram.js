@@ -373,17 +373,35 @@
     suppressRestoreFocus = restoreFocus === false;
     dialog.close();
   });
+  function lockArticle() {
+    const root = document.documentElement;
+    // On resize, measure the shell at the new viewport size before locking it again.
+    dialog.removeAttribute('data-td-scroll-lock');
+    dialog.removeAttribute('data-td-compensate-gutter');
+    const previousBox = root.getBoundingClientRect();
+    const style = getComputedStyle(root);
+    const inlineSize = style.inlineSize;
+    const needsGutter = style.scrollbarGutter === 'auto' && root.clientWidth < innerWidth;
+    dialog.setAttribute('data-td-scroll-lock', needsGutter ? 'stable' : '');
+    const box = root.getBoundingClientRect();
+    const left = previousBox.left - box.left;
+    const right = box.right - previousBox.right;
+    if (left || right) {
+      // A styled scrollbar can take space and still ignore scrollbar-gutter.
+      // Measure both edges since a shell or platform can put the bar on either side.
+      const rtl = style.direction === 'rtl';
+      root.style.setProperty('--td-diagram-root-size', inlineSize);
+      root.style.setProperty('--td-diagram-margin-start', (parseFloat(style.marginInlineStart) + (rtl ? right : left)) + 'px');
+      root.style.setProperty('--td-diagram-margin-end', (parseFloat(style.marginInlineEnd) + (rtl ? left : right)) + 'px');
+      dialog.setAttribute('data-td-compensate-gutter', '');
+    }
+  }
   function open(entry) {
     window.OinkSurfaceCoordinator?.closeOthers('diagram-zoom');
     // A tap in Safari can leave focus on the article. Give the native dialog
     // the same return target for touch, mouse, and keyboard activation.
     entry.expand.focus({ preventScroll: true });
-    const root = document.documentElement;
     const position = { left: scrollX, top: scrollY, behavior: 'instant' };
-    const previousBox = root.getBoundingClientRect();
-    const style = getComputedStyle(root);
-    dialog.toggleAttribute('data-td-keep-gutter', style.scrollbarGutter === 'auto' && root.clientWidth < innerWidth);
-    dialog.removeAttribute('data-td-compensate-gutter');
     try {
       dialog.showModal();
     } catch {
@@ -394,17 +412,7 @@
       entry.details.querySelector('summary').focus();
       return;
     }
-    const box = root.getBoundingClientRect();
-    const left = previousBox.left - box.left;
-    const right = box.right - previousBox.right;
-    if (left || right) {
-      // A styled scrollbar can take space and still ignore scrollbar-gutter.
-      // Measure both edges since a shell or platform can put the bar on either side.
-      const rtl = style.direction === 'rtl';
-      root.style.setProperty('--td-diagram-margin-start', (parseFloat(style.marginInlineStart) + (rtl ? right : left)) + 'px');
-      root.style.setProperty('--td-diagram-margin-end', (parseFloat(style.marginInlineEnd) + (rtl ? left : right)) + 'px');
-      dialog.setAttribute('data-td-compensate-gutter', '');
-    }
+    lockArticle();
     // Preserve the opening position through layout and end any smooth scroll in flight.
     window.scrollTo(position);
     endCopySession(); // A previous opening's native close event can still be queued.
@@ -456,7 +464,11 @@
   dialog.querySelector('[data-td-diagram-zoom-reset]').addEventListener('click', () => fit());
   closeButton.addEventListener('click', () => dialog.close());
   viewport.addEventListener('dblclick', () => fit());
-  addEventListener('resize', () => { if (dialog.open && !drawing.hidden) fit(); });
+  addEventListener('resize', () => {
+    if (!dialog.open) return;
+    lockArticle();
+    if (!drawing.hidden) fit();
+  });
   viewport.addEventListener('wheel', event => {
     event.preventDefault();
     const rect = viewport.getBoundingClientRect();
@@ -520,6 +532,7 @@
     canvas.replaceChildren();
     openEntry = null;
     endCopySession();
+    document.documentElement.style.removeProperty('--td-diagram-root-size');
     document.documentElement.style.removeProperty('--td-diagram-margin-start');
     document.documentElement.style.removeProperty('--td-diagram-margin-end');
     for (const id of pointers.keys()) {

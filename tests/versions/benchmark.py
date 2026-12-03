@@ -77,8 +77,12 @@ def main() -> int:
         for mode in timings:
             _, metrics = build(mode, "--templateMetrics")
             counts = {name: int(count) for count, name in re.findall(r"\b(\d+)\s+(\S+\.html)\s*$", metrics, re.M)}
+            # The hook resolves the 17 local pages per source directly. Two
+            # news links need fallback in the 29 older editions; every source
+            # also explicitly names one dotted version.
+            slow_links = 2 * 29 * 2_000 + 60_000
             expected = {"all.html": 60_222, "alias.html": 1, "_markup/render-link.html": 1_200_000,
-                        "_partials/content/site-link.html": 1_200_000 if mode == "fallback" else 0}
+                        "_partials/content/site-link.html": slow_links if mode == "fallback" else 0}
             if any(counts.get(name, 0) != count for name, count in expected.items()):
                 sys.exit(f"{mode}: unexpected page or link counts.\n{metrics}")
         for i in range(args.rounds):

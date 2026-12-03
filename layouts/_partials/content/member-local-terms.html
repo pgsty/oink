@@ -1,0 +1,25 @@
+{{- /* A list: local term can disappear from both its parent's .Pages and
+       Site.Taxonomies when an unlisted bundle is lent at the same path.
+       Index actual memberships once per site for all taxonomy feeds. */ -}}
+{{- $site := . -}}
+{{- $taxonomies := .Taxonomies -}}
+{{- $members := newScratch -}}
+{{- range where (union .Pages .Home.RegularPagesRecursive) "Site.Home" .Home }}{{ $members.Set .Path . }}{{ end -}}
+{{- /* An unlisted member can still belong to a globally listed term. */ -}}
+{{- range $taxonomies -}}
+  {{- range . -}}
+    {{- range . }}{{ if eq .Site.Home $site.Home }}{{ $members.Set .Path .Page }}{{ end }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $terms := newScratch -}}
+{{- range $member := $members.Values -}}
+  {{- range $plural, $_ := $member.Params -}}
+    {{- if isset $taxonomies $plural -}}
+      {{- range $member.GetTerms $plural -}}
+        {{- /* GetTerms carries the member's ordinal. The feed sorts the term page itself. */ -}}
+        {{- if and (eq .Params.build.list "local") (eq .Site.Home $site.Home) }}{{ $terms.SetInMap $plural .Path .Page }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $terms.Values -}}

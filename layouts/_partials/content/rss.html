@@ -15,12 +15,13 @@
 {{- $pages := slice }}
 {{- if or .IsHome .IsSection }}
   {{- $pages = $pctx.RegularPages }}
+{{- else if eq .Kind "taxonomy" }}
+  {{- $pages = partial "content/with-local-terms.html" . }}
 {{- else }}
   {{- $pages = $pctx.Pages }}
 {{- end }}
-{{- $pages = $pages.ByDate.Reverse }}
-{{- $limit := .Site.Config.Services.RSS.Limit }}
-{{- if ge $limit 1 }}{{ $pages = $pages | first $limit }}{{ end -}}
+{{- $pages = where $pages.ByDate.Reverse "Site.Home" .Site.Home }}
+{{- $pages = partial "content/rss-items.html" (dict "pages" $pages "limit" .Site.Config.Services.RSS.Limit) -}}
 {{- $hasCreators := false -}}
 {{- range $pages }}{{ if partial "authors-resolve.html" . }}{{ $hasCreators = true }}{{ end }}{{ end -}}
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}

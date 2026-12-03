@@ -1,6 +1,7 @@
 {{- /* The slow path of site-link uses this table once per site. Roles are
        isolated even when two sites share a language and version. `all` keeps
-       Hugo's order of sites. `routes` are this site's own root and aliases. */ -}}
+       Hugo's order of sites. Only a published-address lookup needs the
+       separate table of page outputs and aliases. */ -}}
 {{- $all := where hugo.Sites "Role.Name" .Role.Name -}}
 {{- $sites := dict -}}
 {{- $languages := dict -}}
@@ -12,6 +13,30 @@
   {{- $versions = merge $versions (dict .Version.Name true) -}}
   {{- if .Version.IsDefault }}{{ $default = .Version.Name }}{{ end -}}
 {{- end -}}
+{{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+{{- $base := urls.Parse .BaseURL -}}
+{{- $basePath := strings.TrimSuffix "/" $base.Path -}}
+{{- $dimensions := strings.TrimPrefix $basePath $root -}}
+{{- $role := print "/" .Role.Name -}}
+{{- if not (hasPrefix (print $dimensions "/") (print $role "/")) }}{{ $role = "" }}{{ end -}}
+{{- /* A single build has a Hugo version name even when it publishes at
+       the root. Only claim that prefix if it is a publication directory. */ -}}
+{{- $editionDir := strings.TrimSuffix .LanguagePrefix (strings.TrimPrefix $role $dimensions) -}}
+{{- $versionPrefix := or (gt (len $versions) 1) (eq $editionDir (print "/" .Version.Name)) -}}
+{{- /* Separately built manuals can share this host. Their configured URL
+       owns its directory even though this build cannot look up its pages. */ -}}
+{{- $archives := slice -}}
+{{- $siteParams := .Params -}}
+{{- range $siteParams.versions -}}
+  {{- if and (eq (len $versions) 1) $siteParams.version (eq .version $siteParams.version) }}{{ continue }}{{ end -}}
+  {{- with .url -}}
+    {{- with (try (urls.Parse .)).Value -}}
+      {{- if or (not .Host) (eq (lower .Host) (lower $base.Host)) -}}
+        {{- $dir := strings.TrimSuffix "/" .Path -}}
+        {{- if and (hasPrefix $dir "/") (ne $dir $basePath) (ne $dir $root) }}{{ $archives = $archives | append $dir }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- return (dict "all" $all "sites" $sites "languages" $languages "versions" $versions "default" $default
-  "basePath" (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path)
-  "routes" (partial "content/site-routes.html" .)) -}}
+  "basePath" $basePath "archives" $archives "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

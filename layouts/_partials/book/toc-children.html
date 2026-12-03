@@ -1,0 +1,11 @@
+{{- $drafts := .includeDraft -}}
+{{- $children := partial "shell/nav-children.html" (dict "section" .page) -}}
+{{- if not $drafts }}{{ $children = where $children "Params.book_status" "ne" "draft" }}{{ end -}}
+{{- $empty := slice -}}
+{{- range $children -}}
+  {{- if and (or .Params.sidebar_divider (not .RelPermalink)) (not (partial "book/toc-children.html" (dict "page" . "includeDraft" $drafts))) -}}
+    {{- $empty = $empty | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- with $empty }}{{ return (complement . $children) }}{{ end -}}
+{{- return $children -}}

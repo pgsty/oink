@@ -1,5 +1,5 @@
-{{- /* The per-language reverse link index: target page path -> ordered
-       source pages. Derived once per language from the content authors
+{{- /* The site's reverse link index: target page path -> ordered
+       source pages. Derived once per site from the content authors
        already write -- ordinary Markdown links plus ref/relref -- with no
        parallel syntax and no JavaScript discovery. Call through
        partialCached keyed on the language so the site scans once.
@@ -18,7 +18,7 @@
 {{- $prefix := $site.LanguagePrefix -}}
 {{- $scratch := newScratch -}}
 {{- range $source := where $site.Pages "Kind" "in" (slice "home" "section" "page") -}}
-  {{- if not $source.RelPermalink }}{{ continue }}{{ end -}}
+  {{- if or (ne $source.Site.Home $site.Home) (not $source.RelPermalink) (not (partial "content/renders-page.html" $source)) }}{{ continue }}{{ end -}}
   {{- $clean := $source.RawContent -}}
   {{- $clean = replaceRE "(?s)```+.*?```+" " " $clean -}}
   {{- $clean = replaceRE "(?s)~~~+.*?~~~+" " " $clean -}}

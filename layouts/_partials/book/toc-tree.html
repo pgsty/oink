@@ -1,18 +1,10 @@
-{{- $page := .page -}}
-{{- $children := partial "shell/nav-children.html" (dict "section" $page) -}}
 {{- $includeDraft := .includeDraft -}}
 {{- $depth := .depth -}}
 {{- $format := .format -}}
 {{- $level := .level | default 1 -}}
 {{- $aggregate := .aggregate | default false -}}
 {{- $treeDepth := cond (gt $depth 2) 2 $depth -}}
-{{- $items := slice -}}
-{{- range $children -}}
-  {{- if and (not $includeDraft) (eq .Params.book_status "draft") }}{{ continue }}{{ end -}}
-  {{- $group := or (.Params.sidebar_divider | default false) (not .RelPermalink) -}}
-  {{- if and $group (not .Pages) }}{{ continue }}{{ end -}}
-  {{- $items = $items | append . -}}
-{{- end -}}
+{{- $items := partial "book/toc-children.html" . -}}
 {{- if and $items (le $level $treeDepth) -}}
 <ol class="td-book-toc__list">
   {{- range $items -}}

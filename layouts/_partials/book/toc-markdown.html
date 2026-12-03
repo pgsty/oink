@@ -1,14 +1,10 @@
-{{- $page := .page -}}
 {{- $depth := .depth -}}
 {{- $level := .level | default 1 -}}
 {{- $prefix := .prefix | default "" -}}
 {{- $includeDraft := .includeDraft -}}
 {{- $rows := slice -}}
-{{- $children := partial "shell/nav-children.html" (dict "section" $page) -}}
-{{- range $children -}}
+{{- range partial "book/toc-children.html" . -}}
   {{- $group := or (.Params.sidebar_divider | default false) (not .RelPermalink) -}}
-  {{- if and $group (not .Pages) }}{{ continue }}{{ end -}}
-  {{- if and (not $includeDraft) (eq .Params.book_status "draft") }}{{ continue }}{{ end -}}
   {{- $title := .LinkTitle -}}
   {{- with .Params.book_number }}{{ $title = printf "%v %s" . $title }}{{ end -}}
   {{- $escapedTitle := partial "content/markdown-escape.html" $title -}}

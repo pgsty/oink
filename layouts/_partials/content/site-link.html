@@ -13,7 +13,16 @@
     {{- $parsed := try (urls.Parse $raw) -}}
     {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
     {{- $u := $parsed.Value -}}
-    {{- if or $u.Scheme $u.Host }}{{ return (dict "href" $raw "state" "external") }}{{ end -}}
+    {{- if or $u.Scheme $u.Host -}}
+      {{- if eq $u.Scheme "tel" }}{{ return (dict "href" ($raw | safeURL) "state" "external") }}{{ end -}}
+      {{- if and $u.Scheme (not (in (slice "http" "https" "mailto") $u.Scheme)) -}}
+        {{- return (dict "href" $raw "state" "external" "unsupportedScheme" $u.Scheme) -}}
+      {{- end -}}
+      {{- if and $u.Host (not $page.Site.Version.IsDefault) (eq (lower $u.Host) (lower (urls.Parse $page.Site.BaseURL).Host)) -}}
+        {{- return (dict "href" $raw "state" "external" "marker" "external") -}}
+      {{- end -}}
+      {{- return (dict "href" $raw "state" "external") -}}
+    {{- end -}}
     {{- $path = $u.Path -}}
     {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
   {{- end -}}
@@ -23,7 +32,8 @@
 {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
 {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
 {{- $unpublished := false -}}
-{{- with $page.GetPage $path -}}
+{{- /* The HTML hook may have already tried this exact source path. */ -}}
+{{- with and (not .lookupMiss) ($page.GetPage $path) -}}
   {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
     {{- $target := . -}}
     {{- if $named -}}
@@ -52,6 +62,11 @@
 {{- else -}}
   {{- $result = partial "content/site-destination.html" $query -}}
 {{- end -}}
+{{- if $result.archive -}}
+  {{- $href := $raw -}}
+  {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
+  {{- return (dict "href" $href "state" "external" "marker" $result.marker) -}}
+{{- end -}}
 {{- with $result.target -}}
   {{- $href := .RelPermalink -}}
   {{- if $result.crossHost }}{{ $href = .Permalink }}{{ end -}}
@@ -65,8 +80,16 @@
   {{- end -}}
 {{- end -}}
 {{- if and $result.file (not $unpublished) (path.Ext $path) -}}
+  {{- $ext := lower (path.Ext $path) -}}
+  {{- if and (in (slice ".md" ".markdown") $ext) (not .root) (not (hasPrefix $raw "/")) -}}
+    {{- return partial "content/missing-link.html" . -}}
+  {{- end -}}
   {{- $href := (urls.Parse $raw).EscapedPath -}}
-  {{- if and (not $result.deployed) (or .root (hasPrefix $href "/")) }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
-  {{- return (dict "href" (print $href $suffix) "state" "file") -}}
+  {{- if or .root (hasPrefix $href "/") -}}
+    {{- $href = print "/" (strings.TrimPrefix "/" $href) -}}
+    {{- if not $result.deployed }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
+  {{- end -}}
+  {{- $pageFile := in (slice ".md" ".markdown" ".html" ".htm" ".xml") $ext -}}
+  {{- return (dict "href" (print $href $suffix) "state" "file" "marker" (cond (and $pageFile (not $site.Version.IsDefault)) "file" "")) -}}
 {{- end -}}
 {{- return partial "content/missing-link.html" . -}}

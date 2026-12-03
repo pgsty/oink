@@ -83,7 +83,7 @@ default language's llms.txt even though Hugo publishes one per language. */ -}}
 {{/* Section index, if any --------------------------------------------- */ -}}
 
 {{ $started := false -}}
-{{ range .Pages -}}
+{{ range where .Pages "Site.Home" .Site.Home -}}
 {{ if not (and .RelPermalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end -}}
 {{ if not $started -}}
 {{ if $needSeparator }}

@@ -18,12 +18,9 @@
   {{- end }}
 {{- end }}
 {{- /* A blog section feed includes regular pages from all nested sections. */ -}}
-{{- $pages := .RegularPagesRecursive }}
+{{- $pages := where .RegularPagesRecursive "Site.Home" .Site.Home }}
 {{- $pages = $pages.ByDate.Reverse }}
-{{- $limit := .Site.Config.Services.RSS.Limit }}
-{{- if ge $limit 1 }}
-  {{- $pages = $pages | first $limit }}
-{{- end }}
+{{- $pages = partial "content/rss-items.html" (dict "pages" $pages "limit" .Site.Config.Services.RSS.Limit) }}
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>

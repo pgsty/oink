@@ -227,6 +227,7 @@ error_404_body: "عذرًا، هذه الصفحة غير موجودة. حاول 
 error_404_home: "الذهاب إلى الصفحة الرئيسية"
 # Version banner
 version_banner_reading: "أنت تقرأ الإصدار {{ .Version }}. أحدث إصدار هو {{ .Latest }}."
+version_banner_page_archived: "هذه الصفحة نسخة مؤرشفة من الإصدار {{ .Version }}."
 version_banner_archived: "لم تعد وثائق الإصدار {{ .Version }} قيد التحديث النشط. الموقع الذي تتصفحه حاليًا نسخة مؤرشفة."
 version_banner_latest: "للحصول على وثائق محدثة، راجع {{ .Link }}."
 version_banner_latest_link: "الإصدار الأحدث"

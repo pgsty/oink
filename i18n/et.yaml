@@ -223,6 +223,7 @@ error_404_body: "Vabandust, seda lehte pole olemas. Proovi alustada uuesti avale
 error_404_home: "Mine avalehele"
 # Version banner
 version_banner_reading: "Loed versiooni {{ .Version }}. Uusim versioon on {{ .Latest }}."
+version_banner_page_archived: "See leht on versiooni {{ .Version }} arhiivikoopia."
 version_banner_archived: "Dokumentatsiooni versiooni {{ .Version }} ei hooldata enam aktiivselt. Praegu vaadatav sait on arhiveeritud koopia."
 version_banner_latest: "Ajakohane dokumentatsioon: {{ .Link }}."
 version_banner_latest_link: "uusim versioon"

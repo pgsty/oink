@@ -18,9 +18,15 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   On every site, internal links resolve through aliases, relative URLs and
   published outputs such as `/_print/docs/` and `/docs/install/index.md`.
   Links to generated `llms.txt`, `navigation.json` and RSS feeds open the copy
-  published by the selected edition.
-  A link without a target warns with the content file that holds it;
-  `params.links.missing` selects `warn`, `error` or `ignore`.
+  published by the selected edition. Search, backlinks, blog and release
+  lists, and document exports use the edition’s own pages when Hugo lends
+  content through `sites.complements`.
+  A retired section in the default edition displays a page-level archive
+  notice. Multiline reference definitions and list-item code fences retain
+  their meaning in Markdown exports. Single-version menus apply the deployment
+  path once, and relative links in components stay page-relative.
+  Missing source links report their content file under `params.links.missing`
+  (`warn`, `error` or `ignore`).
 
 - **Highlighted `capabilities` code visuals.** A `visual.type: code` panel now
   accepts `code` and `lang` just like `code-plate`, highlighted with Chroma at

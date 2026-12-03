@@ -6,12 +6,14 @@ editions, and Markdown published under a path of its own.
 
 For an existing build pass --public DIR --version v4.1 [--version v3.2]
 and its --base-url (including any deployment subpath). For a multihost build
-select one language's publish directory and base URL at a time.
+select one language's publish directory and base URL at a time. A role can
+also be selected explicitly with --version editor/v4.1.
 """
 
 from __future__ import annotations
 
 import argparse
+from html import unescape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -28,31 +30,64 @@ FIXTURE = ROOT / "tests/versions"
 VERSIONS = ("v4.2", "v4.1", "v3.2")
 BASE = "https://versions.example.org/"
 VOID = set("area base br col embed hr img input link meta param source track wbr".split())
+FIXTURE_MISSING = {"/nowhere/", "/v3.2/docs/vault/", "/tracker/"}
+MACHINE_FILES = {"llms.txt", "llms-full.txt", "navigation.json", "index.xml", "book.json"}
+SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+MARKDOWN = {".md", ".markdown"}
+HTML = {".html", ".htm"}
+LLMS_HEADER = re.compile(rb"================\nSource: ([^\r\n]+)\n================\n\n")
+LLMS_ENTRY = re.compile(r"^ *- \[((?:\\.|[^\\\]])*)\]\(((?:\\.|[^\\)])*)\)(?:: .*)?\s*$")
 
 
 class PageLinks(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, *, keep_tags=True) -> None:
         super().__init__()
+        self.keep_tags = keep_tags
         self.stack = []
         self.links = []
         self.tags = []
+        self.outputs = []
+        self.theme_page = False
+        self.in_manifest = False
+        self.manifest = ""
+        self.manifest_line = 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        self.tags.append((tag, attrs))
+        if self.keep_tags:
+            self.tags.append((tag, attrs))
+        if tag == "html" and "data-td-preset" in attrs:
+            self.theme_page = True
+        if tag == "script" and attrs.get("id") == "td-action-manifest":
+            self.in_manifest = True
+            self.manifest_line = self.getpos()[0]
         menu = bool(self.stack and self.stack[-1][1]) or bool(
-            {"td-version-menu", "td-nav-version-menu"}.intersection(attrs.get("class", "").split())
+            {"td-version-menu", "td-nav-version-menu"}.intersection((attrs.get("class") or "").split())
         )
         if tag not in VOID:
             self.stack.append((tag, menu))
         href = attrs.get("href")
-        if tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
-            match = re.search(r"\burl\s*=\s*(.+)", attrs.get("content", ""), re.I)
+        if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            match = re.search(r"\burl\s*=\s*(.+)", attrs.get("content") or "", re.I)
             href = match[1].strip(" '\"") if match else None
         if href and tag in {"a", "area", "link", "meta"}:
-            self.links.append((self.getpos()[0], href, attrs.get("data-td-link"), menu))
+            state = attrs.get("data-td-link")
+            if tag == "link" and attrs.get("rel") == "alternate" and attrs.get("type"):
+                self.outputs.append(href)
+                state = "output"
+            elif tag == "link" and self.theme_page and attrs.get("rel") in {"canonical", "alternate"}:
+                state = "output"
+            elif tag == "meta":
+                state = "redirect"
+            self.links.append((self.getpos()[0], href, state, menu))
+
+    def handle_data(self, data):
+        if self.in_manifest:
+            self.manifest += data
 
     def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_manifest = False
         for i in range(len(self.stack) - 1, -1, -1):
             if self.stack[i][0] == tag:
                 del self.stack[i:]
@@ -64,43 +99,535 @@ class PageLinks(HTMLParser):
             self.handle_endtag(tag)
 
 
-def scan(public: Path, versions: list[str], base: str) -> tuple[int, list[str]]:
-    errors = []
-    count = 0
-    origin = urlsplit(base)
-    pretty_pages = {file.parent.relative_to(public).as_posix() for file in public.rglob("index.html")}
-    for version in versions:
-        if not version or Path(version).name != version or version in {".", ".."}:
+def sitemap_documents(public: Path):
+    """Identify sitemap indexes and URL sets by their XML vocabulary. RSS
+    feeds and arbitrary static XML need only be read to their first tag."""
+    for file in public.rglob("*.[xX][mM][lL]"):
+        if not file.is_file():
+            continue
+        try:
+            with file.open("rb") as stream:
+                events = ElementTree.iterparse(stream, events=("start", "end"))
+                _, root = next(events)
+                if root.tag not in {SITEMAP_NS + "urlset", SITEMAP_NS + "sitemapindex"}:
+                    continue
+                index = root.tag == SITEMAP_NS + "sitemapindex"
+                entry = SITEMAP_NS + ("sitemap" if index else "url")
+                locations = []
+                for event, node in events:
+                    if event == "end" and node.tag == entry:
+                        loc = node.findtext(SITEMAP_NS + "loc")
+                        if loc:
+                            locations.append(loc.strip())
+                        node.clear()
+        except (ElementTree.ParseError, LookupError, ValueError):
+            continue
+        yield file, index, locations
+
+
+def edition_dirs(public: Path, versions: list[str] | None, sitemap_dirs=None) -> list[str]:
+    """Hugo publishes at [role/]version/[language/]. Use the site outputs to
+    distinguish a role's nested edition from a chapter named docs/v1."""
+    requested = set(versions or ())
+    for version in requested:
+        parts = version.split("/")
+        if len(parts) > 2 or any(not p or p in {".", ".."} or "\\" in p for p in parts):
             raise ValueError(f"invalid version directory: {version!r}")
-        files = sorted((public / version).rglob("*.html"))
-        if not files:
+    if sitemap_dirs is None:
+        sitemap_dirs = {file.parent for file, _, _ in sitemap_documents(public)}
+    map_roots = sitemap_dirs | {directory.parent for directory in sitemap_dirs}
+    roots = set()
+    for pattern in ("*", "*/*"):
+        for folder in public.glob(pattern):
+            if requested and folder.name not in requested:
+                continue
+            if not requested and not re.fullmatch(r"v\d[\w.-]*", folder.name):
+                continue
+            if not folder.is_dir():
+                continue
+            if (folder.parent == public and folder.name in requested
+                    or folder in map_roots or (folder / "404.html").is_file()
+                    or (folder / "llms.txt").is_file() or any(folder.glob("*/404.html"))):
+                roots.add(folder.relative_to(public).as_posix())
+    # A selection may name a role explicitly, or a site with every root
+    # marker disabled. A typo must still be reported as an empty selection.
+    return sorted(roots | (requested - {Path(root).name for root in roots}))
+
+
+def manifest_links(raw: str):
+    """These destinations are constructed from Hugo pages and output formats.
+    Custom commands, quick links and version choices can point at independent services."""
+    data = json.loads(raw)
+    yield data.get("home", "")
+    for action in data.get("actions", []):
+        if action.get("available"):
+            if action["id"] in {"copy_link", "copy_markdown", "view_markdown", "print_section"}:
+                yield action["url"]
+            if action["id"] == "switch_language":
+                yield from (option["url"] for option in action["options"] if option.get("available"))
+
+
+def redirect_rules(public: Path):
+    """Unconditional HTTP redirects in the published _redirects file.
+    The manuals use exact paths and /prefix/* to /new-prefix/:splat."""
+    rules = []
+    file = public / "_redirects"
+    if file.is_file():
+        for line in file.read_text(encoding="utf-8").splitlines():
+            fields = line.partition(" #")[0].split()
+            if len(fields) not in (2, 3) or not fields[0].startswith("/"):
+                continue
+            if len(fields) == 3 and fields[2].rstrip("!") not in {"301", "302", "303", "307", "308"}:
+                continue
+            source, target = fields[:2]
+            if not target.startswith(("/", "https://", "http://")):
+                continue
+            if "*" in source and (not source.endswith("/*") or source == "/*" or ":splat" not in target):
+                continue
+            rules.append((unquote(source), target))
+    return rules
+
+
+def scan_exports(public, files, selected, scope, local_path, disk_path, base):
+    """Validate OINK's generated index rows and length-delimited comparisons
+    with published documents. The Markdown body is opaque."""
+    errors = []
+    bundles = set()
+
+    def document(source, href, where, *, peer=False, other_version=False):
+        url = urlsplit(href)
+        if url.scheme not in {"http", "https"} or not url.netloc:
+            errors.append(f"{source}: {where} needs an absolute document URL: {href}")
+            return None
+        path = local_path(base, href)
+        disk = disk_path(path) if path is not None else None
+        if disk is None and peer:
+            return None  # A language can have a separate publication.
+        if disk is not None and other_version and not selected(disk):
+            return None  # --version can select a single edition from a partial build.
+        if disk not in files:
+            errors.append(f"{source}: {where} points outside the published files: {href}")
+            return None
+        if not other_version and scope(disk) != scope(source):
+            errors.append(f"{source}: {where} leaves its edition: {href}")
+            return None
+        return disk
+
+    listed_bundles = set()
+    for source in sorted(files):
+        name = source.rsplit("/", 1)[-1]
+        if name not in {"llms.txt", "llms-full.txt"} or not selected(source):
+            continue
+        if name == "llms-full.txt":
+            bundles.add(source)
+            continue
+        lines = (public / source).read_text(encoding="utf-8").splitlines()
+        if "## Site index" not in lines:
+            continue  # A site can supply its own llms.txt.
+        section = ""
+        site_rows = set()
+        menu = False
+        for line, row in enumerate(lines, 1):
+            if row.startswith("## "):
+                section = row[3:]
+                continue
+            if section not in {"Site index", "Documentation index", "Full-text bundles", "Site locales", "Site versions"}:
+                continue
+            if not row.lstrip().startswith("- ["):
+                continue
+            match = LLMS_ENTRY.fullmatch(row)
+            if not match:
+                if section != "Site index":
+                    errors.append(f"{source}:{line}: invalid {section} entry")
+                continue
+            if section == "Site index":
+                label = match[1]
+                if label in site_rows or label not in {"Home page", "AGENTS.md", "navigation.json"}:
+                    menu = True
+                if menu:
+                    continue  # Menus can select the latest edition or an independent service.
+                site_rows.add(label)
+            href = re.sub(r"\\([()\\])", r"\1", match[2])
+            disk = document(source, href, f"{section} line {line}",
+                            peer=section in {"Site locales", "Site versions"}, other_version=section == "Site versions")
+            if disk and section == "Full-text bundles":
+                listed_bundles.add(disk)
+        if "Home page" not in site_rows:
+            errors.append(f"{source}: missing Site index Home page entry")
+
+    for source in sorted(bundles | listed_bundles):
+        data = (public / source).read_bytes()
+        if source not in listed_bundles and not data.startswith(b"================\nSource:"):
+            continue  # A custom full-text file has no OINK record contract.
+        offset = 0
+        seen = set()
+        while offset < len(data):
+            header = LLMS_HEADER.match(data, offset)
+            if not header:
+                errors.append(f"{source}: invalid LLMSFULL header at byte {offset}")
+                break
+            href = header[1].decode("utf-8")
+            disk = document(source, href, "Source")
+            if not disk:
+                break
+            if disk in seen:
+                errors.append(f"{source}: duplicate LLMSFULL Source {href}")
+                break
+            seen.add(disk)
+            if Path(disk).suffix.lower() not in MARKDOWN:
+                # An HTML-only page has no independent body length. Its text
+                # can itself quote a valid Source header; resume at the next bundle.
+                break
+            body = (public / disk).read_bytes()
+            end = header.end() + len(body)
+            if not data.startswith(body, header.end()) or not data.startswith(b"\n\n", end):
+                errors.append(f"{source}: LLMSFULL body differs from {disk}")
+                break
+            offset = end + 2
+    return errors
+
+
+def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing=()) -> tuple[int, list[str]]:
+    errors = []
+    origin = urlsplit(base)
+    deployment = unquote(origin.path).rstrip("/") + "/"
+    files = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
+    advertised = set()
+    shared = []
+    redirects = redirect_rules(public)
+
+    def local_path(current, href):
+        target = urlsplit(urljoin(current, href))
+        if target.scheme in {"http", "https"} and target.netloc.lower() == origin.netloc.lower():
+            return unquote(target.path)
+        return None
+
+    def disk_path(path):
+        if path == deployment.rstrip("/"):
+            return "index.html"
+        if not path.startswith(deployment):
+            return None
+        relative = path[len(deployment):]
+        if relative.endswith("/") or not relative:
+            return relative + "index.html"
+        if relative + "/index.html" in files:
+            return relative + "/index.html"
+        return relative
+
+    def scope(source):
+        parts = source.split("/")
+        return next((s for s in ("/".join(parts[:2]), parts[0]) if s in directories), "")
+
+    def hosted_alias(path):
+        # Follow only rules present in this artifact. A typo after a wildcard
+        # still needs a real destination, and a cycle does not serve a page.
+        seen = set()
+        while path not in seen and len(seen) < 20:
+            seen.add(path)
+            for source, target in redirects:
+                if source.endswith("/*") and path.startswith(source[:-1]):
+                    target = target.replace(":splat", quote(path[len(source) - 1:]))
+                elif source != path:
+                    continue
+                path = local_path(base, target)
+                disk = disk_path(path) if path is not None else None
+                if disk is None or disk in files:
+                    return True
+                break
+            else:
+                return False
+        return False
+
+    # An advertised page that lost its HTML file is distinguishable from
+    # an unmarked root-relative service, even in a single-version build.
+    sitemap_files = set()
+    sitemap_dirs = set()
+    # If a linked map has been removed, its index entry or a filename used
+    # by this publication still identifies it as a sitemap.
+    sitemap_names = {"sitemap.xml"}
+    for file, index, locations in sitemap_documents(public):
+        sitemap_files.add(file.relative_to(public).as_posix())
+        sitemap_dirs.add(file.parent)
+        sitemap_names.add(file.name)
+        targets = sitemap_files if index else advertised
+        for url in locations:
+            path = local_path(base, url)
+            disk = disk_path(path) if path is not None else None
+            if disk is not None:
+                targets.add(disk)
+    directories = set(edition_dirs(public, versions, sitemap_dirs))
+    counts = dict.fromkeys(directories, 0)
+
+    # A single build also offers separately hosted editions without native
+    # link markers. Its home menu supplies their actual roots, even when a
+    # link names an export and the archive has no files in this directory.
+    archives = set()
+    default_directory = ""
+    if not versions:
+        entry = "index.html"
+        seen_entries = set()
+        while entry in files and entry not in seen_entries and len(seen_entries) < 4:
+            seen_entries.add(entry)
+            home = PageLinks(keep_tags=False)
+            home.feed((public / entry).read_text(encoding="utf-8"))
+            current_entry = urljoin(base, quote(entry))
+            next_entry = None
+            for _, href, state, menu in home.links:
+                path = local_path(current_entry, href) if menu or state == "redirect" else None
+                if path and path.startswith(deployment):
+                    relative = path[len(deployment):].strip("/")
+                    target_disk = disk_path(path)
+                    edition = scope(target_disk) if target_disk else ""
+                    if state == "redirect":
+                        if edition and not default_directory:
+                            # Hugo's home redirect when defaultContentVersionInSubdir is enabled.
+                            default_directory = Path(edition).name
+                        if target_disk in files:
+                            next_entry = target_disk
+                    elif menu and relative and not edition:
+                        archives.add(path.rstrip("/") + "/")
+            entry = next_entry
+
+    for source in sorted(name for name in files if Path(name).suffix.lower() in HTML):
+        directory = scope(source)
+        selected = not versions or bool(directory)
+        version = "" if default_directory and Path(directory).name == default_directory else directory
+        prefix = deployment + (version + "/" if version else "")
+        current = urljoin(base, quote(source))
+        parsed = PageLinks(keep_tags=False)
+        html = (public / source).read_text(encoding="utf-8")
+        # The head in an unselected edition can still establish that an
+        # apparent static file is a published alternate with a custom name.
+        parsed.feed(html if selected else re.split(r"</head\s*>|<body\b", html, maxsplit=1, flags=re.I)[0])
+        if parsed.theme_page:
+            advertised.add(source)
+        for href in parsed.outputs:
+            path = local_path(current, href)
+            if path is not None:
+                advertised.add(disk_path(path))
+        if not selected:
+            continue
+        counts[directory] = counts.get(directory, 0) + 1
+        if parsed.manifest_line:
+            try:
+                for href in manifest_links(parsed.manifest):
+                    if href:
+                        parsed.links.append((parsed.manifest_line, href, "manifest", False))
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                errors.append(f"{source}:{parsed.manifest_line}: invalid td-action-manifest: {error}")
+        for line, href, state, menu in parsed.links:
+            where = f"{source}:{line}:"
+            if state == "manifest":
+                where += " td-action-manifest:"
+            if state == "missing":
+                if urlsplit(href).path not in allowed_missing:
+                    errors.append(f"{where} unresolved site link {href}")
+                continue
+            if menu or state in {"latest", "version"} or (state == "external" and urlsplit(href).netloc):
+                continue
+            owned = state in {"output", "manifest"}
+            # The default site can publish no marker for an explicitly
+            # host-qualified URL, including a service under its deployment.
+            path = local_path(current, href)
+            if path is None:
+                continue
+            if archives and not version and not owned and any(
+                    path == archive[:-1] or path.startswith(archive) for archive in archives):
+                continue
+            disk = disk_path(path)
+            if not owned and urlsplit(href).netloc and (not version or disk not in files):
+                continue
+            item = Path(path)
+            suffix = "" if path.endswith("/") else item.suffix.lower()
+            markdown = suffix in MARKDOWN
+            sitemap = disk in sitemap_files or (disk not in files and item.name in sitemap_names)
+            # A static copy can have the same XML vocabulary as Hugo's map.
+            machine = (not path.endswith("/") and (item.name in MACHINE_FILES or sitemap)
+                       and not (suffix == ".xml" and state == "file"))
+            inside = path.startswith(prefix) or path == prefix.rstrip("/")
+            page = not suffix or suffix in HTML or (disk or "").endswith("/index.html")
+            if disk is not None:
+                if state == "file" or markdown or machine:
+                    if path.removeprefix(deployment) not in files:
+                        kind = "Markdown file" if markdown else "machine output" if machine else "file"
+                        errors.append(f"{where} missing {kind} {href}")
+                        continue
+                elif disk not in files and (owned or (inside and page and (version or disk in advertised))):
+                    if not owned and hosted_alias(path):
+                        continue
+                    errors.append(f"{where} missing local page {href}")
+                    continue
+            if inside:
+                continue
+            if not version and not owned:
+                continue
+            leak = f"{where} {href} leaves {prefix}"
+            if disk in files and path[len(deployment):] == disk and not owned and not machine and (
+                    state == "file" or ((markdown or suffix in HTML) and item.stem != "index")):
+                shared.append((disk, leak))
+            elif owned or machine or markdown or page:
+                errors.append(leak)
+            elif disk in files:
+                shared.append((disk, leak))
+
+    errors.extend(message for disk, message in shared if disk in advertised)
+    errors.extend(scan_exports(public, files, lambda f: not versions or scope(f), scope, local_path, disk_path, base))
+    for version, count in counts.items():
+        if not count:
             errors.append(f"{version}: no HTML pages under {public}")
-        prefix = urlsplit(urljoin(base, f"{version}/")).path
-        for file in files:
-            count += 1
-            source = file.relative_to(public).as_posix()
-            current = urljoin(base, source.removesuffix("index.html"))
-            parsed = PageLinks()
-            parsed.feed(file.read_text(encoding="utf-8"))
-            for line, href, state, menu in parsed.links:
-                if menu or state in {"latest", "version", "missing"}:
-                    continue
-                target = urlsplit(urljoin(current, href))
-                if target.scheme not in {"http", "https"} or target.netloc != origin.netloc:
-                    continue
-                if target.path == prefix.rstrip("/") or target.path.startswith(prefix):
-                    continue
-                # Shared assets have a file name. Machine page outputs and
-                # pretty page URLs belong to the publishing version.
-                path = Path(target.path)
-                relative = target.path.removeprefix(origin.path).lstrip("/")
-                if (not target.path.endswith("/") and path.suffix
-                        and relative not in pretty_pages
-                        and path.suffix.lower() not in {".html", ".htm", ".md"}
-                        and path.name not in {"llms.txt", "llms-full.txt", "navigation.json", "index.xml"}):
-                    continue
-                errors.append(f"{source}:{line}: {href} leaves {prefix}")
-    return count, errors
+    if not counts:
+        errors.append(f"no HTML pages under {public}")
+    return sum(counts.values()), errors
+
+
+def check_scanner(temp: Path) -> None:
+    public = temp / "scanner"
+    base = "https://scan.example.org/my%20manual/%E4%B9%A6/"
+    root = "/my%20manual/%e4%b9%a6/"
+
+    def write(name, content=""):
+        path = public / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def expect(versions, count, messages):
+        checked, errors = scan(public, versions, base)
+        if checked != count or sorted(errors) != sorted(messages):
+            raise ValueError(f"scan {versions}: {checked} pages, unexpected diagnostics: {errors}")
+
+    # A single-version site, then the default site in a matrix. A command
+    # and a fully qualified same-host link can be served outside this build.
+    export = root + "_raw/docs/guide/page.md"
+    write("docs/guide/index.html", f'<link rel="alternate" type="text/markdown" href="{export}">')
+    xmlns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    write("sitemap.xml", f'<urlset {xmlns}>'
+                         f'<url><loc>{base}docs/lost/</loc></url></urlset>')
+    write("_raw/docs/guide/page.md", "An example: `[sample](/not-a-page/)`")
+    write("v2-roadmap/index.html", f'<a href="{root}docs/guide/">Guide</a>')
+    write("demos/widget.html", f'<link rel="canonical" href="{base}demos/widget.html">')
+    write("demos/widget.htm", "Shared HTM")
+    write("demos/notes.md", "Shared Markdown")
+    manifest = {"actions": [{"id": "view_markdown", "available": True, "url": "manifest-only.md"}],
+                "commands": [{"id": "service", "url": root + "service/"}]}
+    write("index.html", f'<a href="{base}remote/docs.md">External</a>\n'
+                        '<a data-td-link="missing" href="/never/">Missing</a>\n'
+                        '<a href="absent.md">Source</a>\n<a href="book.json">Book</a>\n'
+                        f'<script id=td-action-manifest type=application/json>{json.dumps(manifest)}</script>\n'
+                        '<a href="docs/lost/">Removed HTML</a>\n'
+                        f'<nav class="td-version-menu"><a href="{root}legacy/">Old manual</a></nav>\n'
+                        f'<a href="{root}legacy/guide/index.md">Independently hosted export</a>\n'
+                        f'<a href="{root}service/">Configured service</a>')
+    default = ["index.html:2: unresolved site link /never/", "index.html:3: missing Markdown file absent.md",
+               "index.html:4: missing machine output book.json",
+               "index.html:5: td-action-manifest: missing Markdown file manifest-only.md",
+               "index.html:6: missing local page docs/lost/"]
+    expect(None, 5, default)
+
+    write("docs/book.json")
+    write("v1/404.html")
+    empty_map = f'<urlset {xmlns}/>'
+    write("editor/v1/en/map.xml", empty_map)
+    write("catalog.xml", f'<sitemapindex {xmlns}><sitemap>'
+                         f'<loc>{base}v1/missing-map.xml</loc></sitemap></sitemapindex>')
+    write("en/catalog.xml", empty_map)
+    write("demos/sitemap.xml", "<shared/>")
+    write("demos/standalone.xml", empty_map)
+    write("editor/v1/en/index.html", '<a href="dead/">Dead page</a>')
+    write("v1/index.html", f'<a href="{root}v1/">Own edition</a>\n'
+                           f'<a href="{export}">Other edition’s export</a>\n'
+                           f'<a href="{root}sitemap.xml">Sitemap</a>\n'
+                           f'<a href="{root}docs/book.json">Book</a>\n'
+                           f'<a data-td-link=file href="{root}demos/missing.htm">Missing widget</a>\n'
+                           f'<a data-td-link=file href="{root}demos/widget.html">Widget</a>\n'
+                           f'<a data-td-link=file href="{root}demos/widget.htm">HTM</a>\n'
+                           f'<a href="{root}demos/notes.md">Shared Markdown</a>\n'
+                           f'<a data-td-link=file href="{export}">Mislabeled export</a>\n'
+                           f'<a data-td-link=external href="{base}service/">Service</a>\n'
+                           f'<a data-td-link=version href="{root}independent/old/">Independent manual</a>\n'
+                           '<a href="absent/sitemap.xml">Missing sitemap</a>\n'
+                           '<a href="old/">Hosted alias</a>\n<a href="moved/404.html">Moved file</a>\n'
+                           '<a href="moved/absent/">Dead wildcard destination</a>\n'
+                           '<a href="loop/">Redirect cycle</a>\n'
+                           f'<a href="{root}catalog.xml">Other sitemap index</a>\n'
+                           f'<a href="{root}en/catalog.xml">Other URL set</a>\n'
+                           '<a href="missing-map.xml">Missing indexed map</a>\n'
+                           f'<a href="{root}demos/sitemap.xml">Static XML</a>\n'
+                           f'<a data-td-link=file href="{root}demos/standalone.xml">Static URL set</a>')
+    write("_redirects", f"{root}v1/old/ {root}v1/ 301\n{root}v1/moved/* {root}v1/:splat 301\n"
+                        f"{root}v1/loop/ {root}v1/loop/ 302\n/* /index.html 200\n")
+    prefix = unquote(root) + "v1/"
+    archive = [f"v1/index.html:{line}: {url} leaves {prefix}" for line, url in
+               ((2, export), (3, root + "sitemap.xml"), (4, root + "docs/book.json"), (9, export),
+                (17, root + "catalog.xml"), (18, root + "en/catalog.xml"))]
+    archive += [f"v1/index.html:5: missing file {root}demos/missing.htm",
+                "v1/index.html:12: missing machine output absent/sitemap.xml",
+                "v1/index.html:15: missing local page moved/absent/",
+                "v1/index.html:16: missing local page loop/",
+                "v1/index.html:19: missing machine output missing-map.xml"]
+    role = ["editor/v1/en/index.html:1: missing local page dead/"]
+    expect(None, 8, default + archive + role)
+    expect(["v1"], 3, archive + role)
+    expect(["editor/v1"], 1, role)
+    write("index.html", f'<meta http-equiv content><meta http-equiv="refresh" content="0; url={base}v2/en/">')
+    write("v2/404.html")
+    write("v2/en/docs/feed.xml", "<rss/>")
+    write("v1/escape.html", f'<a href="{root}v2/en/docs/feed.xml">Renamed feed</a>')
+    write("v2/en/index.html", f'<link rel="alternate" type="application/rss+xml" href="{root}v2/en/docs/feed.xml">\n'
+                              f'<nav class="td-version-menu"><a href="{root}en/legacy/">Archive</a></nav>\n'
+                              f'<a href="{base}v1/">Host-qualified page</a>\n'
+                              f'<a href="{root}service/">Service</a>\n'
+                              f'<a href="{root}en/legacy/guide.md">Archived Markdown</a>\n'
+                              '<a data-td-link=missing href="dead/">Missing</a>')
+    expect(None, 11, archive + role + [f"v1/escape.html:1: {root}v2/en/docs/feed.xml leaves {prefix}",
+                                       "v2/en/index.html:6: unresolved site link dead/"])
+
+
+def check_scanner_exports(temp: Path) -> None:
+    public = temp / "scanner-exports"
+    docs = public / "v1/docs"
+    docs.mkdir(parents=True)
+    (public / "v1/404.html").write_text("")
+    (public / "index.html").write_text("")
+    (docs / "index.html").write_text("")
+    page = docs / "guide(1).md"
+    (public / "guide.md").write_bytes(b"Default edition\n")
+    href = BASE + "v1/docs/guide(1).md"
+    def header(url):
+        return f"================\nSource: {url}\n================\n\n".encode()
+
+    body = b"Example:\r\n```text\n" + header(BASE + "quoted-example.md") + b"```\n"
+    page.write_bytes(body)
+    bundle = docs / "llms-full.txt"
+    # The final page only publishes HTML. Its prose is free to quote another
+    # complete Source header without claiming a third document in the bundle.
+    original = header(href) + body + b"\n\n" + header(BASE + "v1/docs/") + body + b"\n\n"
+    bundle.write_bytes(original)
+    index = public / "v1/llms.txt"
+    entry = href.replace("(", r"\(").replace(")", r"\)")
+    listing = (f"## Site index\n\n- [Home page]({BASE}v1/docs/)\n- [Service]({BASE}service/)\n"
+               f"## Documentation index\n\n  - [A \\[guide\\]]({entry}): Notes\n"
+               f"## Full-text bundles\n\n- [Docs]({BASE}v1/docs/llms-full.txt)\n"
+               f"## Site versions\n\n- [Current]({BASE})\n")
+    index.write_text(listing)
+
+    def expect(message=None):
+        _, errors = scan(public, None, BASE)
+        if errors != ([message] if message else []):
+            raise ValueError(f"export scanner: expected {message!r}, got {errors}")
+
+    expect()
+    page.write_bytes(body.replace(b"Example:", b"Bad text"))
+    expect(f"v1/docs/llms-full.txt: LLMSFULL body differs from v1/docs/{page.name}")
+    page.write_bytes(body)
+    bundle.write_bytes(original.replace(b"Example:", b"Bad text", 1))
+    expect(f"v1/docs/llms-full.txt: LLMSFULL body differs from v1/docs/{page.name}")
+    bundle.write_bytes(original.replace(href.encode(), (BASE + "guide.md").encode(), 1))
+    expect(f"v1/docs/llms-full.txt: Source leaves its edition: {BASE}guide.md")
+    bundle.write_bytes(original)
+    index.write_text(listing.replace(entry, BASE + "v1/docs/absent.md"))
+    expect(f"v1/llms.txt: Documentation index line 7 points outside the published files: {BASE}v1/docs/absent.md")
+    index.write_text(listing.replace(entry, BASE + "guide.md"))
+    expect(f"v1/llms.txt: Documentation index line 7 leaves its edition: {BASE}guide.md")
 
 
 def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
@@ -173,6 +700,19 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         expect(f'<a href="{zh}/docs/install/" title="Install">reference</a>' in source
                and f'[install-ref]: {zh}/docs/install/ "Install"' in markdown
                and "[^note]: /docs/install/" in markdown, f"{folder}: reference definition or footnote")
+        expect(f'<a href="{zh}/docs/install/?tab=hba#hba" title="Install archive">archive-reference</a>' in source
+               and f'[two-lines]:\n  <{zh}/docs/install/?tab=hba#hba>\n  "Install archive"' in markdown
+               and f'> [quoted-lines]:\n>   {zh}/docs/install/' in markdown, f"{folder}: multiline reference")
+        for label, ref in (("heading-reference", "after-heading"), ("list-reference", "after-item"),
+                           ("rule-reference", "after-rule"), ("comment-reference", "after-comment"),
+                           ("text-reference", "shared-ref"), ("after-inline-example", "span-ref")):
+            expect(f'<a href="{zh}/docs/install/">{label}</a>' in source and f'[{ref}]: {zh}/docs/install/' in markdown,
+                   f"{folder}: reference definition {ref}")
+        expect(f'[`install`]({zh}/docs/install/)' in markdown and f'[caption]({zh}/docs/install/\n  "Installation")' in markdown
+               and "unmatched](/docs/install/)" in markdown and "[literal-definition]: /docs/install/" in markdown,
+               f"{folder}: code label, multiline title or literal brackets")
+        expect(f'href="{latest}/docs/vault/"' in source and f'[parent-source]({latest}/docs/vault/)' in markdown,
+               f"{folder}: parent source from a leaf bundle")
         # A definition is rewritten inside a quote, never inside a code span,
         # and never for a label that an image uses.
         expect(f"> [quote-ref]: {zh}/docs/install/" in markdown and "[span-reference]: /docs/install/" in markdown
@@ -181,6 +721,42 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         authored = (FIXTURE / "shared/docs/links/index.zh.md").read_text(encoding="utf-8")
         anchors = {label: href for href, label in re.findall(r'<a href="([^"]*)"[^>]*>([a-z][a-z0-9-]*)</a>', source)}
         exported = dict(re.findall(r'\[([a-z][a-z0-9-]*)\]\(<?([^\s)>]+)', markdown))
+        install = zh + "/docs/install/"
+        expect(f'[outer <a href="{install}">inner</a>](/docs/install/)' in source
+               and f'[outer [inner]({install})](/docs/install/)' in markdown, f"{folder}: nested link's literal suffix")
+        expect(f'[outer <a href="{install}">from-ref</a>](/docs/install/)' in source
+               and '[outer [from-ref][shared-ref]](/docs/install/)' in markdown, f"{folder}: nested reference link")
+        expect(f'<a href="{install}">outer <img' in source and f'[outer ![`picture`][picture]]({install})' in markdown,
+               f"{folder}: linked reference image")
+        expect(anchors.get("escaped-punctuation") == en + "/docs/english-only/"
+               and anchors.get("escaped-reference") == install and f"[escaped-path]: <{install}>" in markdown,
+               f"{folder}: escaped Markdown destinations")
+        for label in ("after-quoted-code", "after-item-quote", "tab-item-prose", "quoted-tab-prose",
+                      "quoted-multiline", "quoted-title", "paren-escaped", "use-setext", "use-dash",
+                      "use-before-heading", "use-after-setext"):
+            expect(anchors.get(label) == install, f"{folder}: {label} must be a paragraph link")
+        expect(f'> [quoted-multiline](\n>   {install})' in markdown
+               and f'[quoted-title]({install}\n>   "Quoted")' in markdown
+               and f'[paren-escaped]({install} (a \\) b))' in markdown,
+               f"{folder}: quoted multiline or escaped parenthesized title")
+        expect(f"[setext-def]: {install}" in markdown and f'[setext-dash]:\n  {install}\n  "Two dashes"' in markdown
+               and f"[before-heading]: {install}" in markdown and f"[after-setext-heading]: {install}" in markdown
+               and "[after-equals]: /docs/install/" in markdown and "[after-dashes]: /docs/install/" in markdown
+               and "after-equals" not in anchors and "after-dashes" not in anchors,
+               f"{folder}: Setext underline after link reference definitions")
+        # Goldmark's code may have syntax-highlighting spans. Compare its text
+        # and the exact source spelling (including container indentation) in the export.
+        code = {unescape(re.sub(r"<[^>]+>", "", text)).strip()
+                for text in re.findall(r"<code\b[^>]*>(.*?)</code>", source, re.S)}
+        for literal, spelling in (
+            ("![example][shared-ref]", "```markdown\n![example][shared-ref]\n```"),
+            ("![example][span-ref]", "`![example][span-ref]`"),
+            ("[after-top-fence-code](/docs/install/)", "    [after-top-fence-code](/docs/install/)"),
+            ("[quoted-item-code](/docs/install/)", "  >     [quoted-item-code](/docs/install/)"),
+            ("[quoted-tab-code](/docs/install/)", " >         [quoted-tab-code](/docs/install/)"),
+            ("[item-quote-fence](/docs/install/)", "- > ```text\n  > [item-quote-fence](/docs/install/)\n  > ```"),
+        ):
+            expect(literal in code and spelling in markdown, f"{folder}: code sample {literal}")
         for label, written in re.findall(r'\[([a-z][a-z0-9-]*)\]\(<?([^\s)>]+)', authored):
             if label == "self":
                 continue
@@ -229,6 +805,11 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
             expect(all(doc["ref"].startswith(deployment + site + "/") for doc in index), f"{site}: search ref")
             expect("td-page-notice--primary" in page if root else "td-page-notice--primary" not in page, f"{site}: version notice")
             expect(('fa-box-archive td-page-notice__icon' in page) == (version == "v3.2"), f"{site}: archive status")
+            if lang == "en" and root:
+                label = f"latest version ({VERSIONS[0]})" if version == "v3.2" else VERSIONS[0]
+                phrase = "see the " if version == "v3.2" else "The latest version is "
+                expect(f'{phrase}<a href="{deployment}/docs/install/" data-td-link="latest">{label}</a>.' in page,
+                       f"{site}: English version notice should read as a complete sentence")
             home = read((site + "/index.html").lstrip("/"))
             if root and redirect:
                 expect(f'content="0; url={deployment}{site}/docs/"' in home, f"{site}: home redirect")
@@ -251,14 +832,65 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
     expect(langs[1]["url"] == deployment + "/v4.1/zh/", "missing translation left its version")
 
 
-def build_site(site: Path, temp: Path, hugo: str) -> str:
+def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False) -> str:
     result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                                "--destination", str(site / "public"), "--cacheDir", str(temp / "cache"),
                                "--noBuildLock"], capture_output=True, text=True)
     log = result.stdout + result.stderr
-    if result.returncode:
-        raise ValueError(log)
+    if bool(result.returncode) != expect_error:
+        raise ValueError(f"{site.name}: unexpected Hugo exit {result.returncode}\n{log}")
     return log
+
+
+def check_markdown_only_links(temp: Path, hugo: str) -> None:
+    """An authored Markdown page owns missing links when it has no HTML output."""
+    site = temp / "markdown-only"
+    docs = site / "content/docs"
+    docs.mkdir(parents=True)
+    (docs / "_index.md").write_text("---\ntitle: Docs\noutputs: [markdown, LLMSFULL]\n---\n")
+    page = docs / "page.md"
+    examples = (FIXTURE / "markdown-only/page.md").read_text()
+    page.write_text(examples)
+    shortcodes = site / "layouts/_shortcodes"
+    shortcodes.mkdir(parents=True)
+    (shortcodes / "probe.html").write_text(
+        '{{ .Page.Site.Store.Add "calls" 1 }}{{ $n := .Page.Site.Store.Get "calls" }}'
+        '{{ warnf "md-only-shortcode-call %d" $n }}component-call-{{ $n }}')
+    # An alternate HTML shell that omits its body must keep authority over it.
+    (site / "layouts/docs").mkdir()
+    (site / "layouts/docs/page.mirror.html").write_text("{{ .Title }}")
+    (docs / "mirror.md").write_text("---\ntitle: Mirror\noutputs: [mirror, markdown]\n---\n[hidden](html-owner-missing.md)\n")
+
+    def build(mode, *, expect_error=False):
+        (site / "hugo.yaml").write_text(
+            'baseURL: https://md.example.org/\ntheme: oink\n'
+            'disableKinds: [home, taxonomy, term, RSS, sitemap, "404"]\n'
+            'outputFormats: {mirror: {mediaType: text/html, path: mirror}}\n'
+            f'outputs: {{page: [markdown], section: [markdown]}}\nparams: {{links: {{missing: {mode}}}}}\n')
+        log = build_site(site, temp, hugo, expect_error=expect_error)
+        if re.findall(r"md-only-shortcode-call (\d+)", log) != ["1"]:
+            raise ValueError(f"markdown-only {mode}: the body must execute its shortcode once\n{log}")
+        return sorted(re.findall(r"^(?:WARN|ERROR)\s+(unresolved site link [^\n]+)$", log, re.M))
+
+    if build("error"):
+        raise ValueError("markdown-only: code, images and unused definitions must stay quiet")
+    page.write_text(examples + '\n[bad](typo.md) [again](typo\\.md) [also][SHARED]\n\n'
+                    '[text][full] [collapsed][] [shortcut]\n\n![literal [live](live.md)]\n\n'
+                    '> [quoted-bad](\n>   quoted-typo.md) [paren-bad](paren-typo.md (a \\) b))\n')
+    (docs / "other.md").write_text("---\ntitle: Other owner\n---\n[bad](typo.md)\n")
+    expected = sorted([f'unresolved site link "{dest}.md" in docs/page.md'
+                       for dest in ("typo", "shared", "reference", "collapsed", "shortcut", "live",
+                                    "quoted-typo", "paren-typo")]
+                      + ['unresolved site link "typo.md" in docs/other.md'])
+    for mode in ("error", "warn", "ignore"):
+        actual = build(mode, expect_error=mode == "error")
+        if actual != ([] if mode == "ignore" else expected):
+            raise ValueError(f"markdown-only {mode}: incorrect owner diagnostics: {actual}")
+    published = site / "public/docs"
+    body = (published / "page/index.md").read_text().strip()
+    if ("component-call-1" not in body or "[bad](typo.md)" not in body
+            or body not in (published / "llms-full.txt").read_text()):
+        raise ValueError("markdown-only: the page and its bundle must keep the same authored links")
 
 
 def check_plain(temp: Path, hugo: str) -> None:
@@ -272,7 +904,7 @@ def check_plain(temp: Path, hugo: str) -> None:
     docs.mkdir(parents=True)
     (site / "hugo.yaml").write_text(
         "baseURL: https://plain.example.org/\ntheme: oink\n"
-        "outputs: {section: [HTML, markdown], page: [HTML, markdown]}\n"
+        "outputs: {section: [HTML, markdown, print], page: [HTML, markdown]}\n"
         "params:\n  footer_center_info: '[Center](/no-center/)'\n"
         "  ui:\n    command_palette:\n      commands: [{id: bare, title: Bare, url: docs/index.md}]\n")
     (docs / "_index.md").write_text("---\ntitle: Docs\n---\n")
@@ -287,16 +919,24 @@ def check_plain(temp: Path, hugo: str) -> None:
         "---\ntitle: Links\n---\n"
         "[alias](/docs/old-guide/) [relative](../guide/) [dead](/docs/nope/) "
         "[output](/docs/index.md) [source](index.md) [claimed](/docs/landing/) [browser](../path/)\n\n"
-        "A\x00B is kept beside [sibling](guide.md).\n")
+        "A\x00B is kept beside [sibling](guide.md).\n\n[implicit](/v1.0.0/docs/guide/)\n\n"
+        "[multiline](\n  /inline-dead/) and [reference][dead-ref]\n\n[dead-ref]:\n  /ref-dead/\n\n"
+        "```markdown\n[Footer example](/no-center/)\n```\n\n"
+        r"<https://example.net/a\_b>" "\n")
     log = build_site(site, temp, hugo)
     missing = sorted(line.split("WARN", 1)[-1].strip() for line in log.splitlines() if "unresolved site link" in line)
-    if missing != ['unresolved site link "/docs/nope/" in docs/links.md', 'unresolved site link "/no-center/"']:
+    if missing != ['unresolved site link "/docs/nope/" in docs/links.md',
+                   'unresolved site link "/inline-dead/" in docs/links.md', 'unresolved site link "/no-center/"',
+                   'unresolved site link "/ref-dead/" in docs/links.md',
+                   'unresolved site link "/v1.0.0/docs/guide/" in docs/links.md']:
         raise ValueError(f"plain site: unexpected missing-link diagnostics: {missing}")
     page = (site / "public/docs/links/index.html").read_text(encoding="utf-8")
+    if r'<a href="https://example.net/a\_b">https://example.net/a\_b</a>' not in unquote(page):
+        raise ValueError("plain site: a backslash inside an absolute autolink is literal")
     for anchor in ('<a href="/docs/old-guide/">alias</a>', '<a href="/docs/guide/">relative</a>',
-                   '<a href="/docs/nope/">dead</a>', '<a href="/docs/index.md">output</a>',
+                   '<a href="/docs/nope/" data-td-link="missing">dead</a>', '<a href="/docs/index.md">output</a>',
                    '<a href="/docs/">source</a>', '<a href="/docs/landing/">claimed</a>',
-                   '<a href="/docs/path/">browser</a>'):
+                   '<a href="/docs/path/">browser</a>', '<a href="/v1.0.0/docs/guide/" data-td-link="missing">implicit</a>'):
         if anchor not in page:
             raise ValueError(f"plain site: expected {anchor}")
     for address, title in (("docs/landing", "Owner"), ("docs/path", "Destination")):
@@ -308,6 +948,107 @@ def check_plain(temp: Path, hugo: str) -> None:
     exported = (site / "public/docs/links/index.md").read_text(encoding="utf-8")
     if "A\x00B is kept beside [sibling](/docs/guide/)." not in exported:
         raise ValueError("plain site: the export must rewrite the link and keep every other byte")
+    _, errors = scan(site / "public", None, "https://plain.example.org/")
+    if not any("docs/links/index.html" in e and "unresolved site link /docs/nope/" in e for e in errors):
+        raise ValueError("plain site: the published HTML must identify the missing body link")
+
+
+def check_independent_archive(temp: Path, hugo: str) -> None:
+    site = temp / "independent"
+    docs = site / "content/docs"
+    docs.mkdir(parents=True)
+    public = site / "public"
+    (site / "hugo.yaml").write_text(f"""baseURL: {BASE}manual/
+theme: oink
+languages: {{en: {{weight: 1}}, zh: {{weight: 2}}}}
+menus:
+  main:
+    - {{name: Service, url: /service/}}
+    - {{name: Deployed, url: /manual/service/?from=menu#start}}
+    - {{name: More, identifier: group}}
+    - {{name: Guide, pageRef: /docs/guide, parent: group}}
+params:
+  links: {{missing: error}}
+  versions: [{{version: old, url: /manual/v1.0.0/}}, {{version: old-zh, url: /manual/zh/v0.9/}}]
+  ui:
+    page_context_menu:
+      links: [{{name: Index action, url: llms.txt}}]
+    command_palette:
+      commands: [{{id: old, title: Old, url: manual/v1.0.0/docs/guide/}}]
+outputs: {{home: [HTML, LLMS], page: [HTML, markdown]}}
+""")
+    archived = "/manual/v1.0.0/docs/guide/"
+    static = site / "static"
+    for file in ("v1.0.0/docs/guide/index.html", "docs/reader/files/spec.pdf", "zh/docs/reader/files/spec.pdf",
+                 "shared/notes.md", "icon.svg"):
+        target = static / file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("fixture")
+    body = f"""---
+title: Reader
+---
+[Old guide]({archived}?q=1#install) [Old ZH](/manual/zh/v0.9/docs/guide/)
+
+{{{{< badge text="Old badge" link="{archived}" >}}}} {{{{< badge text="Old ZH badge" link="/manual/zh/v0.9/docs/guide/" >}}}}
+
+{{{{< badge text="Service" link="/service/" >}}}} {{{{< badge text="Subapp" link="app/?mode=1#run" >}}}} {{{{< badge text="Parent service" link="../service/" >}}}} {{{{< badge text="Local manual" link="manual/local/" >}}}}
+
+[PDF](files/spec.pdf) {{{{< badge text="Badge PDF" link="files/spec.pdf" >}}}}
+
+{{{{< badge text="Icon" link="/manual/icon.svg" >}}}} [Shared](/shared/notes.md)
+
+[Telephone](tel:+12025550123)
+
+[Legacy transport](gopher://example.org/guide)
+"""
+    for lang in ("en", "zh"):
+        (docs / f"guide.{lang}.md").write_text("---\ntitle: Current guide\n---\n")
+        (docs / f"reader.{lang}.md").write_text(body)
+    log = build_site(site, temp, hugo)
+    for prefix in ("", "zh/"):
+        page = unescape((public / prefix / "docs/reader/index.html").read_text())
+        md = (public / prefix / "docs/reader/index.md").read_text()
+        for label, href in (("Old guide", archived + "?q=1#install"), ("Old badge", archived),
+                            ("Old ZH", "/manual/zh/v0.9/docs/guide/"), ("Old ZH badge", "/manual/zh/v0.9/docs/guide/"),
+                            ("Service", "/manual/service/"), ("Subapp", "app/?mode=1#run"),
+                            ("Parent service", "../service/"), ("Local manual", "manual/local/"),
+                            ("PDF", "files/spec.pdf"), ("Badge PDF", "files/spec.pdf"),
+                            ("Icon", "/manual/icon.svg"), ("Shared", "/manual/shared/notes.md"),
+                            ("Telephone", "tel:+12025550123")):
+            if not re.search(r'href="' + re.escape(href) + r'"[^>]*>' + label + r'</a>', page) or f"]({href})" not in md:
+                raise ValueError(f"independent {prefix}reader: {label} should link to {href} in HTML and Markdown")
+        if ("unsupported Markdown link scheme" not in log or "<p>Legacy transport</p>" not in page
+                or "#ZgotmplZ" in page):
+            raise ValueError("independent site: an unsupported scheme should warn and keep its label")
+        index = (public / prefix / "llms.txt").read_text()
+        for label, suffix in (("Service", ""), ("Deployed", "?from=menu#start")):
+            href = f"/manual/{prefix}service/{suffix}"
+            if f'href="{href}"' not in page or f"- [{label}]({BASE.rstrip('/')}{href})" not in index:
+                raise ValueError(f"independent {prefix}menu: expected {label} at {href} in HTML and LLMS")
+        commands = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["commands"]
+        if not re.search(r'href="' + f'/manual/{prefix}llms.txt' + r'"[^>]*>\s*<i[^>]*></i><span>Index action</span>', page):
+            raise ValueError(f"independent {prefix}menu: page action should open its site's LLMS index")
+        if [command["url"] for command in commands] != [archived] or "[More](" in index:
+            raise ValueError(f"independent {prefix}menu: check archive command or empty LLMS group")
+
+    # Hugo accepts a root-mounted download in strict mode. Its file can
+    # come from a module or a static mount. The artifact establishes existence.
+    (public / "shared/notes.md").unlink()
+    _, errors = scan(public, None, BASE + "manual/")
+    if not any("missing Markdown file /manual/shared/notes.md" in error for error in errors):
+        raise ValueError("the output check must catch a missing root-mounted Markdown download")
+
+    # A relative source reference needs a published page or resource.
+    for name, policy in (("draft", "draft: true"), ("future", "publishDate: 2099-01-01"),
+                         ("expired", "expiryDate: 2000-01-01")):
+        (docs / f"{name}.md").write_text(f"---\ntitle: {name}\n{policy}\n---\n")
+    sources = ("draft.md", "future.md", "expired.md", "typo.markdown")
+    (docs / "broken.md").write_text("---\ntitle: Broken\n---\n" + " ".join(f"[{s}]({s})" for s in sources)
+                                   + '\n\n{{< badge text="Missing" link="badge-missing.md" >}}\n')
+    log = build_site(site, temp, hugo, expect_error=True)
+    for source in (*sources, "badge-missing.md"):
+        if f'unresolved site link "{source}" in docs/broken.md' not in log:
+            raise ValueError(f"strict independent site: missing source diagnostic for {source}\n{log}")
 
 
 def check_language_peers(temp: Path, hugo: str) -> None:
@@ -437,6 +1178,206 @@ def check_published_translations(temp: Path, hugo: str) -> None:
             raise ValueError(f"{rel}: only offer {action_id} destinations with an HTML peer or home")
 
 
+def check_complement_collections(temp: Path, hugo: str) -> None:
+    """Lend v2 documents to v1. Check the published indexes on both sides."""
+    site = temp / "collections"
+    site.mkdir()
+    (site / "hugo.yaml").write_text("""baseURL: https://collections.example.org/manual/
+theme: oink
+defaultContentVersion: v2
+defaultContentVersionInSubdir: true
+versions: {v1: {weight: 2}, v2: {weight: 1}}
+outputs: {home: [HTML, LLMS], section: [HTML, RSS], page: [HTML, markdown]}
+services: {rss: {limit: 5}}
+taxonomies: {tag: tags, series: series}
+menus: {main: [{name: Tags, pageRef: /tags}]}
+params:
+  ui: {backlinks: true, blog_index_toggle: true, blog_index_size: 1}
+module:
+  mounts:
+    - {source: lender, target: content, sites: {matrix: {versions: [v2]}, complements: {versions: [v1]}}}
+    - {source: archive, target: content, sites: {matrix: {versions: [v1]}}}
+    - {source: common, target: content, sites: {matrix: {versions: [v1, v2]}}}
+""")
+
+    def page(path, title, fields="", body=""):
+        source = site / (path + ".md")
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(f"---\ntitle: {title}\n{fields}\n---\n\n{body}\n")
+
+    for section in ("blog", "blog/empty", "expo", "expo/show", "expo/empty"):
+        page(f"common/{section}/_index", section)
+    page("common/book/_index", "Book", "outputs: [HTML, markdown]", "{{< book-toc drafts=false >}}")
+    page("common/book/loan/_index", "Lender group", "sidebar_divider: true")
+    page("lender/book/loan/chapter", "Lent chapter")
+    page("common/book/kept/_index", "Local group", "build: {render: never}")
+    page("archive/book/kept/chapter", "Local chapter")
+    page("common/book/filtered/_index", "Filtered group", "sidebar_divider: true")
+    page("archive/book/filtered/hidden", "Hidden chapter", "toc_hide: true")
+    page("archive/book/filtered/draft", "Draft chapter", "book_status: draft")
+    page("common/releases/_index", "Releases", "layout: releases")
+    page("common/docs/_index", "Docs", "outputs: [HTML, markdown, LLMSFULL, RSS]")
+    page("common/docs/target", "Target")
+    page("common/docs/quiet", "Quiet")
+    page("common/docs/local", "Local", body="[Target](/docs/target/)")
+    page("archive/docs/appendix", "Appendix", "outputs: [markdown]\ntags: [Nearby, Unlisted]",
+         "[Target](/docs/target/)")
+    for policy in ("link", "never"):
+        page(f"archive/docs/{policy}", policy, f"date: 2025-01-01\nbuild: {{render: {policy}}}\nmanual_link: /docs/target/\ntags: [Address]",
+             "[Quiet](/docs/quiet/)")
+    page("lender/docs/lent", "Lent guide", "tags: [Alpha, Shared, Lent]\nseries: [Course]\nseries_weight: 1",
+         "[Target](/docs/target/) [Quiet](/docs/quiet/)")
+    page("common/tags/shared/_index", "Shared", "type: blog")
+    page("common/tags/unused/_index", "Authored empty term")
+    page("lender/tags/lent/_index", "Lent term")
+    page("archive/tags/_index", "Tags", "cascade:\n  - target: {path: /tags/nearby}\n    build: {list: local}\n"
+         "  - target: {path: /tags/unlisted}\n    build: {list: never}\n"
+         "  - target: {path: /tags/address}\n    build: {list: local, render: link}\n"
+         "  - target: {path: /tags/zulu}\n    sitemap: {disable: true}")
+    page("lender/tags/alpha/_index", "Current Alpha", "slug: current-alpha\nsitemap: {disable: true}")
+    page("lender/tags/nearby/_index", "Current nearby", "build: {list: never}")
+    for term in ("unlisted", "address", "zulu"):
+        page(f"lender/tags/{term}/_index", f"Current {term}")
+    page("lender/series/course/_index", "Course", "build: {list: never}")
+    page("archive/blog/notes/_index", "Notes")
+    page("archive/blog/notes/older", "Older", "date: 2024-01-01\ntags: [Shared, Alpha]\nseries: [Course]\n"
+         "series_weight: 2\nmanual_link: /v2/docs/lent/")
+    page("archive/blog/newer", "Newer", "date: 2024-02-01\ntags: [Shared, Zulu]\nseries: [Course]",
+         "[Current guide](/v2/docs/lent/)")
+    page("lender/blog/empty/lent", "Lent post", "date: 2025-01-01\ntags: [Alpha, Lent]\nseries: [Course]")
+    page("lender/expo/empty/lent", "Lent album without photos")
+    for layer, album, weight in (("archive", "local", 2), ("lender", "lent", 1)):
+        directory = f"{layer}/expo/show/{album}"
+        page(f"{directory}/index", album, f"weight: {weight}")
+        images = site / directory / "images"
+        images.mkdir()
+        (images / f"{album}.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')
+    for tag in ("v1.9.0", "v1.10.0"):
+        page(f"archive/releases/{tag}", tag,
+             f"date: 2024-01-01\nrelease_url: https://github.com/test/project/releases/tag/{tag}")
+    page("lender/releases/lent", "Lent release", "date: 2025-01-01")
+    (site / "layouts").mkdir()
+    (site / "layouts/home.html").write_text(
+        '{{ range where .Site.Pages "Site.Home" "ne" .Site.Home }}{{ .RelPermalink }}\n{{ end }}'
+        '{{ with .Site.GetPage "/tags/address" }}address={{ .RelPermalink }}{{ end }}')
+    build_site(site, temp, hugo)
+    public = site / "public"
+    v1, v2 = "/manual/v1/", "/manual/v2/"
+    loans = ("blog/empty/lent", "book/loan/chapter", "docs/lent", "expo/show/lent", "expo/empty/lent",
+             "releases/lent", "tags/lent")
+    raw = (public / "v1/index.html").read_text().splitlines()
+    for path in loans:
+        if (v2 + path + "/" not in raw or not (public / "v2" / path / "index.html").is_file()
+                or (public / "v1" / path / "index.html").exists()):
+            raise ValueError(f"{path}: fixture must lend the v2 page and publish it only in v2")
+    for path in ("docs/link", "docs/never", "tags/address", "blog/page/3", "blog/empty/page/2"):
+        if (public / "v1" / path / "index.html").exists():
+            raise ValueError(f"unexpected v1 output at {path}")
+
+    def rows(path, pattern, expected):
+        actual = re.findall(pattern, (public / path / "index.html").read_text(), re.S)
+        if actual != expected:
+            raise ValueError(f"{path} {pattern}: expected {expected}, got {actual}")
+
+    backlinks = r'td-shell-backlinks__item"><a href="([^"]+)"'
+    rows("v1/docs/target", backlinks, [v1 + "docs/appendix/index.md", v1 + "docs/local/"])
+    rows("v1/docs/quiet", r'class="td-shell-aside-group td-shell-backlinks"', [])
+    rows("v2/docs/quiet", backlinks, [v2 + "docs/lent/"])
+    docs = public / "v1/docs"
+    md = (docs / "target/index.md").read_text().strip()
+    if (not (docs / "appendix/index.md").is_file()
+            or not md.endswith(f"Backlinks:\n\n- [Appendix]({v1}docs/appendix/index.md)\n- [Local]({v1}docs/local/)")
+            or md not in (docs / "llms-full.txt").read_text() or "Backlinks:" in (docs / "quiet/index.md").read_text()):
+        raise ValueError("v1 backlink exports must include exactly the published local sources")
+
+    table = r'td-blog-table__title"><a [^>]+>([^<]+)</a>'
+    rows("v1/blog", table, ["Newer", "Older"])
+    rows("v2/blog", table, ["Lent post"])
+    rows("v1/blog/empty", r'(data-td-blog-default|data-td-blog-index-toggle)', [])
+    for path, title in (("v1/blog", "Newer"), ("v1/blog/page/2", "Older")):
+        rows(path, r'class="td-content-card__title" [^>]+>([^<]+)</a>', [title])
+    for path, titles in (("blog", ["Newer", "Older"]), ("blog/empty", [])):
+        feed = ElementTree.parse(public / "v1" / path / "index.xml")
+        if [e.text for e in feed.findall("channel/item/title")] != titles:
+            raise ValueError(f"v1/{path}: RSS disagrees with the local blog archive")
+    for path, label in (("v1/blog", "Older"), ("v1/blog/newer", "Current guide")):
+        if f'href="{v2}docs/lent/" data-td-link="version">{label}</a>' not in (public / path / "index.html").read_text():
+            raise ValueError(f"{path}: lost the authored cross-version link for {label}")
+
+    # Hugo's term memberships use a different collection from section.Pages.
+    # The loan shares both classifications and would change their order, counts and root.
+    titles = r'class="td-blog-posts-list__body">\s*<h2[^>]+>\s*<a [^>]+>([^<]+)</a>'
+    rows("v1/series/course", titles, ["Older", "Newer"])
+    rows("v1/blog/notes/older", r'class="td-series-strip__link" href="([^"]+)"',
+         [v1 + "blog/notes/older/", v1 + "blog/newer/"])
+    rows("v1/blog/notes/older", r'class="td-series-strip__part">([^<]+)', ["Part 1 of 2"])
+    rows("v1/tags/shared", titles, ["Newer", "Older"])
+    rows("v1/tags/shared", r'class="td-taxonomy-head__count">([^<]+)', ["2 pages"])
+    rows("v1/tags/shared", r'data-td-sidebar-root-id="([^"]+)"', [v1 + "blog/"])
+    rows("v1/tags/shared", r'data-td-taxonomy-root="([^"]+)"', [v1 + "blog/", v1 + "blog/"])
+    rows("v1/tags/shared", r'<span>([^<]+)</span><span class="td-shell-tag__count">(\d+)</span>',
+         [("Course", "2"), ("Shared", "2"), ("Alpha", "1"), ("Zulu", "1")])
+    rows("v1/tags/unused", r'class="td-taxonomy-head__count">([^<]+)', ["0 pages"])
+    rows("v1/tags", r'class="td-taxonomy-card__title">([^<]+)</span>\s*<span class="td-taxonomy-card__count">([^<]+)',
+         [("Shared", "2 pages"), ("Alpha", "1 page"), ("Zulu", "1 page")])
+    rows("v2/tags/lent", titles, ["Lent post", "Lent guide"])
+
+    # A lent bundle can mask a published local term even if the lender itself is unlisted.
+    if v2 + "tags/current-alpha/" not in raw or v2 + "series/course/" in raw or v2 + "tags/nearby/" in raw:
+        raise ValueError("expected a visible lent Alpha bundle and unlisted Course and Nearby lenders")
+    if "address=" + v1 + "tags/address/" not in raw:
+        raise ValueError("expected the link-only local term to have a permalink")
+    host = "https://collections.example.org"
+    docs_feed = ElementTree.parse(public / "v1/docs/index.xml")
+    if [e.text for e in docs_feed.findall("channel/item/link")] != [
+        host + v1 + "docs/" + path for path in ("target/", "quiet/", "local/", "appendix/index.md")
+    ]:
+        raise ValueError("unpublished pages consumed the RSS limit or displaced published documents")
+    for edition, taxonomy, terms in (("v1", "tags", ["zulu", "shared", "alpha", "nearby", "unused"]),
+                                     ("v1", "series", ["course"]), ("v2", "series", [])):
+        feed = ElementTree.parse(public / edition / taxonomy / "index.xml")
+        links = [e.text for e in feed.findall("channel/item/link")]
+        if links != [f"{host}/manual/{edition}/{taxonomy}/{term}/" for term in terms]:
+            raise ValueError(f"{edition}/{taxonomy}: unexpected term feed order or membership: {links}")
+    sitemap = ElementTree.parse(public / "v1/sitemap.xml")
+    terms = [e.text for e in sitemap.findall("{*}url/{*}loc") if "/tags/" in e.text or "/series/" in e.text]
+    indexed = ("tags/", "tags/shared/", "tags/alpha/", "tags/unused/", "series/", "series/course/")
+    if sorted(terms) != sorted(host + v1 + path for path in indexed):
+        raise ValueError(f"v1 sitemap must list each indexable local term once: {terms}")
+    for path in ("tags/alpha", "tags/zulu", "tags/nearby", "tags/unlisted", "series/course"):
+        if not (public / "v1" / path / "index.html").is_file():
+            raise ValueError(f"expected the local term to be published at v1/{path}")
+
+    for version, group, section, chapter in (("v1", "Local group", "kept", "Local chapter"),
+                                             ("v2", "Lender group", "loan", "Lent chapter")):
+        book = public / version / "book"
+        href = f"/manual/{version}/book/{section}/chapter/"
+        toc = re.search(r'<nav class="td-book-toc\b.*?</nav>', (book / "index.html").read_text(), re.S)
+        markdown = (book / "index.md").read_text().partition("\nSection pages:")[0]
+        if (not toc or re.findall(r"<span>([^<]+)</span>", toc[0]) != [group, chapter]
+                or re.findall(r'<a href="([^"]+)"', toc[0]) != [href]
+                or re.findall(r"^ *- .+", markdown, re.M) != [f"- {group}", f"  - [{chapter}]({href})"]
+                or not (book / section / "chapter/index.html").is_file()):
+            raise ValueError(f"{version}/book: HTML and Markdown TOCs must keep exactly the group with a visible child")
+
+    rows("v1/expo/empty", r'class="td-expo-albums"', [])
+    rows("v2/expo/empty", r'class="td-expo-album" href="([^"]+)"', [v2 + "expo/empty/lent/"])
+    for version, album in (("v1", "local"), ("v2", "lent")):
+        base = f"/manual/{version}/expo/show/"
+        album_url = base + album + "/"
+        cover = album_url + "images/" + album + ".svg"
+        if not (public / cover.removeprefix("/manual/")).is_file():
+            raise ValueError(f"album cover {cover} was not published")
+        for path, href in (("expo", base), ("expo/show", album_url)):
+            rows(f"{version}/{path}", r'class="td-expo-album" href="([^"]+)">\s*<img src="([^"]+)"', [(href, cover)])
+    release = r'class="td-release-index__name" href="([^"]+)"'
+    rows("v1/releases", release, [v1 + "releases/v1.10.0/", v1 + "releases/v1.9.0/"])
+    rows("v2/releases", release, [v2 + "releases/lent/"])
+    _, errors = scan(public, ["v1"], "https://collections.example.org/manual/")
+    if errors:
+        raise ValueError("\n".join(errors))
+
+
 def check_role_editions(temp: Path, hugo: str) -> None:
     """Resolve documented pages, generated files and notices in each role's matrix."""
     site = temp / "roles"
@@ -451,15 +1392,26 @@ defaultContentRole: reader
 versions: {v2: {weight: 1}, v1: {weight: 2}}
 languages: {en: {weight: 1}, zh: {weight: 2}}
 roles: {reader: {weight: 1}, editor: {weight: 2}}
-outputs: {home: [HTML, LLMS, NAVJSON], section: [HTML, RSS], page: [HTML, markdown]}
+outputs: {home: [HTML, LLMS, NAVJSON], section: [HTML, markdown, RSS, LLMSFULL, print], page: [HTML, markdown]}
+cascade:
+  - target: {path: /docs/borrowed, sites: {matrix: {versions: [v2]}}}
+    sites: {complements: {versions: [v1]}}
+  - target: {path: /shelf, sites: {matrix: {versions: [v2]}}}
+    sites: {complements: {versions: [v1]}}
+menus:
+  main:
+    - {name: MenuRef, pageRef: /docs/hidden}
+    - {name: MenuURL, url: /docs/hidden/}
 params:
+  offline_search: true
   version_menu_pagelinks: true
-  versions: [{version: old, url: 'https://archive.example.org/old/'}]
+  versions: [{version: old, url: 'https://archive.example.org/old/'}, {version: legacy, url: /manual/legacy/}]
 module:
   mounts:
     - {source: latest, target: content, sites: {matrix: {versions: [v2], roles: [reader, editor]}}}
     - {source: archive, target: content, sites: {matrix: {versions: [v1], roles: [reader, editor]}}}
     - {source: shared, target: content, sites: {matrix: {versions: [v1, v2], roles: [reader, editor]}}}
+    - {source: downloads, target: static}
 """)
     inputs = {
         "link": "/docs/hidden/", "never": "/manual/docs/never/?q=1#here", "selected": "/en/docs/hidden/",
@@ -470,6 +1422,27 @@ module:
     }
     body = "\n\n".join(f"[{label}]({value})" for label, value in inputs.items())
     (site / "archive/docs/reader.en.md").write_text("---\ntitle: Reader\n---\n" + body)
+    leaf = site / "archive/docs/leaf"
+    leaf.mkdir()
+    (leaf / "index.md").write_text("---\ntitle: Old bundle\n---\n[Parent file](../twin.md)\n")
+    for path in ("latest/docs/twin.md", "latest/twin.md"):
+        (site / path).write_text(f"---\ntitle: {path}\n---\n")
+    (site / "latest/docs/borrowed.md").write_text(
+        "---\ntitle: Borrowed guide\nversion_status: archived\naliases: [/docs/borrowed-alias/]\n---\nUnique borrowed text.\n")
+    (site / "latest/shelf").mkdir()
+    (site / "latest/shelf/_index.md").write_text("---\ntitle: Borrowed shelf\nsidebar_root_for: self\n---\n")
+    (site / "downloads").mkdir()
+    (site / "downloads/notes.md").write_text("Shared notes")
+    shared_md = site / "downloads/files/index.md"
+    shared_md.parent.mkdir()
+    shared_md.write_text("Shared static document")
+    with (site / "archive/docs/reader.en.md").open("a") as f:
+        f.write("\n\n[Mounted document](/files/index.md) [Project](https://Roles.Example.org/manual/) "
+                "[Archived manual](/manual/legacy/docs/twin/?q=1#start)\n")
+    hooks = site / "layouts/_partials/hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "body-end.html").write_text(
+        '{{ if and (eq .Site.Version.Name "v1") (where .Site.Pages "Title" "Borrowed guide") }}<span hidden>Hugo lent the guide</span>{{ end }}')
     (site / "latest/_index.zh.md").write_text("---\ntitle: Current\noutputs: [markdown]\n---\n")
     for name, policy in (("hidden", "build: {render: link}"), ("never", "build: {render: never}"),
                          ("gone", "build: {render: link}\naliases: [/docs/former/]"), ("raw", "outputs: [markdown]")):
@@ -515,6 +1488,36 @@ module:
         nav = (docs.parent / "navigation.json").read_text()
         if "docs/gone/" in nav or "docs/hidden/" in nav or "docs/raw/index.md" not in nav:
             raise ValueError(f"{role}v1/en: navigation must list only published documents")
+        tags = PageLinks()
+        tags.feed(html)
+        if "<span hidden>Hugo lent the guide</span>" not in html:
+            raise ValueError(f"{role}v1/en: fixture did not activate Hugo's complementary listing")
+        if "Borrowed shelf" in html:
+            raise ValueError(f"{role}v1/en: an unowned section escaped into the root menu")
+        if ('href="/manual/files/index.md" data-td-link="file">Mounted document</a>' not in html
+                or 'href="https://Roles.Example.org/manual/" data-td-link="external">Project</a>' not in html
+                or 'href="/manual/legacy/docs/twin/?q=1#start" data-td-link="version">Archived manual</a>' not in html):
+            raise ValueError(f"{role}v1/en: shared Markdown and host-qualified links must keep their ownership")
+        menus = {a["data-td-navbar-label"]: (a["href"], a.get("data-td-link"))
+                 for _, a in tags.tags if "data-td-navbar-label" in a}
+        index = (docs.parent / "llms.txt").read_text()
+        for name in ("MenuRef", "MenuURL"):
+            if menus.get(name) != (latest + "docs/hidden/", "latest") or f"[{name}](https://roles.example.org{latest}docs/hidden/)" not in index:
+                raise ValueError(f"{role}v1/en: {name} missed the published fallback")
+        if f'<a href="{latest}docs/twin/" data-td-link="latest">Parent file</a>' not in (docs / "leaf/index.html").read_text():
+            raise ValueError(f"{role}v1/en: archive-only leaf used the wrong twin")
+        index_url = next(a["data-td-index-src"] for _, a in tags.tags if "data-td-index-src" in a)
+        search = (public / index_url.removeprefix("/manual/")).read_text()
+        for title, text in (("search", search), ("navigation", nav), ("LLMS", index),
+                            ("section", (docs / "index.md").read_text()), ("full text", (docs / "llms-full.txt").read_text()),
+                            ("sitemap", (docs.parent / "sitemap.xml").read_text()),
+                            ("RSS", (docs / "index.xml").read_text())):
+            if "borrowed" in text.lower() or "reader" not in text.lower():
+                raise ValueError(f"{role}v1/en: {title} should list the local reader and exclude the borrowed guide")
+        latest_doc = (public / role / "v2/en/docs/borrowed/index.html").read_text()
+        banner = re.search(r'<div class="td-page-notice td-page-notice--primary"[^>]*>(.*?)</div>', latest_doc, re.S)
+        if not banner or "This page is an archived copy from version v2" not in banner[1] or "<a " in banner[1]:
+            raise ValueError(f"{role}v2/en: an archived page in the default edition must not link to itself")
         external = f'https://archive.example.org/old/{role}en/docs/reader/'
         if f'href="{external}"' not in html:
             raise ValueError(f"{role}v1/en: external archive menu should open {external}")
@@ -526,10 +1529,142 @@ module:
             if ("归档快照" if name == "archived" else "v2") not in banner[1]:
                 raise ValueError(f"{role}v1/zh/{name}: wrong notice text")
 
+    probe = public / "editor/v1/scan.html"
+    probe.write_text('<a href="/manual/notes.md">shared</a><a href="/manual/v2/en/docs/twin/">escape</a>'
+                     '<a href="/manual/v2/en/docs/twin/index.md">escaped export</a>'
+                     '<a data-td-link="file" href="/manual/files/index.md">shared index</a>'
+                     '<a href="en/docs/absent/index.xml">missing feed</a>'
+                     '<a href="typo.md">missing file</a><a data-td-link="missing" href="/absent/">missing page</a>')
+    _, errors = scan(public, ["v1"], "https://roles.example.org/manual/")
+    hits = [error for error in errors if error.startswith("editor/v1/scan.html:")]
+    if len(hits) != 5 or not all(any(value in hit for hit in hits) for value in
+                                 ("docs/twin/ leaves", "twin/index.md", "typo.md", "/absent/", "missing machine output")):
+        raise ValueError(f"role scanner missed a fault or rejected shared Markdown: {hits}")
+
+
+def check_standalone_sitemaps(temp: Path, hugo: str) -> None:
+    for filename in ("sitemap.xml", "atlas.xml"):
+        base = "/manual/" if filename == "sitemap.xml" else "/manual%25/"
+        site = temp / ("standalone-" + filename)
+        (site / "layouts").mkdir(parents=True)
+        (site / "shared").mkdir()
+        (site / "hugo.yaml").write_text(
+            f"baseURL: https://maps.example.org{base}\ntheme: oink\ndefaultContentVersion: v2\n"
+            "versions: {v2: {weight: 1}, v1: {weight: 2}}\nlanguages: {en: {weight: 1}, zh: {weight: 2}}\n"
+            f"sitemap: {{filename: {filename}}}\noutputs: {{home: [HTML]}}\nmodule:\n  mounts:\n"
+            "    - {source: shared, target: content, sites: {matrix: {versions: [v1, v2]}}}\n")
+        (site / "layouts/home.html").write_text("{{ .Content }}")
+        body = (f"[Map](/{filename}?q=1#top) [English](/en/{filename}) "
+                f"[Old Chinese](/v1/zh/{filename})\n")
+        if filename != "sitemap.xml":
+            (site / "static").mkdir()
+            body += "\n[Static](/sitemap.xml)\n"
+        for lang in ("en", "zh"):
+            (site / f"shared/_index.{lang}.md").write_text("---\ntitle: Maps\n---\n" + body)
+        build_site(site, temp, hugo)
+        public = site / "public"
+        if filename != "sitemap.xml":
+            # A static download can be an exact copy of Hugo's global index.
+            (site / "static/sitemap.xml").write_bytes((public / filename).read_bytes())
+            build_site(site, temp, hugo)
+            if (public / "sitemap.xml").read_bytes() != (public / filename).read_bytes():
+                raise ValueError(f"{filename}: expected identical generated and static XML")
+        for edition in ("", "v1/"):
+            for lang in ("en", "zh"):
+                page = public / edition / ("" if lang == "en" else "zh") / "index.html"
+                html = page.read_text()
+                local = ("" if not edition and lang == "en" else f"{edition}{lang}/") + filename
+                for label, path, suffix in (("Map", local, "?q=1#top"), ("English", f"{edition}en/{filename}", ""),
+                                            ("Old Chinese", f"v1/zh/{filename}", "")):
+                    href = base + path + suffix
+                    marker = ' data-td-link="version"' if label == "Old Chinese" and not edition else ""
+                    if f'<a href="{href}"{marker}>{label}</a>' not in html:
+                        raise ValueError(f"{page}: {label} must point to {href}")
+                    tag = ElementTree.parse(public / path).getroot().tag.rsplit("}", 1)[-1]
+                    if tag != ("sitemapindex" if path == filename else "urlset"):
+                        raise ValueError(f"{path}: unexpected sitemap kind {tag}")
+                if filename != "sitemap.xml":
+                    marker = ' data-td-link="file"' if edition else ""
+                    if f'<a href="{base}sitemap.xml"{marker}>Static</a>' not in html:
+                        raise ValueError(f"{page}: the old filename should reach the shared static file")
+        _, errors = scan(public, None, "https://maps.example.org" + base)
+        if errors:
+            raise ValueError("\n".join(errors))
+
+
+def check_output_lookup(temp: Path, hugo: str) -> None:
+    site = temp / "output-lookup"
+    for layer in ("shared", "latest", "archive"):
+        (site / layer / "topics").mkdir(parents=True)
+    (site / "hugo.yaml").write_text("""baseURL: https://lookup.example.org/manual/
+theme: oink
+defaultContentVersion: v2
+versions: {v2: {weight: 1}, v1: {weight: 2}}
+disableKinds: [taxonomy, term, rss, sitemap, '404']
+outputFormats:
+  markdown: {path: _raw}
+  mirror: {mediaType: text/html, path: mirror, isHTML: true, permalinkable: true}
+outputs: {home: [HTML], section: [HTML], page: [HTML, mirror]}
+module:
+  mounts:
+    - {source: shared, target: content, sites: {matrix: {versions: [v1, v2]}}}
+    - {source: latest, target: content, sites: {matrix: {versions: [v2]}}}
+    - {source: archive, target: content, sites: {matrix: {versions: [v1]}}}
+""")
+    layouts = site / "layouts"
+    layouts.mkdir()
+    probe = ('{{ range .Params.refs }}{{ with $.GetPage . }}{{ .RelPermalink }}{{ end }}|'
+             '{{ with partial "content/site-link.html" (dict "page" $ "value" . "quiet" true) }}'
+             '{{ .state }}|{{ .href }}{{ end }}{{ "\\n" }}{{ end }}')
+    for layout in ("page.html", "page.mirror.html"):
+        (layouts / layout).write_text(probe)
+    for layout in ("home.html", "section.html"):
+        (layouts / layout).write_text("{{ .Title }}")
+    topics = site / "shared/topics"
+    (topics / "source.md").write_text("---\ntitle: Guide\nslug: guide\naliases: [old-guide, /_raw/topics/old-local/]\n---\n")
+    (topics / "plain.md").write_text("---\ntitle: Plain\noutputs: [HTML]\naliases: /old/\n---\n")
+    (topics / "reader.md").write_text("---\ntitle: Reader\nrefs: [source.md, ../guide/, /topics/guide/, "
+                                     "../old-guide/, ../../old/]\n---\n")
+    (topics / "export.md").write_text("---\ntitle: Export\noutputs: [markdown]\n---\n"
+                                     "[local](../old-local/) [html](../../../topics/old-guide/) [absent](../old-guide/).\n")
+    refs = "[../twin.md, ./../twin.md, ./../single.md, ././../single.md]"
+    for layer, name in (("latest", "native"), ("archive", "old")):
+        leaf = site / layer / "topics" / name
+        leaf.mkdir()
+        (leaf / "index.md").write_text(f"---\ntitle: Bundle\nrefs: {refs}\n---\n")
+    for path in ("topics/twin.md", "twin.md", "topics/single.md"):
+        (site / "latest" / path).write_text(f"---\ntitle: {path}\n---\n")
+
+    build_site(site, temp, hugo)
+    public = site / "public"
+    mirror = (public / "mirror/topics/reader/index.html").read_text().splitlines()
+    guide = "/manual/mirror/topics/guide/"
+    if mirror != [f"{guide}|page|{guide}", f"|page|{guide}", "|page|/manual/topics/guide/",
+                  "|page|/manual/mirror/topics/old-guide/", "|missing|../../old/"]:
+        raise ValueError(f"mirror source, published URL or alias resolved incorrectly: {mirror}")
+    html = (public / "topics/reader/index.html").read_text().splitlines()
+    if html[-1] != "|page|/manual/old/" or not (public / "old/index.html").is_file():
+        raise ValueError("the scalar HTML alias must resolve to its published redirect")
+    for edition in ("", "v1/"):
+        export = (public / edition / "_raw/topics/export/index.md").read_text()
+        for label, path in (("local", "_raw/topics/old-local/"), ("html", "topics/old-guide/")):
+            if (f"[{label}](/manual/{edition}{path})" not in export or
+                    not (public / edition / path / "index.html").is_file()):
+                raise ValueError(f"{edition}Markdown-only page must reach the published alias {path}")
+        if "[absent](../old-guide/)" not in export or (public / edition / "_raw/topics/old-guide/index.html").exists():
+            raise ValueError(f"{edition}Markdown-only page claimed an unwritten alias")
+    native = (public / "topics/native/index.html").read_text().splitlines()
+    old = (public / "v1/topics/old/index.html").read_text().splitlines()
+    targets = ["/manual/" + path for path in ("topics/twin/", "twin/", "topics/single/", "topics/single/")]
+    if (native != [f"{url}|page|{url}" for url in targets] or old != [f"|latest|{url}" for url in targets]):
+        raise ValueError(f"leaf fallback must follow the native GetPage lookup order: {native}, {old}")
+
 
 def check_prefixed_output(temp: Path, hugo: str) -> None:
     """An output is named by its whole published address. With Markdown
     published under a path of its own, only that address is the output."""
+    check_output_lookup(temp, hugo)
+    check_standalone_sitemaps(temp, hugo)
     site = temp / "prefixed"
     docs = site / "content/docs"
     docs.mkdir(parents=True)
@@ -614,13 +1749,12 @@ def main() -> int:
     args = parser.parse_args()
     base = args.base_url.rstrip("/") + "/"
     if args.public:
-        versions = args.version or sorted(d.name for d in args.public.iterdir() if d.is_dir() and re.fullmatch(r"v\d[\w.-]*", d.name))
-        if not versions:
-            parser.error("no version directories found; specify --version")
-        count, errors = scan(args.public, versions, base)
+        count, errors = scan(args.public, args.version, base)
     else:
         with tempfile.TemporaryDirectory(prefix="oink-versions-") as directory:
             temp = Path(directory)
+            check_scanner(temp)
+            check_scanner_exports(temp)
             def build(name, url=None, overlay=""):
                 config = str(FIXTURE / "hugo.yaml")
                 if overlay:
@@ -656,7 +1790,7 @@ def main() -> int:
                 if sorted(scope[1] for scope in scopes if scope) != sorted(f"{version} zh" for version in VERSIONS * 2):
                     raise ValueError(f"{name}: missing-link diagnostics must name their source: {missing}")
                 check_fixture(public, url, redirect=not extra)
-                checked, leaks = scan(public, list(VERSIONS[1:]), url)
+                checked, leaks = scan(public, list(VERSIONS[1:]), url, allowed_missing=FIXTURE_MISSING)
                 count += checked
                 errors.extend(leaks)
             # A raw link to the default version must make the scanner fail.
@@ -677,14 +1811,17 @@ def main() -> int:
                 raise ValueError(log)
             check_multihost(public, hosts)
             for lang, host in hosts.items():
-                checked, leaks = scan(public / lang, list(VERSIONS[1:]), host)
+                checked, leaks = scan(public / lang, list(VERSIONS[1:]), host, allowed_missing=FIXTURE_MISSING)
                 count += checked
                 errors.extend(leaks)
 
+            check_markdown_only_links(temp, args.hugo)
             check_plain(temp, args.hugo)
+            check_independent_archive(temp, args.hugo)
             check_language_peers(temp, args.hugo)
             check_published_translations(temp, args.hugo)
             check_role_editions(temp, args.hugo)
+            check_complement_collections(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
 
             # The Markdown home still locates this version and its aliases.

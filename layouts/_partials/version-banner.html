@@ -8,15 +8,17 @@
     {{- $latest := htmlEscape $index.default -}}
     {{- $link := "" -}}
     {{- range partialCached "content/version-targets.html" . $site.BaseURL $site.Version.Name $site.Role.Name .RelPermalink -}}
-      {{- if .latest -}}
-        {{- $link = printf `<a href="%s" data-td-link="latest">%s</a>` (htmlEscape .href) $latest -}}
+      {{- if and .latest (not .active) -}}
+        {{- $label := $latest -}}
+        {{- if $archived }}{{ $label = printf "%s (%s)" (htmlEscape (T "version_banner_latest_link")) $latest }}{{ end -}}
+        {{- $link = printf `<a href="%s" data-td-link="latest">%s</a>` (htmlEscape .href) $label -}}
         {{- break -}}
       {{- end -}}
     {{- end -}}
     <div class="td-page-notice td-page-notice--primary" role="note">
       <p><i class="fa-solid {{ if $archived }}fa-box-archive{{ else }}fa-code-branch{{ end }} td-page-notice__icon" aria-hidden="true"></i>
         {{ if $archived -}}
-          {{ T "version_banner_archived" (dict "Version" (htmlEscape $identity.name)) | safeHTML }}
+          {{ T "version_banner_page_archived" (dict "Version" $identity.name) }}
           {{ with $link }}{{ T "version_banner_latest" (dict "Link" .) | safeHTML }}{{ end -}}
         {{ else -}}
           {{ T "version_banner_reading" (dict "Version" (htmlEscape $identity.name) "Latest" (or $link $latest)) | safeHTML -}}

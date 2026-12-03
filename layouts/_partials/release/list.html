@@ -10,7 +10,7 @@
   {{- end -}}
 
   {{- $records := slice -}}
-  {{- range .RegularPages -}}
+  {{- range where .RegularPages "Site.Home" .Site.Home -}}
     {{- $meta := partial "release/meta.html" (dict "page" . "required" false) -}}
     {{- $name := .Title -}}
     {{- if $meta.valid }}{{ $name = printf "%s %s" $meta.project $meta.tag }}{{ end -}}

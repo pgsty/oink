@@ -222,6 +222,7 @@ error_404_body: "죄송합니다. 해당 페이지는 존재하지 않습니다.
 error_404_home: "홈 페이지로 이동"
 # Version banner
 version_banner_reading: "{{ .Version }} 버전의 문서를 보고 있습니다. 최신 버전은 {{ .Latest }}입니다."
+version_banner_page_archived: "이 페이지는 {{ .Version }} 버전의 보관본입니다."
 version_banner_archived: "버전 {{ .Version }} 문서는 더 이상 유지되지 않습니다. 현재 보고 있는 사이트는 보관된 사본입니다."
 version_banner_latest: "최신 문서: {{ .Link }}."
 version_banner_latest_link: "최신 버전"

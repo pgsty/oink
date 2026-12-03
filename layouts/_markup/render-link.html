@@ -1,3 +1,29 @@
-{{- $link := partial "content/site-link.html" (dict "page" .PageInner "value" .Destination) -}}
+{{- $localHref := "" -}}
+{{- $destination := .Destination -}}
+{{- $lookupMiss := false -}}
+{{- /* Most manual links name an ordinary local page. Its own permalink is
+       already final. All other addresses go through the shared resolver. */ -}}
+{{- if and $destination (not (or (strings.ContainsAny $destination `.:?#%\`) (hasPrefix $destination "//"))) -}}
+  {{- with .PageInner.GetPage $destination -}}
+    {{- $localHref = .RelPermalink -}}
+    {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}
+  {{- else -}}
+    {{- $lookupMiss = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if $localHref -}}
+<a href="{{ $localHref }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- else -}}
+  {{- /* Decode Markdown escapes before local page lookup. Keep complete
+         external URLs as supplied by Hugo, including literal autolinks. */ -}}
+  {{- if and (strings.Contains $destination `\`) (not (findRE `^(?:[A-Za-z][A-Za-z0-9+.-]*:|//)` $destination 1)) -}}
+    {{- $destination = replaceRE `\\([[:punct:]])` "$1" $destination -}}
+  {{- end -}}
+  {{- $link := partial "content/site-link.html" (dict "page" .PageInner "value" $destination "hook" . "lookupMiss" $lookupMiss) -}}
+  {{- if $link.unsupportedScheme -}}
+    {{- warnf "unsupported Markdown link scheme %q at %s; omitting link" $link.unsupportedScheme .PageInner.Path -}}
+    {{- .Text -}}
+  {{- else if $link.href -}}
 <a href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
-{{- /* Trim trailing inline whitespace. */ -}}
+  {{- else }}{{ .Text }}{{ end -}}
+{{- end -}}

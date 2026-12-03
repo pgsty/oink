@@ -1,8 +1,5 @@
 {{- /* Head and body must establish the same paginator before using its URL. */ -}}
-{{ $blogPages := .Pages -}}
-{{ if (and .Parent .Parent.IsHome) -}}
-  {{ $blogPages = .RegularPagesRecursive -}}
-{{ end -}}
+{{ $blogPages := partialCached "shell/blog-index-pages.html" . .Path -}}
 {{ $mode := partial "validate.html" (dict
     "value" (partial "ui-param.html" (dict "page" . "key" "blog_index")) "kind" "enum"
     "allowed" (slice "list" "cards" "table" "gallery") "fallback" "list"

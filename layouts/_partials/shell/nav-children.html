@@ -7,7 +7,9 @@
        stays with each consumer because the sidebar shows them while the
        reading chain skips them. */ -}}
 {{- $section := .section -}}
-{{- $children := union $section.Pages $section.Sections -}}
+{{- /* Hugo includes pages lent by sites.complements in these collections.
+       The reader's navigation and full-text exports belong to one site. */ -}}
+{{- $children := where (union $section.Pages $section.Sections) "Site.Home" $section.Site.Home -}}
 {{- if eq $section.Type "blog" -}}
   {{- $children = partial "shell/blog-pages.html" $children -}}
 {{- else -}}

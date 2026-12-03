@@ -223,6 +223,7 @@ error_404_body: "O planhèm, aquesta pagina existís pas. Tornatz començar a pa
 error_404_home: "Anar a la pagina d’acuèlh"
 # Version banner
 version_banner_reading: "Consultatz la version {{ .Version }}. La version mai recenta es {{ .Latest }}."
+version_banner_page_archived: "Aquesta pagina es una còpia archivada de la version {{ .Version }}."
 version_banner_archived: "La version {{ .Version }} de la documentacion es pas mai mantenguda activament. Lo site que consultatz es una còpia archivada."
 version_banner_latest: "Per una documentacion actualizada, vejatz la {{ .Link }}."
 version_banner_latest_link: "darrièra version"

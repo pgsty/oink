@@ -1,7 +1,5 @@
-{{- $site := .page.Site -}}
-{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-{{- $native := gt (len $index.versions) 1 -}}
 {{- if not .quiet -}}
+  {{- $site := .page.Site -}}
   {{- $policy := .page.Site.Params.links -}}
   {{- if not (reflect.IsMap $policy) -}}
     {{- warnf "params.links must be a map with a missing policy; using warn" -}}
@@ -15,18 +13,30 @@
          name it. */ -}}
   {{- $where := .where -}}
   {{- if not $where -}}
-    {{- $source := .page.RawContent -}}
-    {{- $authored := false -}}
-    {{- range slice (print "(" .value) (print "<" .value ">") (print `"` .value `"`) (print "'" .value "'") (print ": " .value) -}}
-      {{- if strings.Contains $source . }}{{ $authored = true }}{{ end -}}
-    {{- end -}}
-    {{- if $authored -}}
-      {{- $where = .page.Path -}}
-      {{- with .page.File }}{{ $where = .Path }}{{ end -}}
+    {{- /* Look up the source only for a missing destination. Print renders
+           the page's RawContent as a string; other RenderString callers can
+           be rendering a site setting in the same page. */ -}}
+    {{- $position := .position -}}
+    {{- with .hook }}{{ $position = .Position }}{{ end -}}
+    {{- with .page.File -}}
+      {{- if eq (printf "%T" $position) "text.Position" -}}
+        {{- if eq $position.Filename .Filename -}}
+          {{- $where = .Path -}}
+        {{- else if eq $position.Filename (print .Filename " (rendered from string)") -}}
+          {{- $file := .Path -}}
+          {{- range templates.Current.Ancestors -}}
+            {{- if eq .Name "_markup/render-link.html" -}}
+              {{- if and .Parent (eq .Parent.Name "_partials/print/page-content.html") }}{{ $where = $file }}{{ end -}}
+              {{- break -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
   {{- $scope := slice -}}
-  {{- if $native }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- if gt (len $index.versions) 1 }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
   {{- if gt (len $index.languages) 1 }}{{ $scope = $scope | append $site.Language.Lang }}{{ end -}}
   {{- if not $site.Role.IsDefault }}{{ $scope = $scope | append $site.Role.Name }}{{ end -}}
   {{- $message := printf "unresolved site link %q" (.shown | default .value) -}}
@@ -34,4 +44,4 @@
   {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
   {{- if eq $mode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $mode "warn" }}{{ warnf "%s" $message }}{{ end -}}
 {{- end -}}
-{{- return (dict "href" .value "state" "missing" "marker" (cond $native "missing" "")) -}}
+{{- return (dict "href" .value "state" "missing" "marker" "missing") -}}

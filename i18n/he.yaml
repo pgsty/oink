@@ -224,6 +224,7 @@ error_404_body: "מצטערים, הדף הזה לא קיים. נסו להתחי�
 error_404_home: "עבור לדף הבית"
 # Version banner
 version_banner_reading: "זו גרסה {{ .Version }}. הגרסה העדכנית ביותר היא {{ .Latest }}."
+version_banner_page_archived: "דף זה הוא עותק שמור בארכיון מגרסה {{ .Version }}."
 version_banner_archived: "גרסת התיעוד {{ .Version }} אינה מתוחזקת עוד באופן פעיל. האתר המוצג כעת הוא עותק שמור בארכיון."
 version_banner_latest: "לתיעוד עדכני, ראו את {{ .Link }}."
 version_banner_latest_link: "הגרסה העדכנית"

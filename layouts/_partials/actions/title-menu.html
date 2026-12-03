@@ -51,7 +51,7 @@
       {{ $validated := partial "content/url.html" (dict
         "page" $p "label" "params.ui.page_context_menu.links" "parameter" (printf "link %q url" $name)
         "position" "site configuration" "where" "params.ui.page_context_menu.links" "shown" .url
-        "value" $url "kind" "link") -}}
+        "value" $url "kind" "link" "root" true) -}}
       {{ if not $validated.valid }}{{ continue }}{{ end -}}
       {{ $customLinks = $customLinks | append (dict "name" $name "icon" .icon "href" $validated.href "linkAttr" $validated.linkAttr) -}}
     {{ end -}}

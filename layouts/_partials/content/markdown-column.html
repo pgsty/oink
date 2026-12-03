@@ -1,15 +1,14 @@
-{{- /* The column at which the first line of a text starts, past any quote
-       markers. A tab advances to the next multiple of four. */ -}}
-{{- $line := replaceRE `^(?:[ \t]{0,3}>[ \t]?)+` "" (index (findRE `^[^\n]*` .) 0 | default "") -}}
-{{- $space := strings.TrimSuffix (strings.TrimLeft " \t" $line) $line -}}
-{{- $column := len $space -}}
-{{- if strings.Contains $space "\t" -}}
-  {{- $column = 0 -}}
-  {{- $runs := split $space "\t" -}}
-  {{- $last := sub (len $runs) 1 -}}
-  {{- range $at, $run := $runs -}}
-    {{- $column = add $column (len $run) -}}
-    {{- if lt $at $last }}{{ $column = add $column (sub 4 (mod $column 4)) }}{{ end -}}
+{{- /* Expand tabs in the container prefix for block classification only.
+       After each tab the column is a multiple of four. Emit the original
+       source line when assembling the document. */ -}}
+{{- $prefix := index (findRE `^[ \t>0-9.)*+:-]*` . 1) 0 -}}
+{{- $runs := split $prefix "\t" -}}
+{{- $last := sub (len $runs) 1 -}}
+{{- $parts := slice -}}
+{{- range $i, $run := $runs -}}
+  {{- $parts = $parts | append $run -}}
+  {{- if lt $i $last -}}
+    {{- $parts = $parts | append (strings.Repeat (sub 4 (mod (len $run) 4)) " ") -}}
   {{- end -}}
 {{- end -}}
-{{- return $column -}}
+{{- return (print (delimit $parts "") (strings.TrimPrefix $prefix .)) -}}

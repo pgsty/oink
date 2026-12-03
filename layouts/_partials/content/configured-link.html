@@ -7,11 +7,33 @@
 {{- $identity := partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
 {{- if $identity.native }}{{ return partial "content/site-link.html" . }}{{ end -}}
 {{- if or (hasPrefix .value "#") (hasPrefix .value "?") }}{{ return (dict "href" .value "state" "self") }}{{ end -}}
-{{- $link := partial "content/site-link.html" (merge (dict "quiet" true) .) -}}
-{{- if not (in (slice "missing" "file") $link.state) }}{{ return $link }}{{ end -}}
+{{- $link := partial "content/site-link.html" (merge . (dict "quiet" true)) -}}
+{{- if ne $link.state "missing" }}{{ return $link }}{{ end -}}
 {{- $href := .value -}}
 {{- $parsed := try (urls.Parse $href) -}}
 {{- if and (not $parsed.Err) (not $parsed.Value.Scheme) (not $parsed.Value.Host) $parsed.Value.Path -}}
-  {{- if .root }}{{ $href = strings.TrimPrefix "/" $href | relLangURL }}{{ else }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
+  {{- if and (not .root) (not (hasPrefix $href "/")) -}}
+    {{- if in (slice ".md" ".markdown") (lower (path.Ext $parsed.Value.Path)) -}}
+      {{- return partial "content/missing-link.html" . -}}
+    {{- end -}}
+    {{- $href = print $parsed.Value.EscapedPath (replaceRE `^[^?#]*` "" $href) -}}
+  {{- else -}}
+    {{- $path := strings.TrimPrefix "/" $parsed.Value.EscapedPath -}}
+    {{- $base := strings.TrimSuffix "/" (urls.Parse $page.Site.BaseURL).Path -}}
+    {{- $rooted := print "/" (strings.TrimPrefix "/" $parsed.Value.Path) -}}
+    {{- if and $base (or (eq $rooted $base) (hasPrefix $rooted (print $base "/"))) -}}
+      {{- /* Compare decoded paths, then remove whole segments from the
+             authored address so percent escapes in the rest survive. */ -}}
+      {{- $path = delimit (after (strings.Count "/" $base) (split $path "/")) "/" -}}
+    {{- end -}}
+    {{- if .root -}}
+      {{- $lang := strings.TrimPrefix "/" $page.Site.LanguagePrefix -}}
+      {{- if and $lang (or (eq $path $lang) (hasPrefix $path (print $lang "/"))) }}{{ $path = strings.TrimPrefix "/" (strings.TrimPrefix $lang $path) }}{{ end -}}
+      {{- $path = relLangURL $path -}}
+    {{- else -}}
+      {{- $path = relURL $path -}}
+    {{- end -}}
+    {{- $href = print $path (replaceRE `^[^?#]*` "" $href) -}}
+  {{- end -}}
 {{- end -}}
 {{- return (dict "href" $href "state" "page") -}}

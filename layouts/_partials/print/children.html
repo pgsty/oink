@@ -1,6 +1,6 @@
 {{- /* Group-only sections contribute their children, never an empty page. */ -}}
 {{- $pages := slice -}}
-{{- range (union .Pages .Sections).ByWeight -}}
+{{- range where (union .Pages .Sections).ByWeight "Site.Home" .Site.Home -}}
   {{- if .Params.no_print }}{{ continue }}{{ end -}}
   {{- if or .Params.sidebar_divider (not .RelPermalink) -}}
     {{- range partial "print/children.html" . -}}

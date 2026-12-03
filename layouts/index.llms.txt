@@ -33,20 +33,20 @@
 navigation (repository, issue tracker, chat); those are chrome, not content, and
 listing them here dilutes the index and fails the markdown-link expectations
 that agent-docs tooling applies to llms.txt entries. */ -}}
-{{ $siteHost := (urls.Parse .Site.BaseURL).Host -}}
+{{ $siteHost := lower (urls.Parse .Site.BaseURL).Host -}}
 {{ range .Site.Menus.main -}}
   {{ $url := "" -}}
   {{ $description := "" -}}
   {{ $onSite := true -}}
-  {{ with .Page -}}
-    {{ if not (partial "content/renders-page.html" .) }}{{ continue }}{{ end -}}
+  {{ with and .Page (partial "content/renders-page.html" .Page) .Page.Permalink .Page -}}
     {{ $url = .Permalink -}}
     {{ with .OutputFormats.Get "markdown" -}}
       {{ $url = .Permalink -}}
     {{ end -}}
     {{ $description = .Description | strings.TrimSpace | replaceRE `\s+` " " -}}
   {{ else -}}
-    {{ $value := or .PageRef .URL -}}
+    {{ $value := or .PageRef .MenuConfig.URL -}}
+    {{ if not $value }}{{ continue }}{{ end -}}
     {{ $parsedEntry := try (urls.Parse $value) -}}
     {{ if $parsedEntry.Err -}}
       {{ $onSite = false -}}
@@ -54,10 +54,11 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
       {{ $u := $parsedEntry.Value -}}
       {{ if or (and $u.Scheme (not (in (slice "http" "https") $u.Scheme))) (hasPrefix $value "#") -}}
         {{ $onSite = false -}}
-      {{ else if and $u.Host (ne $u.Host $siteHost) -}}
+      {{ else if and $u.Host (ne (lower $u.Host) $siteHost) -}}
         {{ $onSite = false -}}
       {{ else -}}
         {{ $link := partial "content/menu-link.html" (dict "page" $ "entry" .) -}}
+        {{ if eq $link.state "missing" }}{{ continue }}{{ end -}}
         {{ $url = ((urls.Parse $.Site.BaseURL).ResolveReference (urls.Parse $link.href)).String -}}
       {{ end -}}
     {{ end -}}
@@ -74,20 +75,21 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
 page is listed, not only the sections, because an index that stops at the
 section level tells an agent nothing about what the site actually documents. */ -}}
 {{ with .Site.GetPage (printf "/%s" $config.docsSection) -}}
-  {{ $pages := .RegularPagesRecursive -}}
-  {{ if or $pages .Sections -}}
+  {{ $sections := where .Sections "Site.Home" $.Site.Home -}}
+  {{ $pages := where .RegularPages "Site.Home" $.Site.Home -}}
+  {{ if or $pages $sections -}}
     {{ "\n" -}}
 
     ## Documentation index
 
     {{- "\n\n" -}}
-    {{ range .Sections -}}
+    {{ range $sections -}}
       {{ template "llms-entry" (dict "page" . "depth" 0) -}}
-      {{ range .RegularPagesRecursive -}}
+      {{ range where .RegularPagesRecursive "Site.Home" $.Site.Home -}}
         {{ template "llms-entry" (dict "page" . "depth" 1) -}}
       {{ end -}}
     {{ end -}}
-    {{ range .RegularPages -}}
+    {{ range $pages -}}
       {{ template "llms-entry" (dict "page" . "depth" 0) -}}
     {{ end -}}
   {{ end -}}
@@ -99,7 +101,7 @@ section level tells an agent nothing about what the site actually documents. */ 
 opted into the LLMSFULL bundle in this language. Sites without bundles emit
 nothing here. */ -}}
 {{ $bundleLines := slice -}}
-{{ range $section := .Site.Home.Sections -}}
+{{ range $section := where .Site.Home.Sections "Site.Home" .Site.Home -}}
   {{ if not (partial "content/renders-page.html" $section) }}{{ continue }}{{ end -}}
   {{ with $section.OutputFormats.Get "llmsfull" -}}
     {{ $label := replace (replace (replace ($section.LinkTitle | default $section.Title | strings.TrimSpace | replaceRE `\s+` " ") "\\" "\\\\") "[" "\\[") "]" "\\]" -}}

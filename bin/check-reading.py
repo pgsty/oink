@@ -881,7 +881,9 @@ markup:
                         output = (source / "public" / relative).read_text()
                         check_quoted_attributes(output, f"{base_path} {relative}", sibling_url)
                         for label, href in expected.items():
-                            require(f'href="{href}">{label}</a>' in output,
+                            # /fixed/ is the fixture's deliberately absent page.
+                            marker = ' data-td-link="missing"' if label == "root" else ""
+                            require(f'href="{href}"{marker}>{label}</a>' in output,
                                     f"{base_path} {relative} misresolved {label}", errors)
                         require('&lt;a href=&quot;../code/&quot;&gt;literal&lt;/a&gt;' in output,
                                 f"{relative} rewrote an escaped code example", errors)

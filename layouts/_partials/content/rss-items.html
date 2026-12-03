@@ -1,0 +1,15 @@
+{{- /* Count only published items towards the feed limit. Keep the supplied
+       page order, including Hugo's tie ordering for equal dates. */ -}}
+{{- $pages := .pages -}}
+{{- $remaining := .limit -}}
+{{- $excluded := newScratch -}}
+{{- range $i, $page := $pages -}}
+  {{- if and .Params.build (not (partial "content/renders-page.html" .)) -}}
+    {{- $excluded.SetInMap "pages" .Path . -}}
+  {{- else if gt $remaining 0 -}}
+    {{- $remaining = sub $remaining 1 -}}
+    {{- if eq $remaining 0 }}{{ $pages = first (add $i 1) $pages }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $excluded.GetSortedMapValues "pages" }}{{ return (complement . $pages) }}{{ end -}}
+{{- return $pages -}}

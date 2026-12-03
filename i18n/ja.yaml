@@ -222,6 +222,7 @@ error_404_body: "申し訳ありませんが、このページは存在しませ
 error_404_home: "ホームページへ移動"
 # Version banner
 version_banner_reading: "{{ .Version }} のドキュメントを表示しています。最新版は {{ .Latest }} です。"
+version_banner_page_archived: "このページはバージョン {{ .Version }} のアーカイブです。"
 version_banner_archived: "ドキュメントのバージョン {{ .Version }} は現在メンテナンスされていません。表示中のサイトはアーカイブされたコピーです。"
 version_banner_latest: "最新のドキュメントについては、{{ .Link }} をご確認ください。"
 version_banner_latest_link: "最新バージョン"

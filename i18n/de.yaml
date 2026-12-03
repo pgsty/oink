@@ -223,6 +223,7 @@ error_404_body: "Diese Seite existiert leider nicht. Beginnen Sie erneut auf der
 error_404_home: "Zur Startseite"
 # Version banner
 version_banner_reading: "Sie lesen Version {{ .Version }}. Die aktuelle Version ist {{ .Latest }}."
+version_banner_page_archived: "Diese Seite ist eine archivierte Kopie aus Version {{ .Version }}."
 version_banner_archived: "Die Dokumentationsversion {{ .Version }} wird nicht mehr aktiv gepflegt. Die aktuell angezeigte Website ist eine archivierte Kopie."
 version_banner_latest: "Für die aktuelle Dokumentation siehe die {{ .Link }}."
 version_banner_latest_link: "neueste Version"

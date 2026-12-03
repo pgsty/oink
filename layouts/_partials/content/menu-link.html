@@ -1,2 +1,6 @@
-{{- with .entry.Page }}{{ return (dict "href" .RelPermalink "state" "page") }}{{ end -}}
-{{- return partial "content/configured-link.html" (dict "page" .page "root" true "where" "the site menu" "value" (or .entry.PageRef .entry.URL)) -}}
+{{- with .entry.Page -}}
+  {{- if and .RelPermalink (partial "content/renders-page.html" .) }}{{ return (dict "href" .RelPermalink "state" "page") }}{{ end -}}
+{{- end -}}
+{{- /* MenuEntry.URL may already include the deployment path. Resolve the
+       value the author configured, just as for a palette command. */ -}}
+{{- return partial "content/configured-link.html" (dict "page" .page "root" true "where" "the site menu" "value" (or .entry.PageRef .entry.MenuConfig.URL)) -}}

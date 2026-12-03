@@ -37,18 +37,16 @@ GENERATOR = "bin/generate-config-schema.py"
 
 KEY_LINE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_]*):(?:\s+(.*?))?\s*$")
 
-# Keys the read-point scan reports that are NOT part of the page authoring
-# surface: three removed keys read only by their migration-warning resolvers,
-# one navbar menu-entry parameter the page-context regex cannot tell apart
-# from front matter, and Hugo's own `build` options, which the theme only reads. Excluding them keeps editor completion from
-# advertising keys that only ever warn; ``build`` asserts each entry is still
-# observed so this list cannot outlive the resolvers that justify it.
+# Exclude retired options, menu-entry parameters and Hugo-owned front matter
+# from OINK's editor completions. The generator checks that each exclusion
+# still has a template read point.
 FRONT_SCHEMA_EXCLUDES = {
     "release": "replaced by release_url; read only by the release/meta.html migration warning",
     "upstream_attribution": "renamed to the upstream_link companions; read only by the annotation-items.html migration warning",
     "downstream_modified": "renamed to upstream_modified; read only by the annotation-items.html migration warning",
     "columns": "navbar menu-entry parameter (navbar-item.html), not page front matter",
-    "build": "Hugo's own build options; compare/targets.html only reads render to skip link-only translations",
+    "build": "Hugo controls which pages are listed and rendered",
+    "aliases": "Hugo declares redirects for each permalinkable HTML output",
 }
 
 
@@ -291,7 +289,7 @@ def build(check_params) -> dict[str, str]:
 
     front_properties: dict = {}
     page_schema_keys = set(page_keys) | check_params.COMPATIBILITY_NOOP_PAGE_KEYS
-    for key in sorted(k for k in page_schema_keys if k not in FRONT_SCHEMA_EXCLUDES):
+    for key in sorted(k for k in page_schema_keys if k.split(".", 1)[0] not in FRONT_SCHEMA_EXCLUDES):
         if "." in key:
             parts = key.split(".")
             props = front_properties

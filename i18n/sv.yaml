@@ -223,6 +223,7 @@ error_404_body: "Tyvärr finns inte denna sida. Försök igen från startsidan."
 error_404_home: "Gå till startsidan"
 # Version banner
 version_banner_reading: "Du läser version {{ .Version }}. Den senaste versionen är {{ .Latest }}."
+version_banner_page_archived: "Den här sidan är en arkiverad kopia från version {{ .Version }}."
 version_banner_archived: "Version {{ .Version }} av dokumentationen underhålls inte längre aktivt. Webbplatsen du ser nu är en arkiverad kopia."
 version_banner_latest: "Aktuell dokumentation finns i {{ .Link }}."
 version_banner_latest_link: "den senaste versionen"

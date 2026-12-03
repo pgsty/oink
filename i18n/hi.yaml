@@ -223,6 +223,7 @@ error_404_body: "क्षमा करें, यह पृष्ठ उपल�
 error_404_home: "होम पृष्ठ पर जाएँ"
 # Version banner
 version_banner_reading: "आप संस्करण {{ .Version }} पढ़ रहे हैं। नवीनतम संस्करण {{ .Latest }} है।"
+version_banner_page_archived: "यह पृष्ठ संस्करण {{ .Version }} की एक संग्रहीत प्रति है।"
 version_banner_archived: "दस्तावेज़ीकरण के संस्करण {{ .Version }} का अब सक्रिय रखरखाव नहीं किया जाता है। आप जिस साइट को देख रहे हैं, वह एक संग्रहीत प्रति है।"
 version_banner_latest: "अद्यतन दस्तावेज़ीकरण के लिए, {{ .Link }} देखें।"
 version_banner_latest_link: "नवीनतम संस्करण"

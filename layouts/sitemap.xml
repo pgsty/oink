@@ -1,7 +1,7 @@
 {{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  {{- range where .Pages "Sitemap.Disable" "ne" true }}
-    {{- if not (and .Permalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end }}
+  {{- range where (partial "content/with-local-terms.html" .) "Sitemap.Disable" "ne" true }}
+    {{- if not (and (eq .Site.Home $.Site.Home) .Permalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end }}
     {{- $html := .OutputFormats.Get "html" }}
     <url>
       <loc>{{ (or $html .).Permalink }}</loc>

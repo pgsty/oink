@@ -1,0 +1,33 @@
+{{- /* .Pages keeps authored empty terms, but a lent term bundle can mask
+       a local generated term even when the lender sets build.list: never.
+       Hugo's taxonomy index still knows the globally listed local terms. */ -}}
+{{- $site := .Site -}}
+{{- $taxonomies := $site.Taxonomies -}}
+{{- $missing := newScratch -}}
+{{- if eq .Kind "taxonomy" -}}
+  {{- $taxonomies = slice .Data.Terms -}}
+  {{- $members := partialCached "content/member-local-terms.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- range index $members .Data.Plural }}{{ $missing.SetInMap "terms" .Path . }}{{ end -}}
+{{- end -}}
+{{- range $taxonomies -}}
+  {{- range . }}{{ $missing.SetInMap "terms" .Page.Path .Page }}{{ end -}}
+{{- end -}}
+{{- range where .Pages "Kind" "term" -}}
+  {{- if eq .Site.Home $site.Home -}}
+    {{- $missing.DeleteInMap "terms" .Path -}}
+  {{- else if eq $.Kind "taxonomy" -}}
+    {{- /* A list: local term belongs in its parent's RSS only. */ -}}
+    {{- with $site.GetPage .Path -}}
+      {{- if and (eq .Kind "term") (eq .Params.build.list "local") }}{{ $missing.SetInMap "terms" .Path . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $missing.Get "terms" -}}
+  {{- if not (and (eq .Site.Home $site.Home) .Permalink (partial "content/renders-page.html" .)) -}}
+    {{- $missing.DeleteInMap "terms" .Path -}}
+  {{- end -}}
+{{- end -}}
+{{- with $missing.GetSortedMapValues "terms" -}}
+  {{- return (union (where $.Pages "Site.Home" $site.Home) .).ByWeight -}}
+{{- end -}}
+{{- return .Pages -}}

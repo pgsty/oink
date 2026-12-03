@@ -1,0 +1,141 @@
+{{- /* Classify lines once. The stack follows the source order of quotes and
+       list items. A quote needs its marker; a list item needs its padding.
+       Only paragraphs containing possible links become work for the inline
+       parser. Everything between those paragraphs is copied in one piece. */ -}}
+{{- $blocks := slice -}}
+{{- if not (findRE `(?m)^(?:[ \t\r<>#:~*+_=0-9-]|\x60{3})` .body 1) -}}
+  {{- /* Without block markers the only boundaries are blank lines. */ -}}
+  {{- range findRE `(?:[^\n]+(?:\n|$))+\n*|\n+` .body -}}
+    {{- $blocks = $blocks | append (cond (strings.ContainsAny . "[]") (dict "prose" .) .) -}}
+  {{- end -}}
+  {{- return $blocks -}}
+{{- end -}}
+{{- $lines := findRE `[^\n]*\n|[^\n]+$` .body -}}
+{{- $item := `(?:[-*+:]|[0-9]{1,9}[.)])` -}}
+{{- $rule := `(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$` -}}
+{{- /* Match the indent, then a rule, quote, item and gap, fence, comment,
+       ATX heading or setext underline. A rule wins over a list marker. */ -}}
+{{- $opener := printf `^( {0,3})(?:(%s)|(> ?)|(%s)( +|$)|([\x60]{3,}|~{3,})|(<)|(#{1,6})(?:[ \t]|$)|((?:=+|-+)[ \t]*$))` $rule $item -}}
+{{- $containers := slice -}}
+{{- $fence := "" -}}
+{{- $htmlEnd := "" -}}
+{{- $previous := "" -}}
+{{- $start := 0 -}}
+{{- $copied := 0 -}}
+{{- $candidate := false -}}
+{{- range $i, $raw := $lines | append "" -}}
+  {{- $line := strings.TrimRight "\r\n" $raw -}}
+  {{- $gaps := slice -}}
+  {{- if strings.Contains $line "\t" -}}
+    {{- $gaps = findRESubmatch (print $item `([ \t]+|$)`) $line -}}
+    {{- $line = partial "content/markdown-column.html" $line -}}
+  {{- end -}}
+  {{- $matched := 0 -}}
+  {{- range $containers -}}
+    {{- if eq . ">" -}}
+      {{- with findRE `^ {0,3}> ?` $line 1 }}{{ $line = strings.TrimPrefix (index . 0) $line }}{{ else }}{{ break }}{{ end -}}
+    {{- else if hasPrefix $line . -}}
+      {{- $line = strings.TrimPrefix . $line -}}
+    {{- else if strings.Trim $line " " -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $matched = add $matched 1 -}}
+  {{- end -}}
+  {{- $outer := $containers -}}
+  {{- if lt $matched (len $outer) -}}
+    {{- $containers = first $matched $outer -}}
+    {{- $fence = "" -}}
+    {{- $htmlEnd = "" -}}
+  {{- end -}}
+
+  {{- $kind := "prose" -}}
+  {{- $opened := false -}}
+  {{- if $fence -}}
+    {{- $kind = "literal" -}}
+    {{- with findRESubmatch `^ {0,3}([\x60]{3,}|~{3,})[ \t]*$` $line 1 -}}
+      {{- if hasPrefix (index . 0 1) $fence }}{{ $fence = "" }}{{ end -}}
+    {{- end -}}
+  {{- else if $htmlEnd -}}
+    {{- $kind = "literal" -}}
+    {{- if findRE $htmlEnd $line 1 }}{{ $htmlEnd = "" }}{{ end -}}
+  {{- else -}}
+    {{- range (len $line) -}}
+      {{- $m := findRESubmatch $opener $line 1 -}}
+      {{- if not $m }}{{ break }}{{ end -}}
+      {{- $m = index $m 0 -}}
+      {{- $tail := strings.TrimPrefix (index $m 0) $line -}}
+      {{- if index $m 3 -}}
+        {{- $containers = $containers | append ">" -}}
+      {{- else if $bullet := index $m 4 -}}
+        {{- $gap := len (index $m 5) -}}
+        {{- if and (eq $previous "prose") (not $opened) (eq $matched (len $outer))
+              (or (not $gap) (and (gt (len $bullet) 1) (not (in (slice "1." "1)") $bullet)))) }}{{ break }}{{ end -}}
+        {{- $width := add (len (index $m 1)) (len $bullet) -}}
+        {{- with $gaps -}}
+          {{- /* Goldmark measures a marker's gap from the start of its
+                 container. Tabs on continuation lines use physical columns. */ -}}
+          {{- $gapText := index . 0 1 -}}
+          {{- if strings.Contains $gapText "\t" -}}
+            {{- $padding := partial "content/markdown-column.html" (print (index $m 1) $bullet $gapText) -}}
+            {{- $gap = sub (len $padding) $width -}}
+          {{- end -}}
+          {{- $gaps = after 1 . -}}
+        {{- end -}}
+        {{- if gt $gap 4 }}{{ $tail = print (strings.Repeat (sub $gap 1) " ") $tail }}{{ $gap = 1 }}{{ end -}}
+        {{- $containers = $containers | append (strings.Repeat (add $width (or $gap 1)) " ") -}}
+      {{- else -}}
+        {{- if $run := index $m 6 -}}
+          {{- if or (hasPrefix $run "~") (not (strings.Contains $tail "`")) }}{{ $fence = $run }}{{ $kind = "literal" }}{{ end -}}
+        {{- else if index $m 7 -}}
+          {{- /* Raw HTML has no Markdown links. Some blocks close at a
+                 delimiter, ordinary block tags at the next blank line. */ -}}
+          {{- if hasPrefix $tail "!--" }}{{ $htmlEnd = "-->" -}}
+          {{- else if hasPrefix $tail "![CDATA[" }}{{ $htmlEnd = `\]\]>` -}}
+          {{- else if hasPrefix $tail "?" }}{{ $htmlEnd = `\?>` -}}
+          {{- else if findRE `^![A-Z]` $tail 1 }}{{ $htmlEnd = ">" -}}
+          {{- else if findRE `(?i)^(?:pre|script|style|textarea)(?:[ \t/>]|$)` $tail 1 -}}
+            {{- $htmlEnd = `(?i)</(?:pre|script|style|textarea)>` -}}
+          {{- else if or (findRE `(?i)^/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t/>]|$)` $tail 1)
+                         (and (ne $previous "prose") (findRE `(?i)^/?[a-z][a-z0-9-]*(?:[ \t]+[^<>]*)?/?>[ \t]*$` $tail 1)) -}}
+            {{- $htmlEnd = `^[ \t]*$` -}}
+          {{- end -}}
+          {{- if $htmlEnd }}{{ $kind = "literal" }}{{ if findRE $htmlEnd $line 1 }}{{ $htmlEnd = "" }}{{ end }}{{ end -}}
+        {{- else if index $m 8 -}}
+          {{- $kind = "heading" -}}
+        {{- else if index $m 2 -}}
+          {{- $kind = "literal" -}}
+        {{- else if eq $previous "prose" -}}
+          {{- $para := string (delimit (first (sub $i $start) (after $start $lines)) "") -}}
+          {{- if and $.definition (strings.Contains $para "]:") -}}
+            {{- range findRE $.definition $para -}}
+              {{- if not (hasPrefix $para .) }}{{ break }}{{ end -}}
+              {{- $para = strings.TrimPrefix . $para -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if $para }}{{ $kind = "literal" }}{{ end -}}
+        {{- end -}}
+        {{- break -}}
+      {{- end -}}
+      {{- $opened = true -}}
+      {{- $line = $tail -}}
+    {{- end -}}
+    {{- if or (not (strings.Trim $line " ")) (and (hasPrefix $line "    ") (or $opened (ne $previous "prose"))) -}}
+      {{- $kind = "literal" -}}
+    {{- else if and (not $opened) (eq $kind "prose") (eq $previous "prose") -}}
+      {{- $containers = $outer -}}{{- /* Lazy paragraph continuation. */ -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $i (or (eq $i (len $lines)) (ne $kind $previous) (eq $kind "heading") (and $opened (eq $kind "prose"))) -}}
+    {{- if $candidate -}}
+      {{- if lt $copied $start }}{{ $blocks = $blocks | append (string (delimit (first (sub $start $copied) (after $copied $lines)) "")) }}{{ end -}}
+      {{- $blocks = $blocks | append (dict "prose" (string (delimit (first (sub $i $start) (after $start $lines)) ""))) -}}
+      {{- $copied = $i -}}
+    {{- end -}}
+    {{- $start = $i -}}
+    {{- $candidate = false -}}
+  {{- end -}}
+  {{- $candidate = or $candidate (and (ne $kind "literal") (or (strings.Contains $raw "](") (strings.Contains $raw "]:") (strings.Contains $raw "![") (and $.checkRefs (strings.Contains $raw "[")))) -}}
+  {{- $previous = $kind -}}
+{{- end -}}
+{{- if lt $copied (len $lines) }}{{ $blocks = $blocks | append (string (delimit (after $copied $lines) "")) }}{{ end -}}
+{{- return $blocks -}}

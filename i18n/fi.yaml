@@ -223,6 +223,7 @@ error_404_body: "Valitettavasti tätä sivua ei ole olemassa. Aloita uudelleen e
 error_404_home: "Siirry etusivulle"
 # Version banner
 version_banner_reading: "Luet versiota {{ .Version }}. Uusin versio on {{ .Latest }}."
+version_banner_page_archived: "Tämä sivu on arkistoitu kopio versiosta {{ .Version }}."
 version_banner_archived: "Dokumentaation versiota {{ .Version }} ei enää ylläpidetä aktiivisesti. Tarkastelemasi sivusto on arkistoitu kopio."
 version_banner_latest: "Ajantasainen dokumentaatio: {{ .Link }}."
 version_banner_latest_link: "uusin versio"

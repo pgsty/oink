@@ -224,6 +224,7 @@ error_404_body: "Ne pare rău, această pagină nu există. Încearcă din nou d
 error_404_home: "Mergi la pagina principală"
 # Version banner
 version_banner_reading: "Citiți versiunea {{ .Version }}. Cea mai recentă versiune este {{ .Latest }}."
+version_banner_page_archived: "Această pagină este o copie arhivată din versiunea {{ .Version }}."
 version_banner_archived: "Versiunea {{ .Version }} a documentației nu mai este menținută activ. Site-ul pe care îl vizualizezi acum este o copie arhivată."
 version_banner_latest: "Documentație actualizată: {{ .Link }}."
 version_banner_latest_link: "versiunea actuală"

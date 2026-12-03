@@ -1,0 +1,6 @@
+{{- /* A top-level archive includes descendants. A nested index lists its immediate children. */ -}}
+{{- $pages := .Pages -}}
+{{- if and .Parent .Parent.IsHome -}}
+  {{- $pages = .RegularPagesRecursive -}}
+{{- end -}}
+{{- return where $pages "Site.Home" .Site.Home -}}

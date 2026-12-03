@@ -18,7 +18,7 @@
         {{ end -}}
     {{ end -}}
 {{ else -}}
-    {{ $pages = (union $page.RegularPages $page.Sections).ByWeight -}}
+    {{ $pages = where (union $page.RegularPages $page.Sections).ByWeight "Site.Home" $page.Site.Home -}}
     {{ $pages = (where $pages "Type" "!=" "search") }}
     {{ $pages = (where $pages ".Params.hide_summary" "!=" true) -}}
     {{ $pages = (where $pages ".Params.sidebar_divider" "!=" true) -}}

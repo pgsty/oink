@@ -12,7 +12,7 @@
 {{ $pager := $index.pager -}}
 {{ $tablePages := slice -}}
 {{ if or (eq $mode "table") $toggle }}{{ $tablePages = $blogPages.ByDate.Reverse }}{{ end -}}
-{{ if .Pages -}}
+{{ if $blogPages -}}
 <div class="td-blog-posts" data-td-blog-default="{{ $mode }}"{{ if $toggle }} data-td-blog-forms="all"{{ end }}>
   {{/* Table view is always a complete, unpaginated archive across the section. */ -}}
   {{ if or (eq $mode "table") $toggle -}}

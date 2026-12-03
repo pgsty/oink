@@ -223,6 +223,7 @@ error_404_body: "متأسفانه این صفحه وجود ندارد. دوبا�
 error_404_home: "به صفحهٔ اصلی بروید"
 # Version banner
 version_banner_reading: "در حال خواندن نسخهٔ {{ .Version }} هستید. تازه‌ترین نسخه {{ .Latest }} است."
+version_banner_page_archived: "این صفحه نسخه‌ای بایگانی‌شده از ویرایش {{ .Version }} است."
 version_banner_archived: "نسخهٔ {{ .Version }} مستندات دیگر به‌طور فعال نگهداری نمی‌شود. سایتی که اکنون می‌بینید یک نسخهٔ بایگانی‌شده است."
 version_banner_latest: "برای مستندات به‌روز، به {{ .Link }} مراجعه کنید."
 version_banner_latest_link: "آخرین نسخه"

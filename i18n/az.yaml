@@ -223,6 +223,7 @@ error_404_body: "Təəssüf ki, bu səhifə mövcud deyil. Əsas səhifədən ye
 error_404_home: "Əsas səhifəyə keçin"
 # Version banner
 version_banner_reading: "Siz {{ .Version }} versiyasını oxuyursunuz. Ən son versiya {{ .Latest }} versiyasıdır."
+version_banner_page_archived: "Bu səhifə {{ .Version }} versiyasının arxiv nüsxəsidir."
 version_banner_archived: "Sənədlərin {{ .Version }} versiyası artıq aktiv dəstəklənmir. İndi baxdığınız sayt arxivləşdirilmiş nüsxədir."
 version_banner_latest: "Aktual sənədlər: {{ .Link }}."
 version_banner_latest_link: "ən son versiya"

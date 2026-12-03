@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: Hide table of contents
 ui_toc_show: Show table of contents
+ui_version: Version
 ui_language_select: Choose language
 ui_language_switch: Switch language
 ui_skip_to_content: Skip to content

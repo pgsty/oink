@@ -1,0 +1,27 @@
+{{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  {{- range where .Pages "Sitemap.Disable" "ne" true }}
+    {{- if not (and .Permalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end }}
+    {{- $html := .OutputFormats.Get "html" }}
+    <url>
+      <loc>{{ (or $html .).Permalink }}</loc>
+      {{- if not .Lastmod.IsZero }}
+      <lastmod>{{ .Lastmod.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
+      {{- end }}
+      {{- with .Sitemap.ChangeFreq }}
+      <changefreq>{{ . }}</changefreq>
+      {{- end }}
+      {{- if ge .Sitemap.Priority 0.0 }}
+      <priority>{{ .Sitemap.Priority }}</priority>
+      {{- end }}
+      {{- if and $html .IsTranslated }}
+        {{- range where .AllTranslations "Sitemap.Disable" "ne" true }}
+          {{- $code := .Language.Locale | default .Language.Lang | replaceRE "_" "-" }}
+          {{- with partial "content/published-html.html" . }}
+      <xhtml:link rel="alternate" hreflang="{{ $code }}" href="{{ .Permalink }}"/>
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    </url>
+  {{- end }}
+</urlset>

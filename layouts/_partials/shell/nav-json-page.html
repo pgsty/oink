@@ -11,7 +11,7 @@
     "kind" $s.Kind
     "url" $s.Permalink
 -}}
-{{- with $s.OutputFormats.Get "markdown" -}}
+{{- with and (partial "content/renders-page.html" $s) ($s.OutputFormats.Get "markdown") -}}
   {{- $node = merge $node (dict "markdown" .Permalink) -}}
 {{- end -}}
 {{- with $s.Description | strings.TrimSpace | replaceRE `\s+` " " -}}

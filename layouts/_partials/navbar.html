@@ -71,7 +71,7 @@
         </button>
         {{- end }}
         {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
-        {{- $menuName := $.Site.Params.version_menu | default "Version" }}
+        {{- $menuName := $.Site.Params.version_menu | default (T "ui_version") }}
         <div class="td-nav-hover-menu td-nav-version-menu" data-td-nav-hover>
           <button type="button" class="td-nav-util" data-td-nav-hover-trigger data-td-nav-hover-open
             title="{{ $menuName | plainify }}" aria-label="{{ $menuName | plainify }}" aria-expanded="false">

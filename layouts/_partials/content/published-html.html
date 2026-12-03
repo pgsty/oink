@@ -1,0 +1,2 @@
+{{- /* The HTML output is a reader target only when Hugo renders its page. */ -}}
+{{- return (and (partial "content/renders-page.html" .) (.OutputFormats.Get "html")) -}}

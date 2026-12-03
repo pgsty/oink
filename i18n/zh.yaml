@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: 隐藏目录
 ui_toc_show: 显示目录
+ui_version: 版本
 ui_language_select: 选择语言
 ui_language_switch: 切换语言
 ui_skip_to_content: 跳转到主要内容

@@ -2,7 +2,7 @@
 {{- $page := .page -}}
 {{- $dropup := .dropup | default false -}}
 {{- $iconOnly := .iconOnly | default false -}}
-{{- $menuName := $page.Site.Params.version_menu | default "Version" -}}
+{{- $menuName := $page.Site.Params.version_menu | default (T "ui_version") -}}
 
 <div class="td-version-menu{{ if $dropup }} td-version-menu--up{{ end }}{{ if $iconOnly }} td-version-menu--icon-only{{ end }}" data-td-version-menu data-td-nav-hover>
   <button class="td-version-menu__title" type="button" data-td-nav-hover-trigger data-td-nav-hover-open

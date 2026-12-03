@@ -12,6 +12,8 @@
 {{- if .Params.search_exclude }}{{ continue }}{{ end -}}
 {{- if or (not .RelPermalink) .Params.sidebar_divider }}{{ continue }}{{ end -}}
 {{- if not .RawContent }}{{ continue }}{{ end -}}
+{{- $html := partial "content/published-html.html" . -}}
+{{- if not $html }}{{ continue }}{{ end -}}
 {{- /* Site.Pages can retain the context of an earlier RSS/Print/Markdown
      traversal. Search reads semantic HTML and must not cache that output's
      fallback as the page's Content. Restore the caller's flag afterwards. */ -}}
@@ -39,7 +41,7 @@
 {{- $excerpt := $summary | default $plain -}}
 {{- $metadata := partial "search/metadata.html" . -}}
 {{- $doc := merge $metadata (dict
-      "ref" .RelPermalink
+      "ref" $html.RelPermalink
       "title" .Title
       "categories" (.Params.categories | default "")
       "tags" (.Params.tags | default "")

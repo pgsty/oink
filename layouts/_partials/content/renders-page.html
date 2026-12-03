@@ -1,0 +1,8 @@
+{{- /* A link-only page has an HTML permalink but writes no document. The
+       effective build policy includes any cascade on its ancestors. */ -}}
+{{- with .Params.build -}}
+  {{- if and (reflect.IsMap .) (in (slice "link" "never" "false") (lower (printf "%v" .render))) -}}
+    {{- return false -}}
+  {{- end -}}
+{{- end -}}
+{{- return true -}}

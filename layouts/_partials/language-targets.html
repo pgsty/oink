@@ -1,16 +1,16 @@
 {{- /* Use relative switch links on a shared host and absolute canonical URLs
        for hreflang. Missing translations target the language home page. */ -}}
 {{- $pages := dict -}}
-{{- range .AllTranslations -}}
-  {{- $pages = merge $pages (dict .Language.Lang .) -}}
+{{- range $peer := .AllTranslations -}}
+  {{- with partial "content/published-html.html" $peer -}}
+    {{- $pages = merge $pages (dict $peer.Language.Lang .) -}}
+  {{- end -}}
 {{- end -}}
 {{- $entries := slice -}}
 {{- $roots := slice -}}
 {{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
-  {{- $page := .Home -}}
-  {{- with index $pages .Language.Lang -}}
-    {{- $page = . -}}
-  {{- end -}}
+  {{- $page := or (index $pages .Language.Lang) (partial "content/published-html.html" .Home) -}}
+  {{- if not $page }}{{ continue }}{{ end -}}
   {{- $entries = $entries | append (dict "site" . "page" $page) -}}
   {{- $roots = $roots | append (strings.TrimSuffix $page.RelPermalink $page.Permalink) -}}
 {{- end -}}

@@ -43,6 +43,17 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Fixed
 
+- Language and version menus return to the corresponding home when a peer
+  publishes only Markdown or uses `build.render: link`. Only published HTML
+  translations appear in hreflang and source-language notices. A missing HTML
+  home is omitted from the fallback options. Per-site XML sitemaps preserve
+  Hugo’s page metadata and publish alternate links to indexable HTML peers.
+  Reader search indexes published HTML, and agent indexes skip unwritten Markdown. Long language
+  menus scroll in the navbar and footer, and the version menu label follows
+  the page language.
+- Links written with a translated slug resolve in the selected edition and
+  deployment path, including across language-specific hosts. HTML and
+  Markdown retain the published page, Print or Markdown address.
 - ECharts loads its engine on pages with an `#echarts` heading anchor.
 - The Mermaid and local PlantUML viewer preserves the width and reading position
   of the theme's article column, including in Expo and synchronized Duo View.

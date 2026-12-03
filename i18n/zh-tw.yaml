@@ -81,6 +81,7 @@ ui_open_in_claude: 在 Claude 中開啟
 ui_open_in_prompt: 請閱讀 %s 的內容，以便我就此向你提問。
 ui_toc_hide: 隱藏目錄
 ui_toc_show: 顯示目錄
+ui_version: 版本
 ui_language_select: 選擇語言
 ui_language_switch: 切換語言
 

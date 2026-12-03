@@ -18,7 +18,8 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
+from xml.etree import ElementTree
 
 from test_site import ROOT, run_hugo_process
 
@@ -335,6 +336,107 @@ def check_language_peers(temp: Path, hugo: str) -> None:
         raise ValueError("editions: a translated section lost its hreflang")
 
 
+def check_published_translations(temp: Path, hugo: str) -> None:
+    """Cross editions and hosts using the addresses Hugo actually writes."""
+    site = temp / "published"
+    docs = site / "shared/docs"
+    archive = site / "archive/docs"
+    docs.mkdir(parents=True)
+    archive.mkdir(parents=True)
+    (site / "hugo.yaml").write_text(
+        "theme: oink\ndefaultContentLanguage: en\ndefaultContentVersion: v2\n"
+        "versions: {v2: {weight: 1}, v1: {weight: 2}}\nlanguages:\n"
+        "  en: {baseURL: 'https://en.example.org/site/', weight: 1}\n"
+        "  zh: {baseURL: 'https://zh.example.org/manual/', weight: 2}\n"
+        "outputs: {home: [HTML, LLMS, NAVJSON], page: [HTML, markdown, print]}\n"
+        "params: {offline_search: true, ui: {translation_notice: zh}}\n"
+        "module:\n  mounts:\n"
+        "    - {source: archive, target: content, sites: {matrix: {versions: [v1]}}}\n"
+        "    - {source: shared, target: content, sites: {matrix: {versions: [v1, v2]}}}\n")
+    for lang in ("en", "zh"):
+        (docs / f"_index.{lang}.md").write_text("---\ntitle: Manual\noutputs: [HTML, LLMSFULL]\n---\n")
+    slug = quote("指南")
+    body = ("[peer](/zh/docs/指南/?q=1#anchor)\n\n"
+            f"[encoded](/zh/docs/{slug}/index.md)\n\n"
+            "[print](/zh/_print/docs/指南/)\n\n[relative](../guide/)\n")
+    (docs / "source.en.md").write_text("---\ntitle: Topic\nslug: guide\n---\n")
+    (docs / "source.zh.md").write_text("---\ntitle: 中文\nslug: 指南\nlastmod: 2024-06-01\n"
+                                      "sitemap: {priority: 0, changefreq: weekly}\n---\n正文。\n")
+    (docs / "reader.en.md").write_text("---\ntitle: Reader\n---\n" + body)
+    (docs / "reader.zh.md").write_text("---\ntitle: 读者\nsitemap: {disable: true}\n---\n")
+    for name, policy in (("link", "build: {render: link}"), ("raw", "outputs: [markdown]")):
+        (docs / f"{name}.en.md").write_text("---\ntitle: English peer\n---\nText.\n")
+        (docs / f"{name}.zh.md").write_text("---\ntitle: 中文页面\n---\n正文。\n")
+        (archive / f"{name}.zh.md").write_text(f"---\ntitle: Old {name}\n{policy}\n---\nArchived text.\n")
+    log = build_site(site, temp, hugo)
+    if "unresolved site link" in log:
+        raise ValueError(f"published page address reported missing:\n{log}")
+    public = site / "public"
+    for edition in ("", "v1/"):
+        target = f"https://zh.example.org/manual/{edition}"
+        docs_en = public / "en" / edition / "docs"
+        html = (docs_en / "reader/index.html").read_text()
+        md = (docs_en / "reader/index.md").read_text()
+        for label, href in (("peer", f"{target}docs/{slug}/?q=1#anchor"),
+                            ("encoded", f"{target}docs/{slug}/index.md"),
+                            ("print", f"{target}_print/docs/{slug}/"),
+                            ("relative", f"/site/{edition}docs/guide/")):
+            if f'href="{href}">{label}</a>' not in html or f"[{label}]({href})" not in md:
+                raise ValueError(f"published {edition}{label}: expected {href} in HTML and Markdown")
+    for name in ("link", "raw"):
+        page = (public / f"en/v1/docs/{name}/index.html").read_text()
+        tags = PageLinks()
+        tags.feed(page)
+        alternates = [a["hreflang"] for tag, a in tags.tags if tag == "link" and "hreflang" in a]
+        if alternates != ["en"] or 'td-page-meta__translation' in page:
+            raise ValueError(f"{name}: an unpublished HTML peer is advertised as a translation")
+        actions = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["actions"]
+        options = next(a["options"] for a in actions if a["id"] == "switch_language")
+        if options[1]["url"] != "https://zh.example.org/manual/v1/":
+            raise ValueError(f"{name}: language switch should open the archived Chinese home")
+        current = (public / f"zh/docs/{name}/index.html").read_text()
+        if not re.search(r'data-td-version-home[^>]*href="/manual/v1/"', current):
+            raise ValueError(f"{name}: version switch should open the archived Chinese home")
+        if 'aria-label="版本"' not in current or '"title":"版本"' not in current:
+            raise ValueError("the version controls should use the page language")
+    published = public / "zh/v1"
+    indexed = json.loads(next((public / "zh").glob("offline-search-index.v1.zh.*.json")).read_text())
+    titles = {record["title"] for record in indexed}
+    if "中文" not in titles or titles.intersection({"Old raw", "Old link"}):
+        raise ValueError("reader search must list published HTML documents")
+    for path in ("llms.txt", "docs/llms-full.txt", "navigation.json"):
+        text = (published / path).read_text()
+        if "/v1/docs/link/index.md" in text or "/v1/docs/raw/index.md" not in text:
+            raise ValueError(f"{path}: expose the Markdown document only when Hugo wrote it")
+
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9", "x": "http://www.w3.org/1999/xhtml"}
+    zh = ElementTree.parse(published / "sitemap.xml")
+    prefix = "https://zh.example.org/manual/v1/docs/"
+    urls = {u.findtext("s:loc", namespaces=ns): u for u in zh.findall("s:url", ns)}
+    if prefix + "link/" in urls or prefix + "reader/" in urls or prefix + "raw/index.md" not in urls:
+        raise ValueError("sitemap: list published URLs and honour the page-level opt-out")
+    guide = urls[prefix + slug + "/"]
+    if (guide.findtext("s:priority", namespaces=ns) != "0" or guide.findtext("s:changefreq", namespaces=ns) != "weekly"
+            or not guide.findtext("s:lastmod", namespaces=ns).startswith("2024-06-01")):
+        raise ValueError("sitemap: preserve Hugo's priority, change frequency and last modification")
+    en = ElementTree.parse(public / "en/v1/sitemap.xml")
+    alternates = {tag.attrib["href"] for tag in en.findall(".//x:link", ns)}
+    if prefix + slug + "/" not in alternates or any(prefix + p in alternates for p in ("link/", "raw/index.md", "reader/")):
+        raise ValueError("sitemap: alternate languages must lead to published, indexable HTML")
+
+    # The Chinese edition still has HTML articles when its home publishes only Markdown.
+    (site / "archive/_index.zh.md").write_text("---\ntitle: Archive\noutputs: [markdown]\n---\n")
+    build_site(site, temp, hugo)
+    for rel, action_id, expected in (("en/v1/docs/raw", "switch_language", ["en"]),
+                                    ("zh/docs/raw", "switch_version", ["v2"]),
+                                    ("en/v1/docs/guide", "switch_language", ["en", "zh"])):
+        html = (public / rel / "index.html").read_text()
+        actions = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', html, re.S)[1])["actions"]
+        options = next(a["options"] for a in actions if a["id"] == action_id)
+        if [o["id"] for o in options] != expected:
+            raise ValueError(f"{rel}: only offer {action_id} destinations with an HTML peer or home")
+
+
 def check_prefixed_output(temp: Path, hugo: str) -> None:
     """An output is named by its whole published address. With Markdown
     published under a path of its own, only that address is the output."""
@@ -463,6 +565,7 @@ def main() -> int:
 
             check_plain(temp, args.hugo)
             check_language_peers(temp, args.hugo)
+            check_published_translations(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
 
             # Without an HTML home a site has no known root. Its aliases then

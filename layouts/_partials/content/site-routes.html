@@ -1,5 +1,5 @@
-{{- /* What one site publishes besides its pages. `aliases` holds the logical
-       path of each alias. `root` and `origin` are the relative and absolute
+{{- /* Index each listed page's HTML address, Markdown, path-prefixed outputs
+       and aliases once per site. `root` and `origin` are the relative and absolute
        URL under which the site is published; a site whose home has no HTML
        output has no known root and reports `known` false. Page.Aliases
        returns publish paths: no baseURL path, and a language directory
@@ -16,10 +16,22 @@
 {{- if $known -}}
   {{- $published := strings.TrimPrefix (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) $root -}}
   {{- if hugo.IsMultihost }}{{ $published = printf "/%s%s" .Language.Lang $published }}{{ end -}}
+  {{- $prefix := print $root "/" -}}
   {{- range $page := .Pages -}}
+    {{- if partial "content/renders-page.html" $page -}}
+      {{- range $page.OutputFormats -}}
+        {{- $format := lower .Format.Name -}}
+        {{- if and (or (eq $format "html" "markdown") .Format.Path) (hasPrefix .RelPermalink $prefix) -}}
+          {{- $path := strings.TrimPrefix $root .RelPermalink -}}
+          {{- if strings.Contains $path "%" }}{{ $path = (urls.Parse $path).Path }}{{ end -}}
+          {{- $routes.SetInMap (cond (eq $format "html") "pages" "outputs") (strings.TrimSuffix "/" $path | default "/") . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     {{- range $page.Aliases -}}
       {{- $routes.SetInMap "aliases" (strings.TrimPrefix $published . | default "/") true -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "known" $known "root" $root "origin" $origin "aliases" ($routes.Get "aliases" | default dict)) -}}
+{{- return (dict "known" $known "root" $root "origin" $origin "aliases" ($routes.Get "aliases" | default dict)
+  "pages" ($routes.Get "pages" | default dict) "outputs" ($routes.Get "outputs" | default dict)) -}}

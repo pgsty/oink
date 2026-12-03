@@ -14,12 +14,8 @@
   {{- range .Translations -}}
     {{- $page := . -}}
     {{- $targetOrigin := urls.Parse .Permalink -}}
-    {{- /* build.render link/never pages keep a permalink but write no HTML;
-         Params carries the effective value, including cascaded policy. */ -}}
-    {{- $render := "" -}}
-    {{- with $page.Params.build }}{{ if reflect.IsMap . }}{{ $render = lower (printf "%v" (index . "render" | default "")) }}{{ end }}{{ end -}}
-    {{- if and (not .Draft) (in (slice "docs" "book" "blog") .Type) (eq $origin.Scheme $targetOrigin.Scheme) (eq $origin.Host $targetOrigin.Host) (not (in (slice "link" "never" "false") $render)) (partialCached "compare/enabled.html" $page $page.Site.Language.Lang $page.Site.BaseURL) -}}
-      {{- with .OutputFormats.Get "html" -}}
+    {{- if and (not .Draft) (in (slice "docs" "book" "blog") .Type) (eq $origin.Scheme $targetOrigin.Scheme) (eq $origin.Host $targetOrigin.Host) (partialCached "compare/enabled.html" $page $page.Site.Language.Lang $page.Site.BaseURL) -}}
+      {{- with partial "content/published-html.html" $page -}}
         {{- $targets = $targets | append (dict
           "url" .RelPermalink
           "code" ($page.Language.Locale | default $page.Language.Lang | replaceRE "_" "-")

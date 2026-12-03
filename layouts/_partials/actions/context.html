@@ -109,7 +109,7 @@
 {{- $printSectionTitle := T "print_entire_section" -}}
 {{- $themeTitle := T "ui_theme_toggle" -}}
 {{- $languageTitle := T "ui_language_switch" -}}
-{{- $versionTitle := $p.Site.Params.version_menu | default "Version" -}}
+{{- $versionTitle := $p.Site.Params.version_menu | default (T "ui_version") -}}
 {{- $githubTitle := "GitHub" -}}
 {{- /* Keep choice actions in navbar order: version, language, theme.
        `copy_link` is Palette-only: the share bar renders its own button,

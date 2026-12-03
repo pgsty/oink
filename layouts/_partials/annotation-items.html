@@ -161,7 +161,10 @@
 {{- if and (eq (printf "%T" $authority) "string") (ne $page.Language.Lang $authority) $page.File (strings.TrimSpace $page.RawContent) -}}
   {{- $original := "" -}}
   {{- range $page.AllTranslations -}}
-    {{- if eq .Language.Lang $authority }}{{ $original = cond (eq .Site.BaseURL $page.Site.BaseURL) .RelPermalink .Permalink }}{{ end -}}
+    {{- if eq .Language.Lang $authority -}}
+      {{- $shared := eq .Site.BaseURL $page.Site.BaseURL -}}
+      {{- with partial "content/published-html.html" . }}{{ $original = cond $shared .RelPermalink .Permalink }}{{ end -}}
+    {{- end -}}
   {{- end -}}
   {{- with $original -}}
     {{- $items = $items | append (dict

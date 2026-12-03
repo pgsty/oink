@@ -6,7 +6,9 @@
 {{- $target := .target -}}
 {{- if ne $target.BundleType "leaf" -}}
   {{- range $target.OutputFormats -}}
-    {{- if eq (strings.TrimPrefix $.root .RelPermalink) $.path }}{{ return . }}{{ end -}}
+    {{- $address := strings.TrimPrefix $.root .RelPermalink -}}
+    {{- if strings.Contains $address "%" }}{{ $address = (urls.Parse $address).Path }}{{ end -}}
+    {{- if eq $address $.path }}{{ return . }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- return $target -}}

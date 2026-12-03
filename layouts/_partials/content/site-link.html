@@ -84,6 +84,7 @@
   {{- $route = "" -}}
   {{- with and $own.known ($page.OutputFormats.Get "html") -}}
     {{- $base := strings.TrimPrefix $own.root .RelPermalink -}}
+    {{- if strings.Contains $base "%" }}{{ $base = (urls.Parse $base).Path }}{{ end -}}
     {{- if not (hasSuffix $base "/") }}{{ $base = path.Dir $base }}{{ end -}}
     {{- $route = path.Join "/" $base $path -}}
     {{- if and (hasSuffix $path "/") (ne $route "/") }}{{ $route = print $route "/" }}{{ end -}}
@@ -106,14 +107,19 @@
       {{- $rel = $found.RelPermalink -}}
       {{- $abs = $found.Permalink -}}
     {{- else -}}
-      {{- with partial "content/site-route.html" (dict "site" . "routes" $routes "path" $path) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+      {{- with partial "content/site-route.html" (dict "site" . "routes" $routes "path" $path "named" $named) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
     {{- end -}}
   {{- end -}}
   {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
 {{- else if $route -}}
   {{- /* The same address in this site: a relative URL that reaches a page,
          or an alias. Neither is replaced by the page it leads to. */ -}}
-  {{- if or (and (not $absolute) ($site.GetPage $route)) (index $own.aliases (strings.TrimSuffix "/" $route | default "/")) -}}
+  {{- $key := strings.TrimSuffix "/" $route | default "/" -}}
+  {{- $published := index $own.pages $key -}}
+  {{- if $published -}}
+    {{- $rel = $published.RelPermalink -}}
+    {{- $abs = $published.Permalink -}}
+  {{- else if or (and (not $absolute) ($site.GetPage $route)) (index $own.aliases $key) -}}
     {{- $rel = print $own.root $route -}}
     {{- $abs = print $own.origin $route -}}
   {{- end -}}
@@ -143,7 +149,7 @@
 {{- /* Outputs published under their own path come after the pages of the
        default version, which the hot fallback above must not pay for. */ -}}
 {{- if and (not $rel) $route (not $explicitVersion) (not $explicitLanguage) -}}
-  {{- with partial "content/site-route.html" (dict "site" $site "routes" $own "path" $route) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+  {{- with partial "content/site-route.html" (dict "site" $site "routes" $own "path" $route "named" $named) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
 {{- end -}}
 {{- if and (not $rel) $route $latest -}}
   {{- $routes := partialCached "content/site-routes.html" $latest $lang $index.default $site.Role.Name -}}
@@ -151,7 +157,7 @@
     {{- $rel = print $routes.root $route -}}
     {{- $abs = print $routes.origin $route -}}
   {{- else -}}
-    {{- with partial "content/site-route.html" (dict "site" $latest "routes" $routes "path" $route) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
+    {{- with partial "content/site-route.html" (dict "site" $latest "routes" $routes "path" $route "named" $named) }}{{ $rel = .rel }}{{ $abs = .abs }}{{ end -}}
   {{- end -}}
   {{- if $rel -}}
     {{- $targetSite = $latest -}}

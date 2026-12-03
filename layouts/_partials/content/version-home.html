@@ -2,10 +2,10 @@
 {{- $value := .Site.Params.version_home -}}
 {{- $target := false -}}
 {{- if eq (printf "%T" $value) "string" }}{{ $target = .Site.GetPage $value }}{{ end -}}
-{{- if and $target (not $target.IsHome) ($target.OutputFormats.Get "html") -}}
-  {{- $html := $target.OutputFormats.Get "html" -}}
+{{- with and $target (not $target.IsHome) (partial "content/published-html.html" $target) -}}
+  {{- $html := . -}}
 <!doctype html>
-<html{{ partial "shell/document-attrs.html" (dict "page" . "theme_init" false) }}>
+<html{{ partial "shell/document-attrs.html" (dict "page" $ "theme_init" false) }}>
 <head>
   <meta charset="utf-8">
   <title>{{ $target.LinkTitle }}</title>

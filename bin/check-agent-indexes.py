@@ -320,8 +320,9 @@ def check_explicit_tree(hugo: str, errors: list[str]) -> None:
 title: Explicit tree fixture
 theme: {ROOT.name}
 disableKinds: [RSS, sitemap, taxonomy, term]
+menus: {{main: [{{name: Pending, pageRef: /pending}}]}}
 outputs:
-  home: [NAVJSON]
+  home: [NAVJSON, LLMS]
   section: [HTML]
   page: [HTML]
 """)
@@ -330,6 +331,8 @@ outputs:
         # navigation output rather than the full docs shell.
         write(site / "layouts/docs/single.html", "ok\n")
         write(site / "layouts/docs/list.html", "ok\n")
+        write(site / "content/AGENTS.md", "---\ntitle: Instructions\n---\n")
+        write(site / "content/pending.md", "---\ntitle: Pending\nbuild: {render: link}\n---\n")
         write(site / "content/docs/_index.md", "---\ntitle: Docs\n---\n")
         write(site / "content/docs/a.md", "---\ntitle: A\nweight: 10\n---\n")
         write(site / "content/docs/b.md", "---\ntitle: B\nweight: 20\n---\n")
@@ -349,6 +352,9 @@ outputs:
                 + result.stdout + result.stderr, errors)
         if result.returncode != 0:
             return
+        index = (site / "public/llms.txt").read_text()
+        require("[AGENTS.md](https://example.org/agents/)" in index and "/pending/" not in index,
+                "llms.txt must use the published AGENTS page and skip link-only menu pages", errors)
         nav_path = site / "public/navigation.json"
         require(nav_path.exists(), "explicit-tree navigation.json missing", errors)
         if not nav_path.exists():

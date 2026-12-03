@@ -11,6 +11,7 @@
 {{- else -}}
   {{- $pages := partial "shell/nav-flatten.html" (dict "page" $root "root" $root) -}}
   {{- range $page := $pages -}}
+    {{- if not (partial "content/renders-page.html" $page) }}{{ continue }}{{ end -}}
     {{- /* The source pointer prefers the per-page Markdown output and falls
          back to the HTML page for pages that do not publish one. */ -}}
     {{- $source := $page.Permalink -}}

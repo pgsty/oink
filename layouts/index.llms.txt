@@ -18,12 +18,10 @@
 
 - [Home page]( {{- $homeMarkdownURL -}} )
 {{ with .Site.GetPage "/AGENTS.md" -}}
-  {{ with .Permalink -}}
-    {{ $url := . -}}
-    {{ if hasSuffix $url "/" -}}
-      {{ $url = printf "%sindex.md" $url -}}
+  {{ if partial "content/renders-page.html" . -}}
+    {{ with or (.OutputFormats.Get "markdown") . -}}
+      {{ with .Permalink }}- [AGENTS.md]({{ . }}){{ "\n" }}{{ end -}}
     {{ end -}}
-    - [AGENTS.md]( {{- $url -}} ) {{- "\n" -}}
   {{- end -}}
 {{ end -}}
 {{ with .Site.Home.OutputFormats.Get "navjson" -}}
@@ -41,6 +39,7 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
   {{ $description := "" -}}
   {{ $onSite := true -}}
   {{ with .Page -}}
+    {{ if not (partial "content/renders-page.html" .) }}{{ continue }}{{ end -}}
     {{ $url = .Permalink -}}
     {{ with .OutputFormats.Get "markdown" -}}
       {{ $url = .Permalink -}}
@@ -101,6 +100,7 @@ opted into the LLMSFULL bundle in this language. Sites without bundles emit
 nothing here. */ -}}
 {{ $bundleLines := slice -}}
 {{ range $section := .Site.Home.Sections -}}
+  {{ if not (partial "content/renders-page.html" $section) }}{{ continue }}{{ end -}}
   {{ with $section.OutputFormats.Get "llmsfull" -}}
     {{ $label := replace (replace (replace ($section.LinkTitle | default $section.Title | strings.TrimSpace | replaceRE `\s+` " ") "\\" "\\\\") "[" "\\[") "]" "\\]" -}}
     {{ $bundleLines = $bundleLines | append (printf "- [%s](%s)"
@@ -127,6 +127,7 @@ nothing here. */ -}}
   {{- "\n\n" -}}
   {{ range $languages -}}
     {{ $home := .Home -}}
+    {{ if not (partial "content/renders-page.html" $home) }}{{ continue }}{{ end -}}
     {{ $url := $home.Permalink -}}
     {{ with $home.OutputFormats.Get "markdown" -}}
       {{ $url = .Permalink -}}
@@ -143,6 +144,7 @@ nothing here. */ -}}
 
   {{- "\n\n" -}}
   {{ range $versions -}}
+    {{ if not (partial "content/renders-page.html" .Home) }}{{ continue }}{{ end -}}
     {{ $url := .Home.Permalink -}}
     {{ with .Home.OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
     - [{{ template "llms-label" .Version.Name }}]({{ partial "content/markdown-url.html" $url }}) {{- "\n" -}}
@@ -157,7 +159,7 @@ nothing here. */ -}}
      has no permalink and must not become a dead link in the index. */ -}}
 {{- define "llms-entry" -}}
   {{- $page := .page -}}
-  {{- if not $page.Params.sidebar_divider -}}
+  {{- if and (not $page.Params.sidebar_divider) (partial "content/renders-page.html" $page) -}}
   {{- with $page.Permalink -}}
     {{- $url := . -}}
     {{- with $page.OutputFormats.Get "markdown" -}}

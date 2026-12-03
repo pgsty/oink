@@ -1,10 +1,13 @@
 {{- $localHref := "" -}}
 {{- $destination := .Destination -}}
 {{- $lookupMiss := false -}}
-{{- /* Most manual links name an ordinary local page. Its own permalink is
-       already final. All other addresses go through the shared resolver. */ -}}
-{{- if and $destination (not (or (strings.ContainsAny $destination `.:?#%\`) (hasPrefix $destination "//"))) -}}
-  {{- with .PageInner.GetPage $destination -}}
+{{- /* Most manual links name an ordinary local page. A registered archive keeps
+       its authored address even when GetPage knows a page with that path. */ -}}
+{{- $page := .PageInner -}}
+{{- $site := $page.Site -}}
+{{- $pattern := or ($site.Store.Get "tdArchiveLinkPattern") (partialCached "content/archive-directories.html" $site $site).hook -}}
+{{- if and $destination (not (findRE $pattern $destination 1)) -}}
+  {{- with $page.GetPage $destination -}}
     {{- $localHref = .RelPermalink -}}
     {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}
   {{- else -}}
@@ -19,9 +22,9 @@
   {{- if and (strings.Contains $destination `\`) (not (findRE `^(?:[A-Za-z][A-Za-z0-9+.-]*:|//)` $destination 1)) -}}
     {{- $destination = replaceRE `\\([[:punct:]])` "$1" $destination -}}
   {{- end -}}
-  {{- $link := partial "content/site-link.html" (dict "page" .PageInner "value" $destination "hook" . "lookupMiss" $lookupMiss) -}}
+  {{- $link := partial "content/site-link.html" (dict "page" $page "value" $destination "hook" . "lookupMiss" $lookupMiss) -}}
   {{- if $link.unsupportedScheme -}}
-    {{- warnf "unsupported Markdown link scheme %q at %s; omitting link" $link.unsupportedScheme .PageInner.Path -}}
+    {{- warnf "unsupported Markdown link scheme %q at %s; omitting link" $link.unsupportedScheme $page.Path -}}
     {{- .Text -}}
   {{- else if $link.href -}}
 <a href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>

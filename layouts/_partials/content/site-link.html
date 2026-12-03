@@ -31,6 +31,24 @@
 {{- end -}}
 {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
 {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+{{- /* A simple URL already tried by the hook also passed its archive check. */ -}}
+{{- if and (not .lookupMiss) $page.Site.Params.versions (hasPrefix $path "/") -}}
+  {{- $site := $page.Site -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- /* Match the directory the browser will request. A rooted path can enter
+         or leave an archive through a dot segment. Keep $raw for the archive href. */ -}}
+  {{- if and (strings.Contains $path "/.") (findRE `/\.{1,2}(?:/|$)` $path 1) -}}
+    {{- $isDir := or (hasSuffix $path "/") (hasSuffix $path "/.") (hasSuffix $path "/..") -}}
+    {{- $path = path.Clean $path -}}
+    {{- if and $isDir (ne $path "/") }}{{ $path = print $path "/" }}{{ end -}}
+    {{- $named = path.Ext $path -}}
+  {{- end -}}
+  {{- if and $index.archivePattern (findRE $index.archivePattern $path 1) -}}
+    {{- $href := $raw -}}
+    {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
+    {{- return (dict "href" $href "state" "external" "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
+  {{- end -}}
+{{- end -}}
 {{- $unpublished := false -}}
 {{- /* The HTML hook may have already tried this exact source path. */ -}}
 {{- with and (not .lookupMiss) ($page.GetPage $path) -}}
@@ -61,11 +79,6 @@
   {{- $result = partialCached "content/site-destination.html" $query $site.Language.Lang $site.Version.Name $site.Role.Name $path -}}
 {{- else -}}
   {{- $result = partial "content/site-destination.html" $query -}}
-{{- end -}}
-{{- if $result.archive -}}
-  {{- $href := $raw -}}
-  {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
-  {{- return (dict "href" $href "state" "external" "marker" $result.marker) -}}
 {{- end -}}
 {{- with $result.target -}}
   {{- $href := .RelPermalink -}}

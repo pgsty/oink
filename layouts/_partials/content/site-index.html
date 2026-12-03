@@ -26,17 +26,14 @@
 {{- /* Separately built manuals can share this host. Their configured URL
        owns its directory even though this build cannot look up its pages. */ -}}
 {{- $archives := slice -}}
-{{- $siteParams := .Params -}}
-{{- range $siteParams.versions -}}
-  {{- if and (eq (len $versions) 1) $siteParams.version (eq .version $siteParams.version) }}{{ continue }}{{ end -}}
-  {{- with .url -}}
-    {{- with (try (urls.Parse .)).Value -}}
-      {{- if or (not .Host) (eq (lower .Host) (lower $base.Host)) -}}
-        {{- $dir := strings.TrimSuffix "/" .Path -}}
-        {{- if and (hasPrefix $dir "/") (ne $dir $basePath) (ne $dir $root) }}{{ $archives = $archives | append $dir }}{{ end -}}
-      {{- end -}}
-    {{- end -}}
+{{- with .Params.versions -}}
+  {{- $configured := partialCached "content/archive-directories.html" $ $ -}}
+  {{- range $configured.entries -}}
+    {{- if or (eq .dir $root) (and (eq (len $versions) 1) $.Params.version (eq .version $.Params.version)) }}{{ continue }}{{ end -}}
+    {{- $archives = $archives | append .literal -}}
   {{- end -}}
 {{- end -}}
+{{- $archivePattern := "" -}}
+{{- with $archives }}{{ $archivePattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
 {{- return (dict "all" $all "sites" $sites "languages" $languages "versions" $versions "default" $default
-  "basePath" $basePath "archives" $archives "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}
+  "basePath" $basePath "archivePattern" $archivePattern "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

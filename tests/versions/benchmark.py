@@ -22,6 +22,7 @@ def write_site(site: Path) -> None:
         (site / path).mkdir(parents=True)
     for name in ("_markup/render-link.html", "_partials/content/site-link.html",
                  "_partials/content/site-destination.html", "_partials/content/site-index.html", "_partials/content/missing-link.html",
+                 "_partials/content/archive-directories.html", "_partials/content/url.html", "_partials/content/markdown-url.html",
                  "_partials/content/link-output.html", "_partials/content/site-route.html",
                  "_partials/content/site-routes.html", "_partials/content/renders-page.html",
                  "_partials/content/site-root.html", "_partials/content/version-identity.html", "_partials/validate.html"):

@@ -1,0 +1,27 @@
+{{- /* Only configuration feeds this HTML shortcut. Site.Store can share it
+       across roles and versions. The site index decides which entries denote
+       independent archives in the source site's particular edition. */ -}}
+{{- $base := urls.Parse .BaseURL -}}
+{{- $basePath := strings.TrimSuffix "/" $base.Path -}}
+{{- $entries := slice -}}
+{{- $roots := slice -}}
+{{- range $entry := .Params.versions -}}
+  {{- if eq .name "---" }}{{ continue }}{{ end -}}
+  {{- with .url -}}
+    {{- $url := partial "content/url.html" (dict "label" "version link" "position" "params.versions" "kind" "web" "value" .) -}}
+    {{- if and $url.valid (or (not $url.scheme) (eq (lower (urls.Parse $url.raw).Host) (lower $base.Host))) -}}
+      {{- $dir := strings.TrimSuffix "/" $url.path -}}
+      {{- if and (strings.Contains $dir "/.") (findRE `/\.{1,2}(?:/|$)` $dir 1) }}{{ $dir = strings.TrimSuffix "/" (path.Clean $dir) }}{{ end -}}
+      {{- if and (hasPrefix $dir "/") (ne $dir $basePath) -}}
+        {{- $literal := replaceRE `([\\.^$|?*+()\[\]{}])` `\$1` $dir -}}
+        {{- $entries = $entries | append (dict "dir" $dir "literal" $literal "version" $entry.version) -}}
+        {{- $roots = $roots | append $literal -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hook := `^//|[.:?#%\\]` -}}
+{{- with $roots }}{{ $hook = printf "^(?:%s)(?:/|$)|%s" (delimit . "|") $hook }}{{ end -}}
+{{- /* A watching build uses Hugo's dependency-tracked partial cache. */ -}}
+{{- if not .Current.Conf.Watching }}{{ .Store.Set "tdArchiveLinkPattern" $hook }}{{ end -}}
+{{- return (dict "entries" $entries "hook" $hook) -}}

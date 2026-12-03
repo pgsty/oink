@@ -722,6 +722,21 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         anchors = {label: href for href, label in re.findall(r'<a href="([^"]*)"[^>]*>([a-z][a-z0-9-]*)</a>', source)}
         exported = dict(re.findall(r'\[([a-z][a-z0-9-]*)\]\(<?([^\s)>]+)', markdown))
         install = zh + "/docs/install/"
+        title = "Use `apt` with [title-literal](/docs/install/)"
+        expect(f'<a href="{install}" title="{title}">tick-title</a>' in source
+               and f'[tick-title]({install} "{title}")' in markdown, f"{folder}: backticks in a link title")
+        expect(f'<a href="{install}" title="Use `apt`">读 <code>] [label-code](/docs/install/)</code></a>' in source
+               and f"[读 `] [label-code](/docs/install/)`](\n  <{install}>\n  'Use `apt`')" in markdown,
+               f"{folder}: literal brackets inside a code label or multiline link title")
+        tag = '<span title="` [attr-literal](/docs/install/) >">tag</span>'
+        expect(tag in source and tag in markdown and anchors.get("between-tags") == install,
+               f"{folder}: a raw tag's attributes must end before the next link")
+        expect(anchors.get("between-quoted-tags") == install
+               and f'> 引用 <span\n> title="`">one</span> [between-quoted-tags]({install})' in markdown,
+               f"{folder}: multiline raw tag inside a block quote")
+        image = '![`[alt-code](/docs/install/)` and [alt-link](/docs/install/ "Use `apt`")](/docs/install/ "Use `apt`")'
+        expect('alt="[alt-code](/docs/install/) and alt-link" title="Use `apt`"' in source and image in markdown,
+               f"{folder}: image label, destination and title must keep their authored spelling")
         expect(f'[outer <a href="{install}">inner</a>](/docs/install/)' in source
                and f'[outer [inner]({install})](/docs/install/)' in markdown, f"{folder}: nested link's literal suffix")
         expect(f'[outer <a href="{install}">from-ref</a>](/docs/install/)' in source
@@ -751,6 +766,9 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         for literal, spelling in (
             ("![example][shared-ref]", "```markdown\n![example][shared-ref]\n```"),
             ("![example][span-ref]", "`![example][span-ref]`"),
+            ("[short-run-code](/docs/install/)", r"\``[short-run-code](/docs/install/)`"),
+            ("[even-run-code](/docs/install/)", r"\\``[even-run-code](/docs/install/)``"),
+            ('[before-tag](/docs/install/) <em title="', '`[before-tag](/docs/install/) <em title="`'),
             ("[after-top-fence-code](/docs/install/)", "    [after-top-fence-code](/docs/install/)"),
             ("[quoted-item-code](/docs/install/)", "  >     [quoted-item-code](/docs/install/)"),
             ("[quoted-tab-code](/docs/install/)", " >         [quoted-tab-code](/docs/install/)"),
@@ -763,8 +781,10 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
             wanted = anchors.get(label, written)
             expect(exported.get(label) == wanted,
                    f"{folder} Markdown {label}: HTML {'links to' if label in anchors else 'keeps code'} {wanted}, export has {exported.get(label)}")
-        for label in ("outside", "after-span", "after-unpaired", "after-escape", "after-multiline"):
-            expect(f'[{label}]({zh}/docs/install/)' in markdown, f"{folder}: link next to inline code")
+        for label in ("outside", "after-span", "after-unpaired", "after-escape", "after-multiline",
+                      "after-short-run", "after-even-run", "after-early-close", "after-image-title"):
+            expect(anchors.get(label) == install and f"[{label}]({install})" in markdown,
+                   f"{folder}: link next to inline code: {label}")
         download_url = f"https://downloads.example.org/{version}/manual-{version}.zip"
         expect(f'href="{download_url}"' in source and f"[ReleaseDownload]({download_url})" in markdown,
                f"{folder}: download identity or default tag")
@@ -874,6 +894,14 @@ def check_markdown_only_links(temp: Path, hugo: str) -> None:
 
     if build("error"):
         raise ValueError("markdown-only: code, images and unused definitions must stay quiet")
+    # With only this bad link in the site, compare the Markdown owner with Goldmark's render hook.
+    titled = docs / "titled.md"
+    for formats in ("markdown", "HTML, markdown"):
+        titled.write_text(f'---\ntitle: Titled\noutputs: [{formats}]\n---\n[read](gone.md "Use `apt`")\n')
+        actual = build("error", expect_error=True)
+        if actual != ['unresolved site link "gone.md" in docs/titled.md']:
+            raise ValueError(f"{formats}: incorrect diagnostic for a link with backticks in its title: {actual}")
+    titled.unlink()
     page.write_text(examples + '\n[bad](typo.md) [again](typo\\.md) [also][SHARED]\n\n'
                     '[text][full] [collapsed][] [shortcut]\n\n![literal [live](live.md)]\n\n'
                     '> [quoted-bad](\n>   quoted-typo.md) [paren-bad](paren-typo.md (a \\) b))\n')
@@ -969,15 +997,33 @@ menus:
     - {{name: Guide, pageRef: /docs/guide, parent: group}}
 params:
   links: {{missing: error}}
-  versions: [{{version: old, url: /manual/v1.0.0/}}, {{version: old-zh, url: /manual/zh/v0.9/}}]
+  versions:
+    - {{version: old, url: /manual/v1.0.0/}}
+    - {{version: old-zh, url: 'https://VERSIONS.example.org/manual/zh/classic/'}}
+    - {{version: foreign, url: 'https://other.example.org/manual/zh/classic-next/'}}
+    - {{version: invalid, url: 'ftp://versions.example.org/manual/zh/classic-next/'}}
   ui:
     page_context_menu:
       links: [{{name: Index action, url: llms.txt}}]
     command_palette:
-      commands: [{{id: old, title: Old, url: manual/v1.0.0/docs/guide/}}]
+      commands:
+        - {{id: old, title: Old, url: manual/v1.0.0/docs/guide/}}
+        - {{id: classic, title: Classic, url: 'manual/zh/classic/guide/?q=1#install'}}
 outputs: {{home: [HTML, LLMS], page: [HTML, markdown]}}
 """)
     archived = "/manual/v1.0.0/docs/guide/"
+    directory = "/manual/zh/classic"
+    guide = directory + "/guide/"
+    # The literal GetPage hits this source before the deployment and language
+    # prefixes have even been stripped. Its sibling prefix is still local.
+    for name in ("classic", "classic-next"):
+        shadow = site / "content/manual/zh" / name
+        shadow.mkdir(parents=True)
+        for lang in ("en", "zh"):
+            (shadow / f"guide.{lang}.md").write_text("---\ntitle: Local guide\nslug: local-guide\n---\n")
+    shadow = site / "content/classic"
+    shadow.mkdir()
+    (shadow / "manual.zh.md").write_text("---\ntitle: Local manual\nslug: translated\n---\n")
     static = site / "static"
     for file in ("v1.0.0/docs/guide/index.html", "docs/reader/files/spec.pdf", "zh/docs/reader/files/spec.pdf",
                  "shared/notes.md", "icon.svg"):
@@ -987,9 +1033,13 @@ outputs: {{home: [HTML, LLMS], page: [HTML, markdown]}}
     body = f"""---
 title: Reader
 ---
-[Old guide]({archived}?q=1#install) [Old ZH](/manual/zh/v0.9/docs/guide/)
+[Old guide]({archived}?q=1#install) [Old ZH]({guide}) [Archive query]({guide}?q=1#install)
 
-{{{{< badge text="Old badge" link="{archived}" >}}}} {{{{< badge text="Old ZH badge" link="/manual/zh/v0.9/docs/guide/" >}}}}
+[Archive root]({directory}) [Translated shadow]({directory}/manual/?q=1#x) [Adjacent]({directory}-next/guide/)
+
+[Enter archive]({directory}-next/%2e%2e/classic/guide/?q=1#install) [Leave archive]({directory}/../classic-next/guide/)
+
+{{{{< badge text="Old badge" link="{archived}" >}}}} {{{{< badge text="Old ZH badge" link="{guide}" >}}}}
 
 {{{{< badge text="Service" link="/service/" >}}}} {{{{< badge text="Subapp" link="app/?mode=1#run" >}}}} {{{{< badge text="Parent service" link="../service/" >}}}} {{{{< badge text="Local manual" link="manual/local/" >}}}}
 
@@ -1009,13 +1059,18 @@ title: Reader
         page = unescape((public / prefix / "docs/reader/index.html").read_text())
         md = (public / prefix / "docs/reader/index.md").read_text()
         for label, href in (("Old guide", archived + "?q=1#install"), ("Old badge", archived),
-                            ("Old ZH", "/manual/zh/v0.9/docs/guide/"), ("Old ZH badge", "/manual/zh/v0.9/docs/guide/"),
+                            ("Old ZH", guide), ("Archive query", guide + "?q=1#install"), ("Old ZH badge", guide),
+                            ("Archive root", directory), ("Translated shadow", directory + "/manual/?q=1#x"),
+                            ("Adjacent", f"/manual/{prefix}manual/zh/classic-next/local-guide/"),
+                            ("Enter archive", directory + "-next/%2e%2e/classic/guide/?q=1#install"),
+                            ("Leave archive", f"/manual/{prefix}manual/zh/classic-next/local-guide/"),
                             ("Service", "/manual/service/"), ("Subapp", "app/?mode=1#run"),
                             ("Parent service", "../service/"), ("Local manual", "manual/local/"),
                             ("PDF", "files/spec.pdf"), ("Badge PDF", "files/spec.pdf"),
                             ("Icon", "/manual/icon.svg"), ("Shared", "/manual/shared/notes.md"),
                             ("Telephone", "tel:+12025550123")):
-            if not re.search(r'href="' + re.escape(href) + r'"[^>]*>' + label + r'</a>', page) or f"]({href})" not in md:
+            if (not re.search(r'href="' + re.escape(href) + r'"[^>]*>' + label + r'</a>', page)
+                    or (f"[{label}]({href})" not in md and f"[**{label}**]({href})" not in md)):
                 raise ValueError(f"independent {prefix}reader: {label} should link to {href} in HTML and Markdown")
         if ("unsupported Markdown link scheme" not in log or "<p>Legacy transport</p>" not in page
                 or "#ZgotmplZ" in page):
@@ -1028,7 +1083,7 @@ title: Reader
         commands = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["commands"]
         if not re.search(r'href="' + f'/manual/{prefix}llms.txt' + r'"[^>]*>\s*<i[^>]*></i><span>Index action</span>', page):
             raise ValueError(f"independent {prefix}menu: page action should open its site's LLMS index")
-        if [command["url"] for command in commands] != [archived] or "[More](" in index:
+        if [command["url"] for command in commands] != [archived, guide + "?q=1#install"] or "[More](" in index:
             raise ValueError(f"independent {prefix}menu: check archive command or empty LLMS group")
 
     # Hugo accepts a root-mounted download in strict mode. Its file can
@@ -1402,10 +1457,11 @@ menus:
   main:
     - {name: MenuRef, pageRef: /docs/hidden}
     - {name: MenuURL, url: /docs/hidden/}
+    - {name: Classic, url: 'manual/zh/classic/manual/?q=1#x'}
 params:
   offline_search: true
   version_menu_pagelinks: true
-  versions: [{version: old, url: 'https://archive.example.org/old/'}, {version: legacy, url: /manual/legacy/}]
+  versions: [{version: old, url: 'https://archive.example.org/old/'}, {version: legacy, url: /manual/zh/classic/}]
 module:
   mounts:
     - {source: latest, target: content, sites: {matrix: {versions: [v2], roles: [reader, editor]}}}
@@ -1436,9 +1492,11 @@ module:
     shared_md = site / "downloads/files/index.md"
     shared_md.parent.mkdir()
     shared_md.write_text("Shared static document")
+    (site / "archive/classic").mkdir()
+    (site / "archive/classic/manual.zh.md").write_text("---\ntitle: Local manual\nslug: translated\n---\n")
     with (site / "archive/docs/reader.en.md").open("a") as f:
         f.write("\n\n[Mounted document](/files/index.md) [Project](https://Roles.Example.org/manual/) "
-                "[Archived manual](/manual/legacy/docs/twin/?q=1#start)\n")
+                "[Archived manual](/manual/zh/classic/manual/?q=1#x)\n")
     hooks = site / "layouts/_partials/hooks"
     hooks.mkdir(parents=True)
     (hooks / "body-end.html").write_text(
@@ -1496,11 +1554,15 @@ module:
             raise ValueError(f"{role}v1/en: an unowned section escaped into the root menu")
         if ('href="/manual/files/index.md" data-td-link="file">Mounted document</a>' not in html
                 or 'href="https://Roles.Example.org/manual/" data-td-link="external">Project</a>' not in html
-                or 'href="/manual/legacy/docs/twin/?q=1#start" data-td-link="version">Archived manual</a>' not in html):
+                or 'href="/manual/zh/classic/manual/?q=1#x" data-td-link="version">Archived manual</a>' not in html
+                or '[Archived manual](/manual/zh/classic/manual/?q=1#x)' not in md):
             raise ValueError(f"{role}v1/en: shared Markdown and host-qualified links must keep their ownership")
         menus = {a["data-td-navbar-label"]: (a["href"], a.get("data-td-link"))
                  for _, a in tags.tags if "data-td-navbar-label" in a}
         index = (docs.parent / "llms.txt").read_text()
+        classic = "/manual/zh/classic/manual/?q=1#x"
+        if menus.get("Classic") != (classic, "version") or f"[Classic](https://roles.example.org{classic})" not in index:
+            raise ValueError(f"{role}v1/en: the menu must preserve the registered archive in HTML and LLMS")
         for name in ("MenuRef", "MenuURL"):
             if menus.get(name) != (latest + "docs/hidden/", "latest") or f"[{name}](https://roles.example.org{latest}docs/hidden/)" not in index:
                 raise ValueError(f"{role}v1/en: {name} missed the published fallback")

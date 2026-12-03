@@ -81,7 +81,7 @@
   {{- end -}}
 {{- end -}}
 
-{{- $inline := print `\]\(` $optWs `(?:` $destination `(?:` $ws $title `)?)?` $optWs `\)` -}}
+{{- $inline := print `^\(` $optWs `(?:` $destination `(?:` $ws $title `)?)?` $optWs `\)` -}}
 {{- $images := newScratch -}}
 {{- $rendered := slice -}}
 {{- range $parts -}}

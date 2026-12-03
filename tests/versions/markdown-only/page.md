@@ -20,6 +20,13 @@ An inline <span title="[literal](attribute.md)">tag</span> and <!-- [literal](co
 
 `[code](inline-code.md) and [shortcut]`
 
+\``[short-run](escaped-run-code.md)` and ``[backslash](span-end.md)\``.
+
+A <span title="` [literal](tick-attribute.md)">tag</span> and ![`image`](tick-image.md "Use `apt`").
+
+> An inline <span
+> title="` [literal](quoted-attribute.md)">tag</span>.
+
 ```markdown
 [code](fenced-code.md)
 [full]

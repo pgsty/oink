@@ -15,6 +15,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   follow the reader's version. A native version can redirect its home to its
   manual and mark archived pages through cascade. Separately hosted archives
   remain available in the same menu, and a long version list scrolls.
+  A link into a configured same-host archive keeps its address even when
+  the current manual contains a page with the same content path.
   On every site, internal links resolve through aliases, relative URLs and
   published outputs such as `/_print/docs/` and `/docs/install/index.md`.
   Links to generated `llms.txt`, `navigation.json` and RSS feeds open the copy
@@ -23,8 +25,9 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   content through `sites.complements`.
   A retired section in the default edition displays a page-level archive
   notice. Multiline reference definitions and list-item code fences retain
-  their meaning in Markdown exports. Single-version menus apply the deployment
-  path once, and relative links in components stay page-relative.
+  their meaning in Markdown exports. Links with backticks in their labels or
+  titles resolve to the same documents as in HTML. Single-version menus apply
+  the deployment path once, and relative links in components stay page-relative.
   Missing source links report their content file under `params.links.missing`
   (`warn`, `error` or `ignore`).
 

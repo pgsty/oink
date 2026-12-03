@@ -1,105 +1,117 @@
-{{- /* One paragraph. Only equal backtick runs delimit a code span. Keep
-       bracket openers across spans, including code inside a link label. */ -}}
+{{- /* Scan inline delimiters in source order. A link suffix or raw tag consumes
+       its entire spelling. Inside code, only the next equal backtick run counts. */ -}}
 {{- $prose := .prose -}}
-{{- $tokens := slice $prose -}}
-{{- $counts := newScratch -}}
+{{- $markers := `!?\[|\]` -}}
+{{- $counts := false -}}
 {{- if strings.Contains $prose "`" -}}
-  {{- $tokens = findRE "`+|[^`]+" $prose -}}
-  {{- range $tokens }}{{ if hasPrefix . "`" }}{{ $counts.Add . 1 }}{{ end }}{{ end -}}
+  {{- $markers = print $markers `|\x60+` -}}
+  {{- /* An opener needs another full run of its width somewhere ahead. */ -}}
+  {{- $counts = newScratch -}}
+  {{- range findRE `\x60+` $prose }}{{ $counts.Add . 1 }}{{ end -}}
+{{- end -}}
+{{- $html := "" -}}
+{{- $htmlProse := "" -}}
+{{- if and (strings.Contains $prose "<") (findRE `<[!/?a-zA-Z]` $prose 1) -}}
+  {{- $markers = print $markers "|<" -}}
+  {{- $html = `^(?s:!--.*?-->|\?.*?\?>|!\[CDATA\[.*?\]\]>|![A-Z]+\s+[^>]*>|/[a-zA-Z][a-zA-Z0-9-]*\s*>|[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?)*\s*/?>|[a-zA-Z][a-zA-Z0-9.+-]*:[^\s<>]*>)` -}}
+  {{- /* Goldmark reads a multiline tag after the enclosing quote markers have
+         been stripped. Blank those markers at equal byte width for the tag match. */ -}}
+  {{- with findRE `\n(?:[ \t]*>)+` $prose | uniq -}}
+    {{- $depth := 0 -}}
+    {{- range . }}{{ $depth = int (math.Max $depth (strings.Count ">" .)) }}{{ end -}}
+    {{- $htmlProse = $prose -}}
+    {{- range $depth }}{{ $htmlProse = replaceRE `(\n[ \t]*)>` "${1} " $htmlProse }}{{ end -}}
+  {{- end -}}
 {{- end -}}
 {{- $span := "" -}}
-{{- $escaped := false -}}
 {{- $labels := slice -}}
 {{- $inactive := 0 -}}
-{{- /* Track suffixes in the original text. A full or collapsed reference
-       consumes its second bracket pair before opening another label. */ -}}
+{{- $used := slice -}}
 {{- $rest := $prose -}}
 {{- $resume := len $prose -}}
-{{- $used := slice -}}
-{{- $pattern := .pattern -}}
-{{- $plain := `[^\\!\[\]]+` -}}
-{{- if and (strings.Contains $prose "<") (findRE `<[!/?a-zA-Z]` $prose 1) -}}
-  {{- /* Raw inline tags, their attributes and comments are opaque. A bare
-         '<' is still ordinary text, including in a delimited destination. */ -}}
-  {{- $html := `(?s:<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>|<![A-Z]+\s+[^>]*>|</[a-zA-Z][a-zA-Z0-9-]*\s*>|<[a-zA-Z][a-zA-Z0-9-]*(?:\s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?)*\s*/?>|<[a-zA-Z][a-zA-Z0-9.+-]*:[^\s<>]*>)` -}}
-  {{- $pattern = print $pattern "|" $html -}}
-  {{- $plain = `[^\\!\[\]<]+` -}}
-{{- end -}}
-{{- $pattern = print $pattern `|\\[[:punct:]]|!?\[|\]|` $plain `|.` -}}
+{{- $original := $prose -}}
 {{- $parts := slice -}}
-{{- range $tokens -}}
-  {{- $text := . -}}
-  {{- if hasPrefix $text "`" -}}
-    {{- $counts.Add $text -1 -}}
-    {{- if eq $span $text -}}
-      {{- $span = "" -}}
-    {{- else if and (not $span) (not $escaped) (gt ($counts.Get $text) 0) -}}
-      {{- $span = $text -}}
+{{- /* Each match skips ordinary text up to a delimiter, including the run of
+       backslashes just before it. $rest is an original source suffix. Its byte
+       length falls below $resume at the first marker after a consumed tag or link. */ -}}
+{{- range findRESubmatch (printf `(?s).*?(\\*)(%s)` $markers) $prose -}}
+  {{- $mark := index . 2 -}}
+  {{- $rest = strings.TrimPrefix (index . 0) $rest -}}
+  {{- $ticks := and $counts (hasPrefix $mark "`") -}}
+  {{- if $ticks }}{{ $counts.Add $mark -1 }}{{ end -}}
+  {{- if ge (len $rest) $resume }}{{ continue }}{{ end -}}
+  {{- if $span -}}
+    {{- if eq $mark $span }}{{ $span = "" }}{{ end -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if and (index . 1) (mod (len (index . 1)) 2) -}}
+    {{- /* A backslash escapes one punctuation character, even in a run. */ -}}
+    {{- if $ticks }}{{ $mark = strings.TrimPrefix "`" $mark -}}
+    {{- else if eq $mark "![" }}{{ $mark = "[" -}}
+    {{- else }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- if $ticks -}}
+    {{- if gt (or ($counts.Get $mark) 0) 0 }}{{ $span = $mark }}{{ end -}}
+  {{- else if eq $mark "<" -}}
+    {{- $view := $rest -}}
+    {{- with $htmlProse }}{{ $view = after (sub (len $prose) (len $rest)) . }}{{ end -}}
+    {{- with findRE $html $view 1 }}{{ $resume = sub (len $rest) (len (index . 0)) }}{{ end -}}
+  {{- else if ne $mark "]" -}}
+    {{- $open := dict "image" (eq $mark "![") "start" $rest -}}
+    {{- if $open.image -}}
+      {{- $open = dict "image" true "start" $rest "used" (len $used) "parts" (len $parts) "original" $original -}}
     {{- end -}}
-    {{- $escaped = false -}}
-  {{- else -}}
-    {{- $escaped = and (hasSuffix $text `\`) (findRE `(?:^|[^\\])(?:\\\\)*\\$` $text) -}}
-    {{- if and (not $span) (strings.ContainsAny $text "[]") -}}
-      {{- range findRESubmatch $pattern $text -}}
-        {{- $match := index . 0 -}}
-        {{- $tail := strings.TrimPrefix $match $rest -}}
-        {{- if le (len $rest) $resume -}}
-          {{- if or (eq $match "[") (eq $match "![") -}}
-            {{- $open := dict "image" (eq $match "![") "start" $tail -}}
-            {{- if and $.missing $open.image }}{{ $open = dict "image" true "start" $tail "used" (len $used) }}{{ end -}}
-            {{- $labels = $labels | append $open -}}
-          {{- else if and $labels (hasPrefix $match "]") -}}
-            {{- $last := sub (len $labels) 1 -}}
-            {{- $open := index $labels $last -}}
-            {{- $active := or $open.image (ge $last $inactive) -}}
-            {{- $labels = first $last $labels -}}
-            {{- $inactive = math.Min $inactive $last -}}
-            {{- $dest := or (index . 1) (index . 2) -}}
-            {{- if and $active (hasPrefix $match "](") -}}
-              {{- if not $open.image -}}
-                {{- /* A link deactivates every enclosing link opener. Images
-                       can contain links and still need their closing bracket. */ -}}
-                {{- $inactive = $last -}}
-                {{- $url := $.urls.Get $dest -}}
-                {{- if $url -}}
-                  {{- $match = strings.Replace $match $dest (cond (index . 1) $url.href $url.bare) 1 -}}
-                {{- end -}}
-              {{- end -}}
-            {{- else if and $active $.references.Values -}}
-              {{- $name := strings.TrimSuffix $rest $open.start -}}
-              {{- $suffix := "" -}}
-              {{- if hasPrefix $tail "[" -}}
-                {{- with findRESubmatch `^\[((?:\\[[:punct:]]|[^\[\]\\])*)\]` $tail 1 -}}
-                  {{- $suffix = index . 0 0 -}}
-                  {{- $name = or (index . 0 1) $name -}}
-                {{- end -}}
-              {{- end -}}
-              {{- $name = lower (strings.TrimSpace (replaceRE `[[:space:]]+` " " $name)) -}}
-              {{- with $reference := $.references.Get $name -}}
-                {{- if $open.image }}{{ $.images.Set $name true }}{{ else }}{{ $inactive = $last }}{{ end -}}
-                {{- $dest = $reference -}}
-                {{- $resume = sub (len $tail) (len $suffix) -}}
-              {{- end -}}
-            {{- end -}}
-            {{- if and $.missing $active (or $dest (hasPrefix $match "](")) -}}
-              {{- if $open.image -}}
-                {{- /* Its label becomes alt text. An unmatched image opener
-                       leaves any genuine links inside it in the paragraph. */ -}}
-                {{- $used = first $open.used $used -}}
-              {{- else -}}
-                {{- with index ($.missing.Get "candidates") $dest }}{{ $used = $used | append . }}{{ end -}}
-              {{- end -}}
-            {{- end -}}
-          {{- end -}}
+    {{- $labels = $labels | append $open -}}
+  {{- else if $labels -}}
+    {{- $last := sub (len $labels) 1 -}}
+    {{- $open := index $labels $last -}}
+    {{- $active := or $open.image (ge $last $inactive) -}}
+    {{- $labels = first $last $labels -}}
+    {{- $inactive = math.Min $inactive $last -}}
+    {{- if not $active }}{{ continue }}{{ end -}}
+    {{- $dest := "" -}}
+    {{- $inline := and (hasPrefix $rest "(") (findRESubmatch $.pattern $rest 1) -}}
+    {{- if $inline -}}
+      {{- $match := index $inline 0 -}}
+      {{- $suffix := index $match 0 -}}
+      {{- $dest = or (index $match 1) (index $match 2) -}}
+      {{- $resume = sub (len $rest) (len $suffix) -}}
+      {{- if not $open.image -}}
+        {{- /* A link deactivates every enclosing link opener. */ -}}
+        {{- $inactive = $last -}}
+        {{- with $.urls.Get $dest -}}
+          {{- $replacement := strings.Replace $suffix $dest (cond (index $match 1) .href .bare) 1 -}}
+          {{- $parts = $parts | append (strings.TrimSuffix $rest $original) $replacement -}}
+          {{- $original = strings.TrimPrefix $suffix $rest -}}
         {{- end -}}
-        {{- $rest = $tail -}}
-        {{- $parts = $parts | append $match -}}
       {{- end -}}
-      {{- continue -}}
+    {{- else if $.references.Values -}}
+      {{- $name := strings.TrimSuffix "]" (strings.TrimSuffix $rest $open.start) -}}
+      {{- $suffix := "" -}}
+      {{- if hasPrefix $rest "[" -}}
+        {{- with findRESubmatch `^\[((?:\\[[:punct:]]|[^\[\]\\])*)\]` $rest 1 -}}
+          {{- $suffix = index . 0 0 -}}
+          {{- $name = or (index . 0 1) $name -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $name = lower (strings.TrimSpace (replaceRE `[[:space:]]+` " " $name)) -}}
+      {{- with $reference := $.references.Get $name -}}
+        {{- if $open.image }}{{ $.images.Set $name true }}{{ else }}{{ $inactive = $last }}{{ end -}}
+        {{- $dest = $reference -}}
+        {{- $resume = sub (len $rest) (len $suffix) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and $open.image (or $inline $dest) -}}
+      {{- /* Its label becomes alt text. Keep edits and diagnostics inside an
+             unmatched image opener, but discard them when the image closes. */ -}}
+      {{- $parts = first $open.parts $parts -}}
+      {{- $original = $open.original -}}
+      {{- $used = first $open.used $used -}}
+    {{- else if and $.missing $dest -}}
+      {{- with index ($.missing.Get "candidates") $dest }}{{ $used = $used | append . }}{{ end -}}
     {{- end -}}
   {{- end -}}
-  {{- $rest = strings.TrimPrefix $text $rest -}}
-  {{- $parts = $parts | append $text -}}
 {{- end -}}
 {{- range $used }}{{ $.missing.SetInMap "used" . true }}{{ end -}}
-{{- return (delimit $parts "") -}}
+{{- if not $parts }}{{ return $prose }}{{ end -}}
+{{- return (delimit ($parts | append $original) "") -}}

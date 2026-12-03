@@ -150,13 +150,6 @@
     {{- $state = "latest" -}}
   {{- end -}}
 {{- end -}}
-{{- if not $target -}}
-  {{- range $index.archives -}}
-    {{- if or (eq $.path .) (hasPrefix $.path (print . "/")) -}}
-      {{- return (dict "archive" true "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
 {{- return (dict "target" $target "state" $state "marker" (cond (in (slice "latest" "version") $state) $state "")
     "crossHost" (ne $targetSite.BaseURL $site.BaseURL)
     "path" $path "file" (and (not $explicitVersion) (not $unpublished)) "deployed" $deployed) -}}

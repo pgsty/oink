@@ -34,9 +34,13 @@
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- $node := partial "shell/nav-json-page.html" (dict "page" $section) -}}
-    {{- with $subChildren }}{{ $node = merge $node (dict "children" .) }}{{ end -}}
-    {{- $children = $children | append $node -}}
+    {{- if and $section.Permalink (partial "content/renders-page.html" $section) -}}
+      {{- $node := partial "shell/nav-json-page.html" (dict "page" $section) -}}
+      {{- with $subChildren }}{{ $node = merge $node (dict "children" .) }}{{ end -}}
+      {{- $children = $children | append $node -}}
+    {{- else -}}
+      {{- $children = $children | append $subChildren -}}
+    {{- end -}}
   {{- else -}}
     {{- range partial "shell/nav-json-node.html" (dict "page" $section) -}}
       {{- $children = $children | append . -}}

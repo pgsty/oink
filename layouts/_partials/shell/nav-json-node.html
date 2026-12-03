@@ -32,9 +32,8 @@
   -}}
   {{- with $childNodes }}{{ $node = merge $node (dict "children" .) }}{{ end -}}
   {{- $nodes = slice $node -}}
-{{- else if not $s.Permalink -}}
-  {{- /* A page Hugo never renders (build.render: never) has no permalink and
-       must not become a dead node; its children stay. */ -}}
+{{- else if not (and $s.Permalink (partial "content/renders-page.html" $s)) -}}
+  {{- /* A grouping page without a document contributes only its children. */ -}}
   {{- $nodes = $childNodes -}}
 {{- else -}}
   {{- $node := partial "shell/nav-json-page.html" (dict "page" $s) -}}

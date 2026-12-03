@@ -46,7 +46,7 @@ newline and is load-bearing; do not "simplify" it away. */ -}}
 
 {{/* Link this language's index. `relURL` would point every translation at the
 default language's llms.txt even though Hugo publishes one per language. */ -}}
-{{ T "markdown_llms_index" }} [ {{- path.Base $llmsIndexURL -}} ]( {{- $llmsIndexURL -}} )
+{{ T "markdown_llms_index" }} [ {{- path.Base $llmsIndexURL -}} ]( {{- partial "content/markdown-url.html" $llmsIndexURL -}} )
 {{ $needSeparator = true -}}
 {{ end -}}
 
@@ -82,8 +82,10 @@ default language's llms.txt even though Hugo publishes one per language. */ -}}
 
 {{/* Section index, if any --------------------------------------------- */ -}}
 
-{{ with .Pages -}}
-
+{{ $started := false -}}
+{{ range .Pages -}}
+{{ if not (and .RelPermalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end -}}
+{{ if not $started -}}
 {{ if $needSeparator }}
 ---
 
@@ -92,14 +94,13 @@ default language's llms.txt even though Hugo publishes one per language. */ -}}
 
 {{ T "markdown_section_pages" }}
 
-{{ range . -}}
-- [ {{- .Title | strings.TrimSpace -}} ]( {{- .RelPermalink -}} )
+{{ $started = true -}}
+{{ $needSeparator = true -}}
+{{ end -}}
+- [ {{- .Title | strings.TrimSpace -}} ]( {{- partial "content/markdown-url.html" .RelPermalink -}} )
   {{- with .Description | strings.TrimSpace -}}
     : {{ . -}}
   {{ end }}
-{{ end -}}
-{{ $needSeparator = true -}}
-
 {{ end -}}
 
 {{/* Backlinks, when the policy is on and pages link here -------------- */ -}}
@@ -115,7 +116,7 @@ default language's llms.txt even though Hugo publishes one per language. */ -}}
 {{ T "markdown_backlinks" }}
 
 {{ range . -}}
-- [ {{- .LinkTitle | default .Title | strings.TrimSpace -}} ]( {{- .RelPermalink -}} )
+- [ {{- .LinkTitle | default .Title | strings.TrimSpace -}} ]( {{- partial "content/markdown-url.html" .RelPermalink -}} )
 {{ end -}}
 
 {{ end -}}

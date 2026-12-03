@@ -35,8 +35,8 @@
     -}}
     {{- with $childNodes }}{{ $entry = merge $entry (dict "children" .) }}{{ end -}}
     {{- $nodes = slice $entry -}}
-  {{- else if not $target.Permalink -}}
-    {{- /* Never-rendered pages have no permalink; keep their children. */ -}}
+  {{- else if not (and $target.Permalink (partial "content/renders-page.html" $target)) -}}
+    {{- /* A grouping page without a document contributes only its children. */ -}}
     {{- $nodes = $childNodes -}}
   {{- else -}}
     {{- $entry := partial "shell/nav-json-page.html" (dict "page" $target) -}}

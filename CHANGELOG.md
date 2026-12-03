@@ -17,6 +17,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   remain available in the same menu, and a long version list scrolls.
   On every site, internal links resolve through aliases, relative URLs and
   published outputs such as `/_print/docs/` and `/docs/install/index.md`.
+  Links to generated `llms.txt`, `navigation.json` and RSS feeds open the copy
+  published by the selected edition.
   A link without a target warns with the content file that holds it;
   `params.links.missing` selects `warn`, `error` or `ignore`.
 
@@ -51,6 +53,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   Reader search indexes published HTML, and agent indexes skip unwritten Markdown. Long language
   menus scroll in the navbar and footer, and the version menu label follows
   the page language.
+- Native editions share logical navigation IDs and honor explicit section
+  order. Navigation indexes keep the children of unpublished groups. Section
+  Markdown and content links skip pages configured with `build.render: link`
+  or `never`. Archive notices stay visible when the default edition has no
+  HTML destination.
+  External archive page links retain the language and role directories.
 - Links written with a translated slug resolve in the selected edition and
   deployment path, including across language-specific hosts. HTML and
   Markdown retain the published page, Print or Markdown address.

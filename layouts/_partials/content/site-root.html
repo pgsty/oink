@@ -1,0 +1,9 @@
+{{- /* Hugo places role, version and language directories before the home
+       output. Remove that output's filename (or trailing slash) and any
+       format-specific path to recover the site's publication directory. */ -}}
+{{- range .Home.OutputFormats -}}
+  {{- $dir := replaceRE `/[^/]*$` "" .RelPermalink -}}
+  {{- with .Format.Path }}{{ $dir = strings.TrimSuffix (print "/" (strings.Trim . "/")) $dir }}{{ end -}}
+  {{- return $dir -}}
+{{- end -}}
+{{- return (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) -}}

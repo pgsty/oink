@@ -3,21 +3,26 @@
   {{- $status := partial "validate.html" (dict "value" .Params.version_status "key" "version_status" "where" .Path "allowed" (slice "archived") "fallback" "") -}}
   {{- $archived := eq $status "archived" -}}
   {{- if or $archived (not .Site.Version.IsDefault) -}}
-    {{- range partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink -}}
+    {{- $site := .Site -}}
+    {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+    {{- $latest := htmlEscape $index.default -}}
+    {{- $link := "" -}}
+    {{- range partialCached "content/version-targets.html" . $site.BaseURL $site.Version.Name $site.Role.Name .RelPermalink -}}
       {{- if .latest -}}
-        {{- $link := printf `<a href="%s" data-td-link="latest">%s</a>` (htmlEscape .href) (htmlEscape .version) -}}
-        <div class="td-page-notice td-page-notice--primary" role="note">
-          <p><i class="fa-solid {{ if $archived }}fa-box-archive{{ else }}fa-code-branch{{ end }} td-page-notice__icon" aria-hidden="true"></i>
-            {{ if $archived -}}
-              {{ T "version_banner_archived" (dict "Version" (htmlEscape $identity.name)) | safeHTML }}
-              {{ T "version_banner_latest" (dict "Link" $link) | safeHTML -}}
-            {{ else -}}
-              {{ T "version_banner_reading" (dict "Version" (htmlEscape $identity.name) "Latest" $link) | safeHTML -}}
-            {{ end -}}
-          </p>
-        </div>
+        {{- $link = printf `<a href="%s" data-td-link="latest">%s</a>` (htmlEscape .href) $latest -}}
+        {{- break -}}
       {{- end -}}
     {{- end -}}
+    <div class="td-page-notice td-page-notice--primary" role="note">
+      <p><i class="fa-solid {{ if $archived }}fa-box-archive{{ else }}fa-code-branch{{ end }} td-page-notice__icon" aria-hidden="true"></i>
+        {{ if $archived -}}
+          {{ T "version_banner_archived" (dict "Version" (htmlEscape $identity.name)) | safeHTML }}
+          {{ with $link }}{{ T "version_banner_latest" (dict "Link" .) | safeHTML }}{{ end -}}
+        {{ else -}}
+          {{ T "version_banner_reading" (dict "Version" (htmlEscape $identity.name) "Latest" (or $link $latest)) | safeHTML -}}
+        {{ end -}}
+      </p>
+    </div>
   {{- end -}}
 {{- else if .Site.Params.archived_version -}}
   {{ $latestVersion := "" -}}

@@ -1,7 +1,4 @@
-{{- /* Navigation identity excludes deployment and language prefixes; published
-       links continue to use the page's original permalink. */ -}}
-{{- $path := .RelPermalink -}}
-{{- $basePath := strings.TrimSuffix "/" (urls.Parse .Site.BaseURL).Path -}}
-{{- $path = strings.TrimPrefix $basePath $path -}}
-{{- with .Site.LanguagePrefix }}{{ $path = strings.TrimPrefix . $path }}{{ end -}}
-{{- return $path -}}
+{{- /* A navigation key is relative to this role, edition and language. */ -}}
+{{- if .IsHome }}{{ return "/" }}{{ end -}}
+{{- $root := partialCached "content/site-root.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- return (print "/" (strings.TrimPrefix (print $root "/") .RelPermalink | strings.TrimPrefix "/")) -}}

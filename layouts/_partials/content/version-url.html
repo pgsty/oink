@@ -8,8 +8,16 @@
     {{- if and $page.Site.Params.version_menu_pagelinks (ne $entry.pagelinks false) -}}
       {{- $basePath := strings.TrimSuffix "/" (urls.Parse $page.Site.BaseURL).Path -}}
       {{- $pagePath := strings.TrimPrefix $basePath $page.RelPermalink -}}
-      {{- if and $.native (hasPrefix $pagePath (printf "/%s/" $page.Site.Version.Name)) -}}
-        {{- $pagePath = strings.TrimPrefix (printf "/%s" $page.Site.Version.Name) $pagePath -}}
+      {{- if $.native -}}
+        {{- $site := $page.Site -}}
+        {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+        {{- $dimensions := strings.TrimPrefix $basePath $root -}}
+        {{- $lang := $site.LanguagePrefix -}}
+        {{- $roleVersion := strings.TrimSuffix $lang $dimensions -}}
+        {{- if hasPrefix $pagePath (print $dimensions "/") -}}
+          {{- $externalRoot := strings.TrimSuffix (print "/" $site.Version.Name) $roleVersion -}}
+          {{- $pagePath = print $externalRoot (strings.TrimPrefix $roleVersion $pagePath) -}}
+        {{- end -}}
       {{- end -}}
       {{- $href = printf "%s/%s" (strings.TrimSuffix "/" $href) (strings.TrimPrefix "/" $pagePath) -}}
     {{- end -}}

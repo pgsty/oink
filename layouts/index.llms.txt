@@ -16,17 +16,17 @@
 
 ## Site index
 
-- [Home page]( {{- $homeMarkdownURL -}} )
+- [Home page]( {{- partial "content/markdown-url.html" $homeMarkdownURL -}} )
 {{ with .Site.GetPage "/AGENTS.md" -}}
   {{ if partial "content/renders-page.html" . -}}
     {{ with or (.OutputFormats.Get "markdown") . -}}
-      {{ with .Permalink }}- [AGENTS.md]({{ . }}){{ "\n" }}{{ end -}}
+      {{ with .Permalink }}- [AGENTS.md]({{ partial "content/markdown-url.html" . }}){{ "\n" }}{{ end -}}
     {{ end -}}
   {{- end -}}
 {{ end -}}
 {{ with .Site.Home.OutputFormats.Get "navjson" -}}
   {{- /* The machine navigation tree, when this language publishes one. */ -}}
-  - [navigation.json]( {{- .Permalink -}} ) {{- "\n" -}}
+  - [navigation.json]( {{- partial "content/markdown-url.html" .Permalink -}} ) {{- "\n" -}}
 {{ end -}}
 
 {{/* llms.txt indexes this site's own content. Menus routinely carry off-site

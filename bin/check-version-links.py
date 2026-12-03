@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
 from test_site import ROOT, run_hugo_process
@@ -437,26 +437,144 @@ def check_published_translations(temp: Path, hugo: str) -> None:
             raise ValueError(f"{rel}: only offer {action_id} destinations with an HTML peer or home")
 
 
+def check_role_editions(temp: Path, hugo: str) -> None:
+    """Resolve documented pages, generated files and notices in each role's matrix."""
+    site = temp / "roles"
+    for layer in ("shared", "archive", "latest"):
+        (site / layer / "docs").mkdir(parents=True)
+    (site / "hugo.yaml").write_text("""baseURL: https://roles.example.org/manual/
+theme: oink
+defaultContentVersion: v2
+defaultContentVersionInSubdir: true
+defaultContentLanguageInSubdir: true
+defaultContentRole: reader
+versions: {v2: {weight: 1}, v1: {weight: 2}}
+languages: {en: {weight: 1}, zh: {weight: 2}}
+roles: {reader: {weight: 1}, editor: {weight: 2}}
+outputs: {home: [HTML, LLMS, NAVJSON], section: [HTML, RSS], page: [HTML, markdown]}
+params:
+  version_menu_pagelinks: true
+  versions: [{version: old, url: 'https://archive.example.org/old/'}]
+module:
+  mounts:
+    - {source: latest, target: content, sites: {matrix: {versions: [v2], roles: [reader, editor]}}}
+    - {source: archive, target: content, sites: {matrix: {versions: [v1], roles: [reader, editor]}}}
+    - {source: shared, target: content, sites: {matrix: {versions: [v1, v2], roles: [reader, editor]}}}
+""")
+    inputs = {
+        "link": "/docs/hidden/", "never": "/manual/docs/never/?q=1#here", "selected": "/en/docs/hidden/",
+        "explicit": "/v1/docs/hidden/", "absent": "/docs/gone/", "relative": "../gone/",
+        "raw": "/docs/raw/", "index": "/llms.txt", "feed": "/v1/docs/index.xml?q=1",
+        "peer-index": "/v2/navigation.json", "static": "/favicon.svg", "alias-miss": "/v1/docs/former/",
+        "unlisted": "/v1/docs/private/index.xml", "deployed-role": "/manual/editor/v2/en/navigation.json",
+    }
+    body = "\n\n".join(f"[{label}]({value})" for label, value in inputs.items())
+    (site / "archive/docs/reader.en.md").write_text("---\ntitle: Reader\n---\n" + body)
+    (site / "latest/_index.zh.md").write_text("---\ntitle: Current\noutputs: [markdown]\n---\n")
+    for name, policy in (("hidden", "build: {render: link}"), ("never", "build: {render: never}"),
+                         ("gone", "build: {render: link}\naliases: [/docs/former/]"), ("raw", "outputs: [markdown]")):
+        (site / f"archive/docs/{name}.md").write_text(f"---\ntitle: {name}\n{policy}\n---\n")
+    (site / "archive/docs/private").mkdir()
+    (site / "archive/docs/private/_index.md").write_text("---\ntitle: Private\nbuild: {list: never}\n---\n")
+    for name in ("hidden", "never"):
+        (site / f"latest/docs/{name}.md").write_text(f"---\ntitle: Current {name}\n---\n")
+    for name, status in (("archived", "version_status: archived"), ("ordinary", "")):
+        (site / f"archive/docs/{name}.zh.md").write_text(f"---\ntitle: {name}\n{status}\n---\n")
+    log = build_site(site, temp, hugo)
+    for role in ("", "editor/"):
+        edition = f"/manual/{role}v1/en/"
+        latest = f"/manual/{role}v2/en/"
+        expected = {
+            "link": (latest + "docs/hidden/", "latest"), "never": (latest + "docs/never/?q=1#here", "latest"),
+            "selected": (latest + "docs/hidden/", "latest"), "explicit": (inputs["explicit"], "missing"),
+            "absent": (inputs["absent"], "missing"), "relative": (inputs["relative"], "missing"),
+            "raw": (edition + "docs/raw/index.md", ""), "index": (edition + "llms.txt", ""),
+            "feed": (edition + "docs/index.xml?q=1", ""), "peer-index": (latest + "navigation.json", "version"),
+            "static": ("/manual/favicon.svg", ""), "alias-miss": (inputs["alias-miss"], "missing"),
+            "unlisted": (edition + "docs/private/index.xml", ""),
+        }
+        if role:
+            expected["deployed-role"] = (latest + "navigation.json", "version")
+        public = site / "public"
+        docs = public / role / "v1/en/docs"
+        html = (docs / "reader/index.html").read_text()
+        md = (docs / "reader/index.md").read_text()
+        for label, (href, marker) in expected.items():
+            attr = f' data-td-link="{marker}"' if marker else ""
+            if f'<a href="{href}"{attr}>{label}</a>' not in html or f"[{label}]({href})" not in md:
+                raise ValueError(f"{role}v1/en {label}: expected {href} ({marker}) in HTML and Markdown")
+            if marker == "missing":
+                if f'unresolved site link "{inputs[label]}" in docs/reader.en.md' not in log:
+                    raise ValueError(f"{role}v1/en {label}: missing diagnostic")
+            elif label != "static":
+                target = urlsplit(href).path.removeprefix("/manual/")
+                if not (public / (target + "index.html" if target.endswith("/") else target)).is_file():
+                    raise ValueError(f"{href}: linked output does not exist")
+        if (docs / "former/index.html").exists():
+            raise ValueError(f"{role}v1/en: the unpublished alias fixture unexpectedly wrote a redirect")
+        nav = (docs.parent / "navigation.json").read_text()
+        if "docs/gone/" in nav or "docs/hidden/" in nav or "docs/raw/index.md" not in nav:
+            raise ValueError(f"{role}v1/en: navigation must list only published documents")
+        external = f'https://archive.example.org/old/{role}en/docs/reader/'
+        if f'href="{external}"' not in html:
+            raise ValueError(f"{role}v1/en: external archive menu should open {external}")
+        for name, icon in (("archived", "fa-box-archive"), ("ordinary", "fa-code-branch")):
+            page = (public / role / f"v1/zh/docs/{name}/index.html").read_text()
+            banner = re.search(r'<div class="td-page-notice td-page-notice--primary"[^>]*>(.*?)</div>', page, re.S)
+            if not banner or icon not in banner[1] or "v1" not in banner[1] or "<a " in banner[1]:
+                raise ValueError(f"{role}v1/zh/{name}: expected the localized notice without a latest HTML link")
+            if ("归档快照" if name == "archived" else "v2") not in banner[1]:
+                raise ValueError(f"{role}v1/zh/{name}: wrong notice text")
+
+
 def check_prefixed_output(temp: Path, hugo: str) -> None:
     """An output is named by its whole published address. With Markdown
     published under a path of its own, only that address is the output."""
     site = temp / "prefixed"
     docs = site / "content/docs"
     docs.mkdir(parents=True)
-    (site / "hugo.yaml").write_text("baseURL: https://prefixed.example.org/\ntheme: oink\n"
-                                    "outputFormats: {markdown: {path: _raw}}\n"
-                                    "outputs: {page: [HTML, markdown]}\n")
+    base = "/my%20manual/" + quote("书") + "/"
+    (site / "hugo.yaml").write_text(f"baseURL: https://prefixed.example.org{base}\ntheme: oink\n"
+                                    "outputFormats: {markdown: {path: _raw}, alternate: {mediaType: text/html, "
+                                    "path: mirror, permalinkable: true}}\n"
+                                    "outputs: {home: [markdown, LLMS], section: [HTML, markdown], "
+                                    "page: [HTML, markdown, alternate]}\n")
+    layouts = site / "layouts"
+    layouts.mkdir()
+    # The same logical URL follows Hugo's current permalinkable output.
+    (layouts / "page.alternate.html").write_text(
+        '{{ range slice "/docs/guide/" "/en/docs/guide/" }}'
+        '{{ (partial "content/site-link.html" (dict "page" $ "value" .)).href }}{{ "\\n" }}{{ end }}')
     (docs / "_index.md").write_text("---\ntitle: Docs\n---\n")
+    (docs / "hidden.md").write_text("---\ntitle: Link only\nbuild: {render: link}\n---\n")
     (docs / "guide.md").write_text("---\ntitle: Guide\n---\n")
     (docs / "links.md").write_text("---\ntitle: Links\n---\n"
-                                   "[published](/_raw/docs/guide/index.md) [unpublished](/docs/guide/index.md)\n")
+                                   "[published](/_raw/docs/guide/index.md) [source](/docs/guide/index.md) "
+                                   "[logical](/docs/guide/) [selected](/en/docs/guide/)\n")
     build_site(site, temp, hugo)
-    if not (site / "public/_raw/docs/guide/index.md").is_file():
-        raise ValueError("prefixed site: the fixture must publish Markdown under /_raw/")
-    page = (site / "public/docs/links/index.html").read_text(encoding="utf-8")
-    for anchor in ('<a href="/_raw/docs/guide/index.md">published</a>', '<a href="/docs/guide/">unpublished</a>'):
-        if anchor not in page:
-            raise ValueError(f"prefixed site: expected {anchor}")
+    public = site / "public"
+    html = (public / "docs/links/index.html").read_text()
+    md = (public / "_raw/docs/links/index.md").read_text()
+    for label, path in (("published", "_raw/docs/guide/index.md"), ("source", "docs/guide/"), ("logical", "docs/guide/"),
+                        ("selected", "docs/guide/")):
+        href = base + path
+        anchor = re.search(rf'<a href="([^"]+)"[^>]*>{label}</a>', html)
+        link = re.search(rf"\[{label}\]\(([^ )]+)\)", md)
+        if not anchor or not link or any(unquote(m[1]) != unquote(href) for m in (anchor, link)):
+            raise ValueError(f"prefixed site: {label} must link to {href} in both HTML and Markdown")
+        if not (public / (path + "index.html" if path.endswith("/") else path)).is_file():
+            raise ValueError(f"prefixed site: {label} points to an unwritten file")
+    if "[Link only]" in (public / "_raw/docs/index.md").read_text():
+        raise ValueError("prefixed site: the section Markdown lists an unwritten child")
+    for file, label, path in (("_raw/docs/links/index.md", "llms.txt", "llms.txt"),
+                              ("_raw/docs/index.md", "Guide", "docs/guide/"),
+                              ("llms.txt", "Home page", "_raw/index.md")):
+        match = re.search(rf"\[{re.escape(label)}\]\(([^ )]+)\)", (public / file).read_text())
+        if not match or unquote(urlsplit(match[1]).path) != unquote(base + path):
+            raise ValueError(f"{file}: invalid Markdown destination for {label}")
+    mirror = (public / "mirror/docs/links/index.html").read_text().splitlines()
+    if [unquote(line) for line in mirror] != [unquote(base + "mirror/docs/guide/")] * 2:
+        raise ValueError(f"prefixed site: alternate output linked to {mirror}")
 
 
 def check_multihost(public: Path, hosts: dict[str, str]) -> None:
@@ -566,14 +684,14 @@ def main() -> int:
             check_plain(temp, args.hugo)
             check_language_peers(temp, args.hugo)
             check_published_translations(temp, args.hugo)
+            check_role_editions(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
 
-            # Without an HTML home a site has no known root. Its aliases then
-            # stay unresolved; they are never answered from another version.
+            # The Markdown home still locates this version and its aliases.
             status, log, public = build("no-home", base, "outputs:\n  home: [markdown, LLMS]\n")
             page = (public / "v4.1/zh/docs/links/index.html").read_text(encoding="utf-8")
-            if status or '<a href="/docs/setup/" data-td-link="missing">alias</a>' not in page:
-                raise ValueError("an alias of a site without an HTML home must stay unresolved")
+            if status or '<a href="/v4.1/zh/docs/setup/">alias</a>' not in page:
+                raise ValueError("an alias must keep its edition when the home publishes Markdown")
 
             for mode in ("ignore", "error"):
                 status, log, _ = build(mode, base, f"params:\n  links: {{missing: {mode}}}\n")

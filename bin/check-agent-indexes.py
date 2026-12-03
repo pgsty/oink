@@ -334,6 +334,7 @@ outputs:
         write(site / "content/AGENTS.md", "---\ntitle: Instructions\n---\n")
         write(site / "content/pending.md", "---\ntitle: Pending\nbuild: {render: link}\n---\n")
         write(site / "content/docs/_index.md", "---\ntitle: Docs\n---\n")
+        write(site / "content/docs/pending.md", "---\ntitle: Pending\nbuild: {render: link}\n---\n")
         write(site / "content/docs/a.md", "---\ntitle: A\nweight: 10\n---\n")
         write(site / "content/docs/b.md", "---\ntitle: B\nweight: 20\n---\n")
         write(site / "content/docs/ext.md",
@@ -341,7 +342,7 @@ outputs:
         write(site / "data/docs_nav.json", json.dumps({"sections": [
             {"page": "/docs/b", "url": "/docs/b/"},
             {"page": "/docs/ext", "url": "/docs/ext/"},
-            {"page": "/docs/a", "url": "/docs/a/"},
+            {"page": "/docs/pending", "children": [{"page": "/docs/a", "url": "/docs/a/"}]},
         ]}))
         result = run_hugo_process(
             [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
@@ -470,6 +471,10 @@ title: Navigation path keys
 theme: {ROOT.name}
 defaultContentLanguage: en
 defaultContentLanguageInSubdir: {str(language_subdir).lower()}
+defaultContentVersion: v2
+versions: {{v2: {{weight: 1}}, v1: {{weight: 2}}}}
+module:
+  mounts: [{{source: content, target: content, sites: {{matrix: {{versions: [v1, v2]}}}}}}]
 languages:
   en: {{weight: 1}}
   zh: {{weight: 2}}
@@ -499,21 +504,22 @@ outputs:
                 require(result.returncode == 0, f"{case}: navigation build failed: {result.stdout}{result.stderr}", errors)
                 if result.returncode != 0:
                     continue
-                for lang in ("en", "zh"):
-                    language_path = f"{lang}/" if language_subdir or lang != "en" else ""
-                    output = site / "public" / language_path
-                    nav = json.loads((output / "navigation.json").read_text())
-                    nodes = nav_page_nodes(nav["root"])
-                    expected_ids = ["/", "/docs/", "/docs/beta/", "/docs/alpha/"]
-                    require([node["id"] for node in nodes] == expected_ids,
-                            f"{case}/{lang}: navigation IDs retain a language or deployment prefix: {[node['id'] for node in nodes]}", errors)
-                    for node, expected_id in zip(nodes, expected_ids):
-                        expected = f"https://example.org{base_path}{language_path}{expected_id.lstrip('/')}"
-                        require(node["url"] == expected, f"{case}/{lang}: published URL changed: {node['url']}", errors)
-                    html = (output / "docs/index.html").read_text()
-                    links = re.findall(r'<a\b[^>]*href="([^"]+)"', html)
-                    require(links == [f"{base_path}{language_path}docs/{name}/" for name in ("beta", "alpha")],
-                            f"{case}/{lang}: section index ignored declared order: {links}", errors)
+                for edition in ("", "v1/"):
+                    for lang in ("en", "zh"):
+                        language_path = f"{lang}/" if language_subdir or lang != "en" else ""
+                        output = site / "public" / edition / language_path
+                        nav = json.loads((output / "navigation.json").read_text())
+                        nodes = nav_page_nodes(nav["root"])
+                        expected_ids = ["/", "/docs/", "/docs/beta/", "/docs/alpha/"]
+                        require([node["id"] for node in nodes] == expected_ids,
+                                f"{case}/{edition}{lang}: navigation IDs retain a language or deployment prefix: {[node['id'] for node in nodes]}", errors)
+                        for node, expected_id in zip(nodes, expected_ids):
+                            expected = f"https://example.org{base_path}{edition}{language_path}{expected_id.lstrip('/')}"
+                            require(node["url"] == expected, f"{case}/{edition}{lang}: published URL changed: {node['url']}", errors)
+                        html = (output / "docs/index.html").read_text()
+                        links = re.findall(r'<a\b[^>]*href="([^"]+)"', html)
+                        require(links == [f"{base_path}{edition}{language_path}docs/{name}/" for name in ("beta", "alpha")],
+                                f"{case}/{edition}{lang}: section index ignored declared order: {links}", errors)
 
 
 def check_nested_section(hugo: str, errors: list[str]) -> None:

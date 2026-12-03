@@ -3,29 +3,38 @@
        whatever serves that address still answers. An output published under
        a path of its own, such as /_print/docs/, is found through its page
        and matched by its whole address. `path` is the route as written.
-       Returns false, or the `rel` and `abs` URL. */ -}}
+       Returns an output or alias with relative and absolute permalinks. */ -}}
 {{- $site := .site -}}
 {{- $routes := .routes -}}
 {{- if not $routes }}{{ $routes = partialCached "content/site-routes.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name }}{{ end -}}
 {{- if not $routes.known }}{{ return false }}{{ end -}}
 {{- $key := strings.TrimSuffix "/" .path | default "/" -}}
 {{- with index $routes.pages $key -}}
-  {{- return (dict "rel" .RelPermalink "abs" .Permalink) -}}
+  {{- return . -}}
 {{- end -}}
 {{- if index $routes.aliases $key -}}
-  {{- return (dict "rel" (print $routes.root .path) "abs" (print $routes.origin .path)) -}}
+  {{- return (dict "RelPermalink" (print $routes.root .path) "Permalink" (print $routes.origin .path)) -}}
 {{- end -}}
 {{- with index $routes.outputs $key -}}
-  {{- if or $.named .Format.Path }}{{ return (dict "rel" .RelPermalink "abs" .Permalink) }}{{ end -}}
+  {{- if or $.named .Format.Path (ne (lower .Format.Name) "markdown") }}{{ return . }}{{ end -}}
 {{- end -}}
+{{- /* An unlisted document can still publish a matching address. Compare
+       the actual output, including its format directory and filename. */ -}}
 {{- $segments := split (strings.TrimPrefix "/" $key) "/" -}}
+{{- $candidates := slice $key -}}
+{{- if path.Ext $key }}{{ $candidates = $candidates | append (path.Dir $key) }}{{ end -}}
 {{- range $strip := slice 1 2 -}}
-  {{- if ge (len $segments) $strip -}}
-    {{- with $site.GetPage (print "/" (delimit (after $strip $segments) "/")) -}}
-      {{- range .OutputFormats -}}
-        {{- if and .Format.Path (eq (strings.TrimSuffix "/" (strings.TrimPrefix $routes.root .RelPermalink)) $key) -}}
-          {{- return (dict "rel" .RelPermalink "abs" .Permalink) -}}
-        {{- end -}}
+  {{- if ge (len $segments) $strip }}{{ $candidates = $candidates | append (print "/" (delimit (after $strip $segments) "/")) }}{{ end -}}
+{{- end -}}
+{{- range $candidates -}}
+  {{- with $site.GetPage . -}}
+    {{- if not (partial "content/renders-page.html" .) }}{{ continue }}{{ end -}}
+    {{- range .OutputFormats -}}
+      {{- if and (not $.named) (eq (lower .Format.Name) "markdown") (not .Format.Path) }}{{ continue }}{{ end -}}
+      {{- $address := strings.TrimPrefix $routes.root .RelPermalink -}}
+      {{- if strings.Contains $address "%" }}{{ $address = (urls.Parse $address).Path }}{{ end -}}
+      {{- if eq (strings.TrimSuffix "/" $address | default "/") $key -}}
+        {{- return . -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

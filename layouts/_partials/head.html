@@ -131,14 +131,8 @@
 
 {{/* Every baseof template records the format in the page store before head is
 rendered, so read that instead of re-deriving it from the output-format lists. */ -}}
-{{ $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
-{{ $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
-{{ $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{ if and hugo.IsProduction (ne $outputFormat "print") (ne .Site.Language.Lang "xx") $roleDesc.index (not $emptySite) -}}
-<meta name="robots" content="index, follow">
-{{ else -}}
-<meta name="robots" content="noindex, nofollow">
-{{ end -}}
+{{ $seo := partial "seo/state.html" . -}}
+<meta name="robots" content="{{ $seo.robots }}">
 
 {{ partialCached "favicons.html" . "favicons" .Site.BaseURL }}
 <title>

@@ -3,9 +3,11 @@
 {{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  {{- if and $roleDesc.index (not $emptySite) -}}
+  {{- if and $roleDesc.index (not $emptySite) (ne .Site.Language.Lang "xx") -}}
   {{- range where (partial "content/with-local-terms.html" .) "Sitemap.Disable" "ne" true }}
     {{- if not (and (eq .Site.Home $.Site.Home) .Permalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end }}
+    {{- $seo := partialCached "seo/page-state.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang .RelPermalink .Path }}
+    {{- if not (and $seo.indexable $seo.canonicalSelf) }}{{ continue }}{{ end }}
     {{- $html := .OutputFormats.Get "html" }}
     <url>
       <loc>{{ (or $html .).Permalink }}</loc>
@@ -18,14 +20,17 @@
       {{- if ge .Sitemap.Priority 0.0 }}
       <priority>{{ .Sitemap.Priority }}</priority>
       {{- end }}
-      {{- if and $html .IsTranslated }}
-        {{- range where .AllTranslations "Sitemap.Disable" "ne" true }}
-          {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name }}{{ continue }}{{ end }}
-          {{- $code := .Language.Locale | default .Language.Lang | replaceRE "_" "-" }}
-          {{- with partial "content/published-html.html" . }}
-      <xhtml:link rel="alternate" hreflang="{{ $code }}" href="{{ .Permalink }}"/>
-          {{- end }}
+      {{- $alts := where $seo.alternates "sitemapDisable" false }}
+      {{- if gt (len $alts) 1 }}
+        {{- range $alts }}
+      <xhtml:link rel="alternate" hreflang="{{ .code }}" href="{{ .permalink }}"/>
         {{- end }}
+        {{- $xDefault := "" }}
+        {{- range $alts }}
+          {{- if eq .lang $seo.defaultLanguage }}{{ $xDefault = .permalink }}{{ break }}{{ end }}
+        {{- end }}
+        {{- if not $xDefault }}{{ $xDefault = (index $alts 0).permalink }}{{ end }}
+      <xhtml:link rel="alternate" hreflang="x-default" href="{{ $xDefault }}"/>
       {{- end }}
     </url>
   {{- end }}

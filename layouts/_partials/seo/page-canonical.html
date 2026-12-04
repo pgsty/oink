@@ -1,0 +1,44 @@
+{{- /* Resolve the canonical URL of a page across native versions.
+       Non-default versions consolidate to the role's defaultVersion counterpart
+       when an indexable same-origin HTML counterpart exists; if removed or
+       unindexed in defaultVersion, fall back to the newest indexable version
+       between defaultVersion and this version, else self. Never fall back to home. */ -}}
+{{- $page := . -}}
+{{- $site := $page.Site -}}
+{{- $html := partial "content/published-html.html" $page -}}
+{{- $canonical := (or $html $page).Permalink -}}
+{{- $self := true -}}
+{{- $policy := partialCached "seo/page-indexable.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- if and $html $policy.indexable $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
+  {{- $selfHost := lower (urls.Parse $html.Permalink).Host -}}
+  {{- $peersByVer := dict -}}
+  {{- range $peer := $page.Rotate "version" -}}
+    {{- if or (ne $peer.Site.Role.Name $site.Role.Name) (ne $peer.Site.Language.Lang $site.Language.Lang) }}{{ continue }}{{ end -}}
+    {{- $peerHTML := partial "content/published-html.html" $peer -}}
+    {{- if not $peerHTML }}{{ continue }}{{ end -}}
+    {{- if ne (lower (urls.Parse $peerHTML.Permalink).Host) $selfHost }}{{ continue }}{{ end -}}
+    {{- $peerPolicy := partialCached "seo/page-indexable.html" $peer $peer.Site.BaseURL $peer.Site.Version.Name $peer.Site.Role.Name $peer.Site.Language.Lang $peer.RelPermalink $peer.Path -}}
+    {{- if not $peerPolicy.indexable }}{{ continue }}{{ end -}}
+    {{- $peersByVer = merge $peersByVer (dict $peer.Site.Version.Name $peerHTML) -}}
+  {{- end -}}
+  {{- with index $peersByVer $roleDesc.defaultVersion -}}
+    {{- $canonical = .Permalink -}}
+    {{- $self = false -}}
+  {{- else -}}
+    {{- $reachedDefault := false -}}
+    {{- range $ver := $roleDesc.versions -}}
+      {{- if eq $ver $roleDesc.defaultVersion }}{{ $reachedDefault = true }}{{ end -}}
+      {{- if eq $ver $site.Version.Name }}{{ break }}{{ end -}}
+      {{- if $reachedDefault -}}
+        {{- with index $peersByVer $ver -}}
+          {{- $canonical = .Permalink -}}
+          {{- $self = false -}}
+          {{- break -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "url" $canonical "self" $self) -}}

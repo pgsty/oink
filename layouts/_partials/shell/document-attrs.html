@@ -6,7 +6,7 @@
 {{- /* data-td-preset is the live preset (the head script may replace it with a
      reader's stored choice); data-td-site-preset keeps the site default so the
      Appearance menu can mark it and restore it. */ -}}
-{{- $attrs := printf ` itemscope itemtype="http://schema.org/WebPage" dir="%s" lang="%s" data-td-typography="%s" data-td-preset="%s" data-td-site-preset="%s"`
+{{- $attrs := printf ` dir="%s" lang="%s" data-td-typography="%s" data-td-preset="%s" data-td-site-preset="%s"`
     ($page.Site.Language.Direction | default "ltr")
     (partial "language-tag.html" $page)
     (partial "typography-preset.html" $page.Site)

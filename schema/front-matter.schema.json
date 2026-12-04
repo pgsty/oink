@@ -137,6 +137,9 @@
     "no_print": {
       "description": "Front matter key read by the theme's templates."
     },
+    "noindex": {
+      "description": "Keep a page, a section cascade, or an entire standalone archive site out of search results and sitemap.xml while leaving links followable. Front matter `noindex: true` overrides it per page or cascade, and `noindex: false` opts one page back in beneath a cascade."
+    },
     "notoc": {
       "description": "Front matter key read by the theme's templates."
     },
@@ -292,6 +295,9 @@
     },
     "upstream_source": {
       "description": "Front matter key read by the theme's templates."
+    },
+    "version_home": {
+      "description": "Redirect older native version homes to this logical page in their own version and language. An empty path keeps each home page."
     },
     "version_status": {
       "description": "Front matter key read by the theme's templates."

@@ -28,6 +28,7 @@ explicitly with ``--public``:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -36,6 +37,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
+from xml.etree import ElementTree
 
 from test_site import checker_fixture_public, run_hugo_process
 
@@ -229,23 +231,36 @@ def check_security(public: Path) -> list[str]:
 
 
 OG_IMAGE = re.compile(r'<meta property="og:image" content="([^"]+)"')
-SCHEMA_IMAGE = re.compile(r'<meta itemprop="image" content="([^"]+)"')
+JSON_LD_SCRIPT = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
+LEGACY_MICRODATA = re.compile(r"<(?:html[^>]*\bitemscope\b|meta[^>]*\bitemprop=)", re.I)
 TWITTER_CARD = re.compile(r'<meta name="twitter:card" content="([^"]+)"')
 TWITTER_IMAGE = re.compile(r'<meta name="twitter:image" content="([^"]+)"')
 BASE_URL = "https://example.org/"
 HREFLANG = re.compile(r'<link rel="alternate" hreflang="[^"]*" href="([^"]+)">')
 LANGUAGE_LINK = re.compile(r'<a class="td-language-selector__(?:trigger|item)" href="([^"]+)"')
+ALLOWED_SCHEMA_TYPES = {"WebSite", "TechArticle", "BlogPosting", "ProfilePage", "CollectionPage", "WebPage"}
+
+
+def json_ld_images(text: str) -> list[str]:
+    images: list[str] = []
+    for raw in JSON_LD_SCRIPT.findall(text):
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            continue
+        graph = payload.get("@graph")
+        if isinstance(graph, list) and graph and isinstance(graph[0], dict) and "image" in graph[0]:
+            images.append(graph[0]["image"])
+    return images
 
 
 def check_social_cards(public: Path) -> list[str]:
     """The image a page shows is the image it shares.
 
-    Hugo's opengraph, twitter_cards, and schema templates take their images from
-    `_partials/_funcs/get-page-images.html`, which the theme overrides so the
-    featured-image resolver decides for all three. Without that override a page
-    renders a featured image and shares nothing, so the wiring is pinned here:
-    the card URL has to name a file the build shipped, which also catches a URL
-    that lost or repeated a deployment subpath.
+    Hugo's opengraph, twitter_cards, and OINK's JSON-LD schema.html take their
+    images from `_partials/_funcs/get-page-images.html`, which the theme
+    overrides so the featured-image resolver decides for all three. Print, 404,
+    ReDoc frames, and alias stubs must remain free of JSON-LD and microdata.
     """
 
     errors: list[str] = []
@@ -253,13 +268,62 @@ def check_social_cards(public: Path) -> list[str]:
     for page in sorted(public.rglob("*.html")):
         name = page.relative_to(public).as_posix()
         text = page.read_text(encoding="utf-8", errors="replace")
+        if LEGACY_MICRODATA.search(text):
+            errors.append(f"{name}: legacy HTML microdata (itemscope/itemprop) survived")
+        is_redirect = "<body" not in text and 'http-equiv="refresh"' in text.replace("'", '"')
+        is_redoc = bool(re.fullmatch(r"js/chunks/redoc-frame\.[0-9a-f]{64}\.html", name))
+        is_print = "/_print/" in f"/{name}"
+        is_404 = name.endswith("404.html")
+        ld_blocks = JSON_LD_SCRIPT.findall(text)
+        if is_redirect or is_redoc or is_print or is_404:
+            if ld_blocks:
+                errors.append(f"{name}: non-interactive or error document emitted JSON-LD structured data")
+            expect_schema = False
+        else:
+            expect_schema = True
+            if len(ld_blocks) != 1:
+                errors.append(f"{name}: expected exactly one JSON-LD script block, found {len(ld_blocks)}")
+            else:
+                try:
+                    payload = json.loads(ld_blocks[0])
+                except ValueError as exc:
+                    errors.append(f"{name}: invalid JSON-LD payload ({exc})")
+                    payload = {}
+                if payload:
+                    if payload.get("@context") != "https://schema.org":
+                        errors.append(f"{name}: unexpected JSON-LD @context {payload.get('@context')!r}")
+                    graph = payload.get("@graph")
+                    if not isinstance(graph, list) or not graph:
+                        errors.append(f"{name}: JSON-LD @graph is missing or empty")
+                    else:
+                        primary = graph[0]
+                        if primary.get("@type") not in ALLOWED_SCHEMA_TYPES:
+                            errors.append(f"{name}: unexpected primary JSON-LD @type {primary.get('@type')!r}")
+                        if not str(primary.get("url", "")).startswith(BASE_URL):
+                            errors.append(f"{name}: primary JSON-LD url {primary.get('url')!r} is outside {BASE_URL}")
+                        if not primary.get("inLanguage"):
+                            errors.append(f"{name}: primary JSON-LD is missing inLanguage")
+                        for extra in graph[1:]:
+                            if extra.get("@type") != "BreadcrumbList":
+                                errors.append(f"{name}: unexpected secondary JSON-LD @type {extra.get('@type')!r}")
+                                continue
+                            items = extra.get("itemListElement") or []
+                            if len(items) < 2:
+                                errors.append(f"{name}: BreadcrumbList has fewer than 2 items")
+                            positions = [item.get("position") for item in items]
+                            if positions != list(range(1, len(items) + 1)):
+                                errors.append(f"{name}: BreadcrumbList positions {positions} are not sequential")
+                            for item in items:
+                                if not item.get("name") or not str(item.get("item", "")).startswith(BASE_URL):
+                                    errors.append(f"{name}: invalid BreadcrumbList item {item!r}")
+
         images = OG_IMAGE.findall(text)
-        schema = SCHEMA_IMAGE.findall(text)
+        schema = json_ld_images(text)
         card = TWITTER_CARD.search(text)
         twitter = TWITTER_IMAGE.findall(text)
         if not images:
             if schema:
-                errors.append(f"{name}: schema image {schema[0]} without og:image")
+                errors.append(f"{name}: JSON-LD image {schema[0]} without og:image")
             if twitter:
                 errors.append(f"{name}: twitter:image {twitter[0]} without og:image")
             if card and card.group(1) != "summary":
@@ -270,8 +334,8 @@ def check_social_cards(public: Path) -> list[str]:
             errors.append(f"{name}: expected one representative og:image, found {len(images)}")
         if len(twitter) != 1:
             errors.append(f"{name}: expected one twitter:image, found {len(twitter)}")
-        if schema != images:
-            errors.append(f"{name}: schema images {schema} disagree with og:image {images}")
+        if expect_schema and schema != images:
+            errors.append(f"{name}: JSON-LD images {schema} disagree with og:image {images}")
         if not twitter:
             errors.append(f"{name}: og:image {images[0]} never reached twitter:image")
         elif twitter[0] != images[0]:
@@ -435,9 +499,9 @@ params:
             twitter = TWITTER_IMAGE.findall(source)
             if twitter != [image]:
                 errors.append(f"{relative}: expected one twitter:image {image}, got {twitter}")
-            schema = SCHEMA_IMAGE.findall(source)
+            schema = json_ld_images(source)
             if schema != [image]:
-                errors.append(f"{relative}: expected one schema image {image}, got {schema}")
+                errors.append(f"{relative}: expected one JSON-LD image {image}, got {schema}")
 
         listing = (public / "blog/index.html").read_text(encoding="utf-8")
         if re.search(r'/blog/resource/featured_hu_[0-9a-f]+\.webp', listing) is None:
@@ -669,7 +733,7 @@ def check_config_image_policy(hugo: str) -> list[str]:
                 errors.append(f"configured image case {name} emitted no safe home output")
             if name == "site-social-card":
                 metadata = home.read_text(encoding="utf-8") if home.is_file() else ""
-                if OG_IMAGE.findall(metadata) or SCHEMA_IMAGE.findall(metadata) or TWITTER_IMAGE.findall(metadata):
+                if OG_IMAGE.findall(metadata) or json_ld_images(metadata) or TWITTER_IMAGE.findall(metadata):
                     errors.append("an invalid site social card still reached page metadata")
     return errors
 
@@ -732,8 +796,13 @@ cascade:
 
 
 def check_seo_boundaries(hugo: str) -> list[str]:
-    """Pagination owns its canonical; only real translations are alternates."""
+    """Pin pagination, x-default, noindex single-source-of-truth, and JSON-LD escaping."""
     errors: list[str] = []
+    canonical = re.compile(r'<link rel="canonical" href="([^"]+)">')
+    alternate = re.compile(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">')
+    robots_re = re.compile(r'<meta name="robots" content="([^"]+)">')
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9", "x": "http://www.w3.org/1999/xhtml"}
+
     with tempfile.TemporaryDirectory(prefix="oink-seo-boundaries-") as temp:
         site = Path(temp)
         def write(relative: str, body: str) -> None:
@@ -744,6 +813,10 @@ def check_seo_boundaries(hugo: str) -> list[str]:
 title: SEO boundaries
 theme: {ROOT.name}
 defaultContentLanguage: en
+outputs:
+  home: [HTML, LLMS]
+  section: [HTML, RSS, print, markdown]
+  page: [HTML, print, markdown]
 languages:
   en:
     weight: 1
@@ -763,14 +836,29 @@ params:
                     write(f"content/{mode}/post-{num}{suffix}.md",
                           f"---\ntitle: Post {num}\ndate: 2026-01-0{num}\n---\nContent.\n")
         write("content/list/untranslated.md", "---\ntitle: No translation\ndate: 2026-01-03\n---\nEnglish only.\n")
+        write("content/docs/_index.md", "---\ntitle: Docs\ntype: docs\ncascade:\n  type: docs\n---\n")
+        write("content/docs/_index.zh.md", "---\ntitle: 文档\ntype: docs\ncascade:\n  type: docs\n---\n")
+        write("content/docs/half-hidden.md", "---\ntitle: Public English\n---\nIndexed in English.\n")
+        write("content/docs/half-hidden.zh.md", "---\ntitle: 隐藏中文\nnoindex: true\n---\nExcluded in Chinese.\n")
+        write("content/docs/escape.md",
+              "---\ntitle: 'Quote </script> & <T>'\n"
+              "description: 'Safe `> [!NOTE]` & \"quoted\" text'\n"
+              "author: [Alice, Bob]\n---\nBody.\n")
+        write("content/docs/landing-child.md", "---\ntitle: Nested Landing\nlayout: landing\n---\nLanding body.\n")
+        write("content/private/_index.md", "---\ntitle: Private\ntype: docs\ncascade:\n  type: docs\n  noindex: true\n---\n")
+        write("content/private/secret.md", "---\ntitle: Secret\n---\nCascaded noindex.\n")
+        write("content/private/public-note.md", "---\ntitle: Public Note\nnoindex: false\n---\nExplicit opt-in.\n")
+        write("content/docs/bad-flag.md", "---\ntitle: Bad Flag\nnoindex: maybe\n---\nInvalid boolean.\n")
+
         result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
-                                   "--destination", str(site / "public")],
+                                   "--destination", str(site / "public"), "--logLevel", "warn"],
                                   cwd=ROOT, capture_output=True, text=True, check=False)
+        log = result.stdout + result.stderr
         if result.returncode != 0:
-            return [f"SEO boundary fixture failed: {result.stdout}{result.stderr}"]
+            return [f"SEO boundary fixture failed: {log}"]
+        if 'params.ui.noindex must be true or false; got "maybe"' not in log or "/docs/bad-flag" not in log:
+            errors.append(f"invalid front matter noindex did not warn with the page path: {log[-400:]}")
         public = site / "public"
-        canonical = re.compile(r'<link rel="canonical" href="([^"]+)">')
-        alternate = re.compile(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">')
         for prefix in ("", "zh/"):
             for mode in ("list", "cards", "table-toggle"):
                 relative = f"{prefix}{mode}/page/2/"
@@ -784,15 +872,121 @@ params:
                 errors.append("standalone table acquired pagination from the SEO head")
         lone = (public / "list/untranslated/index.html").read_text()
         if alternate.findall(lone) != [("en-US", "https://example.org/manual/list/untranslated/")]:
-            errors.append("untranslated page emitted a language-home SEO alternate")
+            errors.append(f"untranslated page emitted unexpected alternates: {alternate.findall(lone)}")
         if 'href="/manual/zh/"' not in lone:
             errors.append("untranslated page lost the language switcher's home fallback")
-        translated = (public / "list/post-1/index.html").read_text()
-        if set(alternate.findall(translated)) != {
+
+        expected_alternates = {
             ("en-US", "https://example.org/manual/list/post-1/"),
             ("zh-CN", "https://example.org/manual/zh/list/post-1/"),
-        }:
-            errors.append("real translated pages lost their reciprocal alternates")
+            ("x-default", "https://example.org/manual/list/post-1/"),
+        }
+        for rel in ("list/post-1/index.html", "zh/list/post-1/index.html"):
+            if set(alternate.findall((public / rel).read_text())) != expected_alternates:
+                errors.append(f"{rel}: translated pages lost reciprocal hreflang + x-default")
+
+        en_sitemap = ElementTree.parse(public / "en/sitemap.xml")
+        zh_sitemap = ElementTree.parse(public / "zh/sitemap.xml")
+        en_urls = {u.findtext("s:loc", namespaces=ns): u for u in en_sitemap.findall("s:url", ns)}
+        zh_urls = {u.findtext("s:loc", namespaces=ns): u for u in zh_sitemap.findall("s:url", ns)}
+        post_node = en_urls.get("https://example.org/manual/list/post-1/")
+        if post_node is None:
+            errors.append("en/sitemap.xml omitted list/post-1/")
+        else:
+            xhtml_links = {(link.attrib["hreflang"], link.attrib["href"]) for link in post_node.findall("x:link", ns)}
+            if xhtml_links != expected_alternates:
+                errors.append(f"en/sitemap.xml xhtml:link alternates drifted: {xhtml_links}")
+
+        # Single source of truth for page/cascade noindex across robots, sitemap, and hreflang:
+        zh_hidden = (public / "zh/docs/half-hidden/index.html").read_text()
+        en_visible = (public / "docs/half-hidden/index.html").read_text()
+        if robots_re.findall(zh_hidden) != ["noindex, follow"]:
+            errors.append(f"zh/docs/half-hidden: expected noindex, follow, got {robots_re.findall(zh_hidden)}")
+        if alternate.findall(zh_hidden):
+            errors.append(f"zh/docs/half-hidden: noindex page emitted hreflang {alternate.findall(zh_hidden)}")
+        if "https://example.org/manual/zh/docs/half-hidden/" in zh_urls:
+            errors.append("zh/sitemap.xml included a noindex page")
+        if alternate.findall(en_visible) != [("en-US", "https://example.org/manual/docs/half-hidden/")]:
+            errors.append(f"docs/half-hidden: linked to a noindex translation in hreflang: {alternate.findall(en_visible)}")
+        if 'href="/manual/zh/docs/half-hidden/"' not in en_visible:
+            errors.append("docs/half-hidden: reader language switcher lost the published Chinese page")
+        half_node = en_urls.get("https://example.org/manual/docs/half-hidden/")
+        if half_node is None or half_node.findall("x:link", ns):
+            errors.append("en/sitemap.xml either omitted docs/half-hidden or linked its noindex Chinese peer")
+
+        secret_html = (public / "private/secret/index.html").read_text()
+        optin_html = (public / "private/public-note/index.html").read_text()
+        bad_html = (public / "docs/bad-flag/index.html").read_text()
+        if robots_re.findall(secret_html) != ["noindex, follow"] or "https://example.org/manual/private/secret/" in en_urls:
+            errors.append("cascaded noindex did not exclude private/secret from robots and sitemap")
+        if robots_re.findall(optin_html) != ["index, follow"] or "https://example.org/manual/private/public-note/" not in en_urls:
+            errors.append("front matter noindex: false did not opt private/public-note back into indexing")
+        if robots_re.findall(bad_html) != ["index, follow"]:
+            errors.append("invalid noindex did not fall back to index, follow")
+        if robots_re.findall((public / "404.html").read_text()) != ["noindex, nofollow"]:
+            errors.append("404.html did not emit noindex, nofollow")
+        if canonical.findall((public / "404.html").read_text()):
+            errors.append("404.html emitted a canonical URL")
+
+        # JSON-LD script-breakout escaping and non-interactive output isolation:
+        escape_html = (public / "docs/escape/index.html").read_text()
+        raw_ld = JSON_LD_SCRIPT.findall(escape_html)
+        if len(raw_ld) != 1 or "</script" in raw_ld[0]:
+            errors.append("docs/escape: JSON-LD failed to escape </script breakout sequence")
+        else:
+            parsed_ld = json.loads(raw_ld[0])
+            article = parsed_ld["@graph"][0]
+            crumbs = parsed_ld["@graph"][1]
+            if (article.get("@type") != "TechArticle"
+                    or article.get("headline") != "Quote </script> & <T>"
+                    or article.get("description") != 'Safe `> [!NOTE]` & "quoted" text'
+                    or article.get("author") != [{"@type": "Person", "name": "Alice"}, {"@type": "Person", "name": "Bob"}]):
+                errors.append(f"docs/escape: JSON-LD distorted escaped text or author list: {article}")
+            if crumbs.get("@type") != "BreadcrumbList" or len(crumbs.get("itemListElement", [])) != 2:
+                errors.append(f"docs/escape: missing 2-item BreadcrumbList: {crumbs}")
+        landing_ld = JSON_LD_SCRIPT.findall((public / "docs/landing-child/index.html").read_text())
+        if len(landing_ld) != 1 or json.loads(landing_ld[0]).get("@graph", [{}])[0].get("@type") != "WebPage" or len(json.loads(landing_ld[0]).get("@graph", [])) != 1:
+            errors.append(f"docs/landing-child: layout: landing emitted unexpected @graph or invisible BreadcrumbList: {landing_ld}")
+        for non_interactive in ("_print/docs/escape/index.html", "docs/escape/index.md", "docs/index.xml", "llms.txt"):
+            if "application/ld+json" in (public / non_interactive).read_text():
+                errors.append(f"{non_interactive}: non-interactive output polluted by JSON-LD")
+
+    # Subdir default language & missing-default-language fallback for x-default:
+    with tempfile.TemporaryDirectory(prefix="oink-seo-subdir-") as temp:
+        site = Path(temp)
+        def write(relative: str, body: str) -> None:
+            path = site / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+        write("hugo.yaml", f"""baseURL: https://example.org/manual/
+title: Subdir SEO
+theme: {ROOT.name}
+defaultContentLanguage: en
+defaultContentLanguageInSubdir: true
+languages:
+  en: {{weight: 1, locale: en-US}}
+  fr: {{weight: 2, locale: fr-FR}}
+  de: {{weight: 3, locale: de-DE}}
+""")
+        for lang in ("en", "fr", "de"):
+            write(f"content/docs/_index.{lang}.md", "---\ntitle: Docs\n---\n")
+            write(f"content/docs/all.{lang}.md", "---\ntitle: All\n---\n")
+        for lang in ("fr", "de"):
+            write(f"content/docs/eu-only.{lang}.md", "---\ntitle: EU Only\n---\n")
+        result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+                                   "--destination", str(site / "public")],
+                                  cwd=ROOT, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            return [f"Subdir SEO fixture failed: {result.stdout}{result.stderr}"]
+        public = site / "public"
+        for lang in ("en", "fr", "de"):
+            alts = dict(alternate.findall((public / f"{lang}/docs/all/index.html").read_text()))
+            if alts.get("x-default") != "https://example.org/manual/en/docs/all/":
+                errors.append(f"{lang}/docs/all: x-default under defaultContentLanguageInSubdir was {alts.get('x-default')!r}")
+        for lang in ("fr", "de"):
+            alts = dict(alternate.findall((public / f"{lang}/docs/eu-only/index.html").read_text()))
+            if alts.get("x-default") != "https://example.org/manual/fr/docs/eu-only/" or "en-US" in alts:
+                errors.append(f"{lang}/docs/eu-only: missing-default-language x-default fallback failed: {alts}")
     return errors
 
 

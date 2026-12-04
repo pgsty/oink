@@ -1,0 +1,31 @@
+{{- /* Intrinsic indexing policy of a page, before environment, output format,
+       or cross-version canonical comparison. */ -}}
+{{- $page := . -}}
+{{- $site := $page.Site -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $emptySite := partialCached "content/site-empty.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $rawNoindex := partial "ui-param.html" (dict "page" $page "key" "noindex" "default" false) -}}
+{{- $noindex := partial "validate.html" (dict
+    "value" $rawNoindex "kind" "bool" "fallback" false
+    "key" "params.ui.noindex" "where" (cond (isset $page.Params "noindex") $page.Path "")) -}}
+{{- $homeRedirect := false -}}
+{{- if $page.IsHome -}}
+  {{- if $emptySite -}}
+    {{- $homeRedirect = true -}}
+  {{- else if and $site.Params.version_home $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
+    {{- $vh := $site.Params.version_home -}}
+    {{- $vhTarget := false -}}
+    {{- if eq (printf "%T" $vh) "string" }}{{ $vhTarget = $site.GetPage $vh }}{{ end -}}
+    {{- if and $vhTarget (not $vhTarget.IsHome) (partial "content/published-html.html" $vhTarget) -}}
+      {{- $homeRedirect = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hardBlock := or (not $roleDesc.index) $emptySite (eq $site.Language.Lang "xx") (eq $page.Kind "404") $homeRedirect -}}
+{{- return (dict
+  "indexable" (and (not $hardBlock) (not $noindex))
+  "noindex" $noindex
+  "hardBlock" $hardBlock
+  "homeRedirect" $homeRedirect
+) -}}

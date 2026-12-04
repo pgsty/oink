@@ -77,7 +77,9 @@ class PageLinks(HTMLParser):
             if tag == "link" and attrs.get("rel") == "alternate" and attrs.get("type"):
                 self.outputs.append(href)
                 state = "output"
-            elif tag == "link" and self.theme_page and attrs.get("rel") in {"canonical", "alternate"}:
+            elif tag == "link" and self.theme_page and attrs.get("rel") == "canonical":
+                state = "canonical"
+            elif tag == "link" and self.theme_page and attrs.get("rel") == "alternate":
                 state = "output"
             elif tag == "meta":
                 state = "redirect"
@@ -427,7 +429,7 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 continue
             if menu or state in {"latest", "version", "role"} or (state == "external" and urlsplit(href).netloc):
                 continue
-            owned = state in {"output", "manifest"}
+            owned = state in {"canonical", "output", "manifest"}
             # The default site can publish no marker for an explicitly
             # host-qualified URL, including a service under its deployment.
             path = local_path(current, href)
@@ -461,6 +463,10 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                     continue
             if inside:
                 continue
+            if state == "canonical":
+                role_prefix = version.split("/", 1)[0] + "/" if "/" in version else ""
+                if disk in files and disk.startswith(role_prefix):
+                    continue
             if not version and not owned:
                 continue
             leak = f"{where} {href} leaves {prefix}"
@@ -802,8 +808,17 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         for name, url in (("MenuInstall", zh + "/docs/install/"), ("MenuBlogRef", latest + "/blog/"),
                           ("MenuBlogURL", latest + "/blog/")):
             expect(menu.get(name) == url, f"{folder}: {name} menu href")
-        alternate = [a["href"] for t, a in tags.tags if t == "link" and "hreflang" in a]
-        expect(alternate == [urljoin(base, path + "/docs/links/") for path in (en, zh)], f"{folder}: hreflang {alternate}")
+        canonical_urls = [a["href"] for t, a in tags.tags if t == "link" and a.get("rel") == "canonical"]
+        alternate = [(a["hreflang"], a["href"]) for t, a in tags.tags if t == "link" and "hreflang" in a]
+        expect(canonical_urls == [urljoin(base, latest + "/docs/links/")], f"{folder}: canonical {canonical_urls}")
+        if not root:
+            expect(alternate == [
+                ("en", urljoin(base, en + "/docs/links/")),
+                ("zh", urljoin(base, zh + "/docs/links/")),
+                ("x-default", urljoin(base, en + "/docs/links/")),
+            ], f"{folder}: hreflang {alternate}")
+        else:
+            expect(alternate == [], f"{folder}: non-canonical version emitted hreflang {alternate}")
         data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', source, re.S)[1])
         actions = {a["id"]: a["options"] for a in data["actions"]}
         options = actions["switch_version"]
@@ -848,6 +863,18 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
     expect(f'href="{latest}/" data-td-link="latest"' in retired, "archived-only page needs latest home")
     expect(f'href="{latest}/docs/vault/" data-td-link="latest">Relative vault' in retired,
            "relative default-version lookup from an archived-only page")
+    retired_tags = PageLinks()
+    retired_tags.feed(retired)
+    retired_en_url = urljoin(base, deployment + "/v3.2/docs/retired/")
+    retired_zh_url = urljoin(base, deployment + "/v3.2/zh/docs/retired/")
+    expect([a["href"] for t, a in retired_tags.tags if t == "link" and a.get("rel") == "canonical"] == [retired_zh_url],
+           "retired page deleted in newer versions must remain self-canonical")
+    expect([(a["hreflang"], a["href"]) for t, a in retired_tags.tags if t == "link" and "hreflang" in a]
+           == [("en", retired_en_url), ("zh", retired_zh_url), ("x-default", retired_en_url)],
+           "retired self-canonical page must retain edition hreflang and x-default")
+    v32_sitemap = read("v3.2/zh/sitemap.xml")
+    expect(retired_zh_url in v32_sitemap and urljoin(base, deployment + "/v3.2/zh/docs/install/") not in v32_sitemap,
+           "v3.2 sitemap must keep self-canonical retired pages and omit canonicalized duplicates")
     untranslated = read("v4.1/docs/english-only/index.html")
     data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', untranslated, re.S)[1])
     langs = next(a["options"] for a in data["actions"] if a["id"] == "switch_language")
@@ -1130,8 +1157,9 @@ def check_language_peers(temp: Path, hugo: str) -> None:
         if languages != ["/" + path.removesuffix("index.html"), target]:
             raise ValueError(f"editions {path}: language menu lost a language: {languages}")
     head = (site / "public/docs/index.html").read_text(encoding="utf-8")
-    if 'hreflang="zh" href="https://editions.example.org/zh/docs/"' not in head:
-        raise ValueError("editions: a translated section lost its hreflang")
+    if ('hreflang="zh" href="https://editions.example.org/zh/docs/"' not in head
+            or 'hreflang="x-default" href="https://editions.example.org/docs/"' not in head):
+        raise ValueError("editions: a translated section lost its hreflang or x-default")
 
 
 def check_published_translations(temp: Path, hugo: str) -> None:
@@ -1166,6 +1194,10 @@ def check_published_translations(temp: Path, hugo: str) -> None:
         (docs / f"{name}.en.md").write_text("---\ntitle: English peer\n---\nText.\n")
         (docs / f"{name}.zh.md").write_text("---\ntitle: 中文页面\n---\n正文。\n")
         (archive / f"{name}.zh.md").write_text(f"---\ntitle: Old {name}\n{policy}\n---\nArchived text.\n")
+    (archive / "v1only.en.md").write_text("---\ntitle: V1 only\n---\nText.\n")
+    (archive / "v1only.zh.md").write_text("---\ntitle: V1 专属\nlastmod: 2024-06-01\nsitemap: {priority: 0, changefreq: weekly}\n---\n正文。\n")
+    (archive / "v1link.en.md").write_text("---\ntitle: V1 link peer\n---\nText.\n")
+    (archive / "v1link.zh.md").write_text("---\ntitle: V1 链接\nbuild: {render: link}\n---\n正文。\n")
     log = build_site(site, temp, hugo)
     if "unresolved site link" in log:
         raise ValueError(f"published page address reported missing:\n{log}")
@@ -1181,13 +1213,20 @@ def check_published_translations(temp: Path, hugo: str) -> None:
                             ("relative", f"/site/{edition}docs/guide/")):
             if f'href="{href}">{label}</a>' not in html or f"[{label}]({href})" not in md:
                 raise ValueError(f"published {edition}{label}: expected {href} in HTML and Markdown")
+    v1link_page = (public / "en/v1/docs/v1link/index.html").read_text()
+    v1link_tags = PageLinks()
+    v1link_tags.feed(v1link_page)
+    if ([a["hreflang"] for tag, a in v1link_tags.tags if tag == "link" and "hreflang" in a] != ["en"]
+            or "td-page-meta__translation" in v1link_page):
+        raise ValueError("v1link: an unpublished HTML peer is advertised as a translation")
     for name in ("link", "raw"):
         page = (public / f"en/v1/docs/{name}/index.html").read_text()
         tags = PageLinks()
         tags.feed(page)
+        canonicals = [a["href"] for tag, a in tags.tags if tag == "link" and a.get("rel") == "canonical"]
         alternates = [a["hreflang"] for tag, a in tags.tags if tag == "link" and "hreflang" in a]
-        if alternates != ["en"] or 'td-page-meta__translation' in page:
-            raise ValueError(f"{name}: an unpublished HTML peer is advertised as a translation")
+        if canonicals != [f"https://en.example.org/site/docs/{name}/"] or alternates or 'td-page-meta__translation' in page:
+            raise ValueError(f"{name}: non-canonical v1 page failed to consolidate to v2 or leaked alternates")
         actions = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["actions"]
         options = next(a["options"] for a in actions if a["id"] == "switch_language")
         if options[1]["url"] != "https://zh.example.org/manual/v1/":
@@ -1211,16 +1250,23 @@ def check_published_translations(temp: Path, hugo: str) -> None:
     zh = ElementTree.parse(published / "sitemap.xml")
     prefix = "https://zh.example.org/manual/v1/docs/"
     urls = {u.findtext("s:loc", namespaces=ns): u for u in zh.findall("s:url", ns)}
-    if prefix + "link/" in urls or prefix + "reader/" in urls or prefix + "raw/index.md" not in urls:
-        raise ValueError("sitemap: list published URLs and honour the page-level opt-out")
-    guide = urls[prefix + slug + "/"]
-    if (guide.findtext("s:priority", namespaces=ns) != "0" or guide.findtext("s:changefreq", namespaces=ns) != "weekly"
-            or not guide.findtext("s:lastmod", namespaces=ns).startswith("2024-06-01")):
+    if (prefix + "link/" in urls or prefix + "reader/" in urls or prefix + slug + "/" in urls
+            or prefix + "raw/index.md" not in urls or prefix + "v1only/" not in urls):
+        raise ValueError("sitemap: list self-canonical published URLs and honour opt-outs and version canonicals")
+    v1only_node = urls[prefix + "v1only/"]
+    if (v1only_node.findtext("s:priority", namespaces=ns) != "0" or v1only_node.findtext("s:changefreq", namespaces=ns) != "weekly"
+            or not v1only_node.findtext("s:lastmod", namespaces=ns).startswith("2024-06-01")):
         raise ValueError("sitemap: preserve Hugo's priority, change frequency and last modification")
+    zh_v2 = ElementTree.parse(public / "zh/sitemap.xml")
+    v2_urls = {u.findtext("s:loc", namespaces=ns): u for u in zh_v2.findall("s:url", ns)}
+    if "https://zh.example.org/manual/docs/" + slug + "/" not in v2_urls:
+        raise ValueError("v2 sitemap: missing canonical current-edition guide")
     en = ElementTree.parse(public / "en/v1/sitemap.xml")
-    alternates = {tag.attrib["href"] for tag in en.findall(".//x:link", ns)}
-    if prefix + slug + "/" not in alternates or any(prefix + p in alternates for p in ("link/", "raw/index.md", "reader/")):
-        raise ValueError("sitemap: alternate languages must lead to published, indexable HTML")
+    alternates = {(tag.attrib["hreflang"], tag.attrib["href"]) for tag in en.findall(".//x:link", ns)}
+    if (("zh", prefix + "v1only/") not in alternates
+            or ("x-default", "https://en.example.org/site/v1/docs/v1only/") not in alternates
+            or any(href in {h for _, h in alternates} for href in (prefix + "link/", prefix + "raw/index.md", prefix + "reader/", prefix + "v1link/", prefix + slug + "/"))):
+        raise ValueError("sitemap: alternate languages must lead only to self-canonical, indexable HTML")
 
     # The Chinese edition still has HTML articles when its home publishes only Markdown.
     (site / "archive/_index.zh.md").write_text("---\ntitle: Archive\noutputs: [markdown]\n---\n")
@@ -1397,10 +1443,19 @@ module:
         if links != [f"{host}/manual/{edition}/{taxonomy}/{term}/" for term in terms]:
             raise ValueError(f"{edition}/{taxonomy}: unexpected term feed order or membership: {links}")
     sitemap = ElementTree.parse(public / "v1/sitemap.xml")
-    terms = [e.text for e in sitemap.findall("{*}url/{*}loc") if "/tags/" in e.text or "/series/" in e.text]
-    indexed = ("tags/", "tags/shared/", "tags/alpha/", "tags/unused/", "series/", "series/course/")
-    if sorted(terms) != sorted(host + v1 + path for path in indexed):
-        raise ValueError(f"v1 sitemap must list each indexable local term once: {terms}")
+    v1_locs = {e.text for e in sitemap.findall("{*}url/{*}loc")}
+    terms = [loc for loc in v1_locs if "/tags/" in loc or "/series/" in loc]
+    if terms:
+        raise ValueError(f"v1 sitemap must omit terms that canonicalize to v2: {terms}")
+    for path in ("docs/appendix/index.md", "book/kept/chapter/", "blog/notes/older/", "blog/newer/", "releases/v1.10.0/"):
+        if host + v1 + path not in v1_locs:
+            raise ValueError(f"v1 sitemap lost self-canonical v1 page {path}")
+    v2_sitemap = ElementTree.parse(public / "v2/sitemap.xml")
+    v2_terms = [e.text for e in v2_sitemap.findall("{*}url/{*}loc") if "/tags/" in e.text or "/series/" in e.text]
+    v2_indexed = ("tags/", "tags/shared/", "tags/lent/", "tags/zulu/", "tags/unlisted/",
+                  "tags/address/", "tags/unused/", "series/")
+    if sorted(v2_terms) != sorted(host + v2 + path for path in v2_indexed):
+        raise ValueError(f"v2 sitemap must list each indexable local term once: {v2_terms}")
     for path in ("tags/alpha", "tags/zulu", "tags/nearby", "tags/unlisted", "series/course"):
         if not (public / "v1" / path / "index.html").is_file():
             raise ValueError(f"expected the local term to be published at v1/{path}")
@@ -2109,16 +2164,35 @@ def check_prefixed_output(temp: Path, hugo: str) -> None:
 
 def check_multihost(public: Path, hosts: dict[str, str]) -> None:
     for lang, base in hosts.items():
+        latest_links = (public / lang / "docs/links/index.html").read_text()
+        latest_tags = PageLinks()
+        latest_tags.feed(latest_links)
+        latest_alternates = {a["hreflang"]: a["href"] for tag, a in latest_tags.tags if tag == "link" and "hreflang" in a}
+        expected_latest = {code: urljoin(host, "docs/links/") for code, host in hosts.items()}
+        expected_latest["x-default"] = urljoin(hosts["en"], "docs/links/")
+        if latest_alternates != expected_latest:
+            raise ValueError(f"{lang}: multihost latest hreflang {latest_alternates}")
+
+        retired_source = (public / lang / "v3.2/docs/retired/index.html").read_text()
+        retired_tags = PageLinks()
+        retired_tags.feed(retired_source)
+        retired_alternates = {a["hreflang"]: a["href"] for tag, a in retired_tags.tags if tag == "link" and "hreflang" in a}
+        expected_retired = {code: urljoin(host, "v3.2/docs/retired/") for code, host in hosts.items()}
+        expected_retired["x-default"] = urljoin(hosts["en"], "v3.2/docs/retired/")
+        if retired_alternates != expected_retired:
+            raise ValueError(f"{lang}: multihost retired hreflang {retired_alternates}")
+
         folder = public / lang / "v4.1"
         source = (folder / "docs/links/index.html").read_text()
         markdown = (folder / "docs/links/index.md").read_text()
         prefix = urlsplit(base).path + "v4.1/"
         tags = PageLinks()
         tags.feed(source)
+        canonicals = [a["href"] for tag, a in tags.tags if tag == "link" and a.get("rel") == "canonical"]
         alternates = {a["hreflang"]: a["href"] for tag, a in tags.tags if tag == "link" and "hreflang" in a}
         expected = {code: urljoin(host, "v4.1/docs/links/") for code, host in hosts.items()}
-        if alternates != expected:
-            raise ValueError(f"{lang}: multihost hreflang {alternates}")
+        if canonicals != [urljoin(base, "docs/links/")] or alternates:
+            raise ValueError(f"{lang}: multihost v4.1 canonical/hreflang {canonicals} / {alternates}")
         if not any(a.get("data-td-index-src", "").startswith(urlsplit(base).path + f"offline-search-index.v4.1.{lang}.")
                    for _, a in tags.tags):
             raise ValueError(f"{lang}: multihost search index")
@@ -2133,6 +2207,72 @@ def check_multihost(public: Path, hosts: dict[str, str]) -> None:
         for label, href in links.items():
             if not re.search(r'href="' + re.escape(href) + r'"[^>]*>' + label + r'</a>', source) or f"[{label}]({href})" not in markdown:
                 raise ValueError(f"{lang}: multihost {label} link should be {href}")
+
+
+def check_version_canonical_fallbacks(temp: Path, hugo: str) -> None:
+    """Verify prerelease, intermediate-edition fallback, and version cascade noindex."""
+    site = temp / "canonical-fallbacks"
+    for layer in ("all", "rc-only", "v3-v2", "v1-noindex"):
+        (site / layer / "docs").mkdir(parents=True)
+    (site / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+title: Canonical fallbacks
+theme: oink
+defaultContentLanguage: en
+defaultContentVersion: v4
+versions:
+  v5rc: {weight: 1}
+  v4: {weight: 2}
+  v3: {weight: 3}
+  v2: {weight: 4}
+  v1: {weight: 5}
+cascade:
+  - target: {sites: {matrix: {versions: [v1]}}}
+    params: {noindex: true}
+module:
+  mounts:
+    - {source: all, target: content, sites: {matrix: {versions: [v5rc, v4, v3, v2, v1]}}}
+    - {source: rc-only, target: content, sites: {matrix: {versions: [v5rc]}}}
+    - {source: v3-v2, target: content, sites: {matrix: {versions: [v3, v2]}}}
+    - {source: v1-noindex, target: content, sites: {matrix: {versions: [v1]}}}
+""")
+    (site / "all/docs/shared.md").write_text("---\ntitle: Shared\n---\n")
+    (site / "rc-only/docs/upcoming.md").write_text("---\ntitle: Upcoming\n---\n")
+    (site / "v3-v2/docs/createlang.md").write_text("---\ntitle: Removed in v4\n---\n")
+    (site / "v1-noindex/docs/ancient.md").write_text("---\ntitle: Ancient\n---\n")
+    build_site(site, temp, hugo)
+    public = site / "public"
+    canonical_re = re.compile(r'<link rel="canonical" href="([^"]+)">')
+    robots_re = re.compile(r'<meta name="robots" content="([^"]+)">')
+    expected_canonicals = {
+        "docs/shared/index.html": "https://example.org/manual/docs/shared/",
+        "v5rc/docs/shared/index.html": "https://example.org/manual/docs/shared/",
+        "v3/docs/shared/index.html": "https://example.org/manual/docs/shared/",
+        "v2/docs/shared/index.html": "https://example.org/manual/docs/shared/",
+        # A noindex edition keeps self-canonical rather than mixing noindex with cross-page canonical.
+        "v1/docs/shared/index.html": "https://example.org/manual/v1/docs/shared/",
+        # A brand-new page in v5rc above defaultVersion stays self-canonical.
+        "v5rc/docs/upcoming/index.html": "https://example.org/manual/v5rc/docs/upcoming/",
+        # Removed in v4 (and absent in v5rc): v3 is self-canonical; v2 consolidates to v3 (never v5rc or home).
+        "v3/docs/createlang/index.html": "https://example.org/manual/v3/docs/createlang/",
+        "v2/docs/createlang/index.html": "https://example.org/manual/v3/docs/createlang/",
+        "v1/docs/ancient/index.html": "https://example.org/manual/v1/docs/ancient/",
+    }
+    for rel, wanted in expected_canonicals.items():
+        html = (public / rel).read_text()
+        found = canonical_re.findall(html)
+        if found != [wanted]:
+            raise ValueError(f"{rel}: expected canonical {wanted}, got {found}")
+    for rel in ("v1/docs/shared/index.html", "v1/docs/ancient/index.html"):
+        if robots_re.findall((public / rel).read_text()) != ["noindex, follow"]:
+            raise ValueError(f"{rel}: cascaded version noindex did not emit noindex, follow")
+    if ElementTree.parse(public / "v1/sitemap.xml").findall("{*}url/{*}loc"):
+        raise ValueError("v1/sitemap.xml should be empty when cascade sets noindex: true")
+    v3_locs = {e.text for e in ElementTree.parse(public / "v3/sitemap.xml").findall("{*}url/{*}loc")}
+    v2_locs = {e.text for e in ElementTree.parse(public / "v2/sitemap.xml").findall("{*}url/{*}loc")}
+    if "https://example.org/manual/v3/docs/createlang/" not in v3_locs or "https://example.org/manual/v3/docs/shared/" in v3_locs:
+        raise ValueError(f"v3/sitemap.xml should keep createlang and omit shared: {v3_locs}")
+    if "https://example.org/manual/v2/docs/createlang/" in v2_locs:
+        raise ValueError(f"v2/sitemap.xml should omit createlang canonicalized to v3: {v2_locs}")
 
 
 def role_path_errors(log: str) -> list[str]:
@@ -2232,6 +2372,7 @@ def main() -> int:
             check_sparse_role_routes(temp, args.hugo)
             check_complement_collections(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
+            check_version_canonical_fallbacks(temp, args.hugo)
 
             # The Markdown home still locates this version and its aliases.
             status, log, public = build("no-home", base, "outputs:\n  home: [markdown, LLMS]\n")

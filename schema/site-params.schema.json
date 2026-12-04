@@ -559,6 +559,11 @@
               "type": "string",
               "default": "technical"
             },
+            "noindex": {
+              "description": "Keep a page, a section cascade, or an entire standalone archive site out of search results and sitemap.xml while leaving links followable. Front matter `noindex: true` overrides it per page or cascade, and `noindex: false` opts one page back in beneath a cascade.",
+              "type": "boolean",
+              "default": false
+            },
             "role_menu": {
               "description": "Space switcher title. A blank value uses the localized ui_role string.",
               "type": "string",

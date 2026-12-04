@@ -218,6 +218,12 @@ params:
     #   public: { label: Docs, icon: fa-solid fa-book }
     #   spec: { label: Internal Specs, icon: fa-solid fa-lock, listed: false, index: false }
 
+    # Keep a page, a section cascade, or an entire standalone archive site out
+    # of search results and sitemap.xml while leaving links followable. Front
+    # matter `noindex: true` overrides it per page or cascade, and
+    # `noindex: false` opts one page back in beneath a cascade.
+    noindex: false
+
     # Space switcher title. A blank value uses the localized ui_role string.
     role_menu: ''
     shell_types: [docs, book, blog, swagger, expo]

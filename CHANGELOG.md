@@ -10,6 +10,29 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **Version-aware SEO indexing, `hreflang="x-default"`, and Schema.org JSON-LD.**
+  `seo/state.html` unifies indexing decisions across `<meta name="robots">`,
+  `<link rel="canonical">`, `hreflang`, and `sitemap.xml`:
+  - Native non-default versions consolidate `<link rel="canonical">` to the
+    same-role, same-language, same-origin indexable HTML counterpart in
+    `role.defaultVersion` (falling back to the newest intermediate indexable
+    version when removed from the default release, or keeping self-canonical
+    when no newer release carries the page — never falling back to home), and
+    omit non-self-canonical pages from `sitemap.xml` and `hreflang`.
+  - `params.ui.noindex` (and front matter / `cascade` `noindex`) emits
+    `noindex, follow` in production HTML, preserves self-canonical URLs, and
+    excludes pages from `sitemap.xml` and `hreflang` while keeping reader
+    language switchers intact (`noindex: false` opts a child page back in).
+  - Pages with two or more indexable, self-canonical HTML translations emit
+    `hreflang="x-default"` in both `<head>` and `sitemap.xml`, preferring the
+    role's default language (including `/en/…` under
+    `defaultContentLanguageInSubdir: true`) or the first available translation
+    in Hugo language order.
+  - `layouts/_partials/schema.html` replaces legacy `itemscope`/`itemprop`
+    microdata with a single `<script type="application/ld+json">` `@graph`
+    (`WebSite`, `TechArticle`, `BlogPosting`, `ProfilePage`, `CollectionPage`,
+    `WebPage`, and multi-item `BreadcrumbList`) on interactive HTML pages only.
+
 - **Multi-forge repository actions and commit provenance.** Page actions (edit,
   history, create child page, docs issue, project issue), the navbar repository
   control, Command Palette `open_github`, and last-modified commit links now

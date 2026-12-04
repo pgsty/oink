@@ -1,0 +1,57 @@
+{{- /* Cached per-page SEO facts shared by head, seo-alternates, schema, and sitemap. */ -}}
+{{- $page := . -}}
+{{- $site := $page.Site -}}
+{{- $policy := partialCached "seo/page-indexable.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
+{{- $canonical := partialCached "seo/page-canonical.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $html := partial "content/published-html.html" $page -}}
+{{- $alternates := slice -}}
+{{- $xDefault := "" -}}
+{{- if and $html $policy.indexable $canonical.self -}}
+  {{- $byLang := dict -}}
+  {{- range $peer := $page.AllTranslations -}}
+    {{- if or (ne $peer.Site.Role.Name $site.Role.Name) (ne $peer.Site.Version.Name $site.Version.Name) }}{{ continue }}{{ end -}}
+    {{- $peerHTML := partial "content/published-html.html" $peer -}}
+    {{- if not $peerHTML }}{{ continue }}{{ end -}}
+    {{- $peerPolicy := partialCached "seo/page-indexable.html" $peer $peer.Site.BaseURL $peer.Site.Version.Name $peer.Site.Role.Name $peer.Site.Language.Lang $peer.RelPermalink $peer.Path -}}
+    {{- if not $peerPolicy.indexable }}{{ continue }}{{ end -}}
+    {{- $peerCanonical := partialCached "seo/page-canonical.html" $peer $peer.Site.BaseURL $peer.Site.Version.Name $peer.Site.Role.Name $peer.Site.Language.Lang $peer.RelPermalink $peer.Path -}}
+    {{- if not $peerCanonical.self }}{{ continue }}{{ end -}}
+    {{- $byLang = merge $byLang (dict $peer.Language.Lang (dict "page" $peer "html" $peerHTML)) -}}
+  {{- end -}}
+  {{- range $peerSite := partialCached "content/site-peers.html" (dict "site" $site "dimension" "language") $site.Language.Lang $site.Version.Name $site.Role.Name "language" -}}
+    {{- with index $byLang $peerSite.Language.Lang -}}
+      {{- $tag := $peerSite.Language.Locale | default $peerSite.Language.Lang | replaceRE "_" "-" -}}
+      {{- $alternates = $alternates | append (dict
+        "lang" $peerSite.Language.Lang
+        "active" (eq $peerSite.Language.Lang $page.Language.Lang)
+        "code" $tag
+        "locale" (replace $tag "-" "_")
+        "permalink" .html.Permalink
+        "sitemapDisable" (.page.Sitemap.Disable | default false)
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt (len $alternates) 1 -}}
+    {{- range $alternates -}}
+      {{- if eq .lang $roleDesc.defaultLanguage -}}
+        {{- $xDefault = .permalink -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $xDefault -}}
+      {{- $xDefault = (index $alternates 0).permalink -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict
+  "indexable" $policy.indexable
+  "noindex" $policy.noindex
+  "hardBlock" $policy.hardBlock
+  "canonical" $canonical.url
+  "canonicalSelf" $canonical.self
+  "defaultLanguage" $roleDesc.defaultLanguage
+  "alternates" $alternates
+  "xDefault" $xDefault
+) -}}

@@ -119,6 +119,7 @@ PAGE_OVERRIDES = {
     "blog_index_toggle": "ui.blog_index_toggle",
     "theme_color": "ui.theme_color",
     "theme_color_dark": "ui.theme_color_dark",
+    "noindex": "ui.noindex",
 }
 
 # Old page keys that must never be read again.
@@ -181,9 +182,10 @@ ACCEPTED_SITE_CASES = [
     "repo:\n  url: https://git.corp.example/team/docs\n  project_url: https://github.com/acme/project\n  platform: gitlab\n  branch: release/1.8\n  subdir: website\n  path_base:\n    from: '^content/docs/'\n    to: 'docs/'\n  label: Internal GitLab\n  urls:\n    create_child: false\n    edit: '{repo}/-/edit/{branch}/{path}'",
     "repo:\n  url: https://bitbucket.org/acme/docs\n  platform: custom\n  branch: main\n  urls:\n    edit: '{repo}/src/{branch}/{path}?mode=edit'\n    history: '{repo}/history-node/{branch}/{path}'\n    commit: '{repo}/commits/{hash}'",
     "github_repo: https://gitlab.com/acme/docs\ngithub_branch: main",
+    "ui:\n  noindex: true",
 ]
 ACCEPTED_PAGE_CASES = [
-    "image_zoom: true\nreading_time: false\nannotation: false\npage_context_menu: false\nreading_width: wide\ntranslation_notice: false\nscroll_spy: true",
+    "image_zoom: true\nreading_time: false\nannotation: false\npage_context_menu: false\nreading_width: wide\ntranslation_notice: false\nscroll_spy: true\nnoindex: true",
     "page_context_menu:\n  enable: true\n  assistant_links: false\nsection_index: cards\nsidebar_menu_compact: false\nkeyboard_nav: false\nrich_copy: false\nbreadcrumb: false\nmanual_link: https://example.org/\nmanual_link_title: Example",
     "body_class: product-td-no-left-sidebar-preview",
     "blog_index: cards\nblog_index_columns: 4",
@@ -326,10 +328,12 @@ INVALID_SITE_CASES = [
     ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: '/relative/{path}'", "params.repo.urls.edit must be an http:// or https:// URL template"),
     ("github_repo: 'javascript:alert(1)'", 'unsupported URL scheme "javascript"'),
     ("github_repo: [a]", "params.github_repo must be a string"),
+    ("ui:\n  noindex: definitely", "params.ui.noindex must be true or false"),
 ]
 
 INVALID_PAGE_CASES = [
     ("comments: definitely", "front matter comments must be a boolean"),
+    ("noindex: definitely", "params.ui.noindex must be true or false"),
     ("share: [wechat]", 'invalid params.ui.share entry "wechat"'),
     # A CSS-injection attempt is dropped whole, never repaired.
     ("theme_color: 'red;}body{background:red'", "is not a #rgb or #rrggbb hex color"),

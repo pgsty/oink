@@ -1,0 +1,37 @@
+{{- /* Effective SEO state for the active render pass (including pagination and Print). */ -}}
+{{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $base := partialCached "seo/page-state.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang .RelPermalink .Path -}}
+{{- $canonical := $base.canonical -}}
+{{- $canonicalSelf := $base.canonicalSelf -}}
+{{- $alternates := $base.alternates -}}
+{{- $xDefault := $base.xDefault -}}
+{{- if ne $outputFormat "html" -}}
+  {{- $canonicalSelf = false -}}
+  {{- $alternates = slice -}}
+  {{- $xDefault = "" -}}
+{{- else if .Store.Get "tdBlogPaginated" -}}
+  {{- if gt .Paginator.PageNumber 1 -}}
+    {{- $canonical = .Paginator.URL | absURL -}}
+    {{- $canonicalSelf = true -}}
+    {{- $alternates = slice -}}
+    {{- $xDefault = "" -}}
+  {{- else if $canonicalSelf -}}
+    {{- $canonical = .Paginator.URL | absURL -}}
+  {{- end -}}
+{{- end -}}
+{{- $robots := "index, follow" -}}
+{{- if or (not hugo.IsProduction) (ne $outputFormat "html") $base.hardBlock -}}
+  {{- $robots = "noindex, nofollow" -}}
+{{- else if $base.noindex -}}
+  {{- $robots = "noindex, follow" -}}
+{{- end -}}
+{{- return (dict
+  "indexable" $base.indexable
+  "noindex" $base.noindex
+  "hardBlock" $base.hardBlock
+  "robots" $robots
+  "canonical" $canonical
+  "canonicalSelf" $canonicalSelf
+  "alternates" $alternates
+  "xDefault" $xDefault
+) -}}

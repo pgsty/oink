@@ -1,18 +1,5 @@
-{{- /* Site-level repository configuration, cached per site/language/edition so
-     validation warnings fire once per build instead of once per page. */ -}}
-{{- $p := . -}}
-{{- $inputs := dict
-  "hasRepo" (isset $p.Site.Params "repo")
-  "repo" (index $p.Site.Params "repo")
-  "hasGithubRepo" (isset $p.Site.Params "github_repo")
-  "githubRepo" (index $p.Site.Params "github_repo")
-  "hasGithubProjectRepo" (isset $p.Site.Params "github_project_repo")
-  "githubProjectRepo" (index $p.Site.Params "github_project_repo")
-  "hasGithubBranch" (isset $p.Site.Params "github_branch")
-  "githubBranch" (index $p.Site.Params "github_branch")
-  "hasGithubSubdir" (isset $p.Site.Params "github_subdir")
-  "githubSubdir" (index $p.Site.Params "github_subdir")
-  "hasPathBaseLegacy" (isset $p.Site.Params "path_base_for_github_subdir")
-  "pathBaseLegacy" (index $p.Site.Params "path_base_for_github_subdir")
--}}
-{{- return (partial "actions/repo-resolve.html" (dict "isPage" false "inputs" $inputs)) -}}
+{{- /* Keep the site read points explicit for the generated configuration schema. */ -}}
+{{- $params := dict "repo" .Site.Params.repo "github_repo" .Site.Params.github_repo
+    "github_project_repo" .Site.Params.github_project_repo "github_branch" .Site.Params.github_branch
+    "github_subdir" .Site.Params.github_subdir "path_base_for_github_subdir" .Site.Params.path_base_for_github_subdir -}}
+{{- return (partial "actions/repo-resolve.html" (dict "params" $params "where" "site configuration")) -}}

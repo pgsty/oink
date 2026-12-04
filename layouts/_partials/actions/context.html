@@ -89,16 +89,18 @@
     ) -}}
   {{- end -}}
 {{- end -}}
-{{- $shellConfig := partialCached "shell/config.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
-{{- $projectRepo := $shellConfig.projectRepo | default "" -}}
-{{- $repoTitle := $shellConfig.projectRepoLabel | default "GitHub" -}}
-{{- $repoIcon := $shellConfig.projectRepoIcon | default "fa-brands fa-github" -}}
+{{- $display := $urls.display -}}
+{{- $projectRepo := $display.url | default "" -}}
+{{- $repoTitle := $display.label | default "GitHub" -}}
+{{- $repoIcon := $display.icon | default "fa-brands fa-github" -}}
 {{- $docsKeyword := $urls.docsKeyword | default "github" -}}
-{{- $projectKeyword := $urls.projectKeyword | default "github" -}}
+{{- $projectKeyword := $urls.projectKeyword | default $docsKeyword -}}
 {{- $repoKeywords := slice $repoTitle "repository" "source" -}}
-{{- if and $shellConfig.projectRepoPlatform (ne $shellConfig.projectRepoPlatform "custom") (ne (lower $repoTitle) $shellConfig.projectRepoPlatform) -}}
-  {{- $repoKeywords = $repoKeywords | append $shellConfig.projectRepoPlatform -}}
+{{- with $display.platform -}}
+  {{- $keyword := cond (eq . "custom") "git" . -}}
+  {{- if ne (lower $repoTitle) $keyword }}{{ $repoKeywords = $repoKeywords | append $keyword }}{{ end -}}
 {{- end -}}
+{{- with index (dict "codeberg.org" "codeberg" "jihulab.com" "jihulab") ($display.hostname | default "") }}{{ $repoKeywords = $repoKeywords | append . }}{{ end -}}
 {{- $pageOnly := dict "page" $pagePlacement "palette" true -}}
 {{- $assistantPlacements := dict
   "page" (and $pagePlacement $assistantLinks)

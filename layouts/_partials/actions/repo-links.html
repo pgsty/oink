@@ -1,0 +1,94 @@
+{{- /* Build only routes that the platform supports and whose inputs exist. */ -}}
+{{- $p := .page -}}
+{{- $cfg := .config -}}
+{{- $commitRepo := .commitRepo | default dict -}}
+{{- $hash := .hash | default "" -}}
+{{- $docs := $cfg.docs -}}
+{{- $product := $cfg.product -}}
+{{- $repo := $docs.url | default "" -}}
+{{- $platform := $docs.platform | default "" -}}
+{{- $branch := $cfg.branch | default "" -}}
+{{- $path := "" -}}
+{{- $dir := "" -}}
+{{- $branchPath := "" -}}
+{{- $branchDir := "" -}}
+{{- if and $repo $p.File $branch (eq (printf "%T" $cfg.subdir) "string") (ne (printf "%T" $cfg.pathBase) "bool") -}}
+  {{- with partial "actions/source-path.html" (dict "filename" $p.File.Filename "workingDir" hugo.WorkingDir "pathBase" $cfg.pathBase "legacy" $docs.legacy) -}}
+    {{- $path = path.Join $cfg.subdir . -}}
+    {{- $dir = path.Dir $path -}}
+    {{- if eq $dir "." }}{{ $dir = "" }}{{ end -}}
+    {{- $branchPath = print $branch "/" $path -}}
+    {{- $branchDir = cond (ne $dir "") (print $branch "/" $dir) $branch -}}
+  {{- end -}}
+{{- end -}}
+{{- $stub := "" -}}
+{{- if and (not .historyOnly) $path (or (eq $platform "github") (index $cfg.urls "create_child")) -}}
+  {{- with resources.Get "stubs/new-page-template.md" }}{{ $stub = .Content }}{{ end -}}
+{{- end -}}
+{{- $values := dict "repo" $repo "project_repo" ($product.url | default "") "branch" $branch "path" $path "dir" $dir
+      "branch_path" $branchPath "branch_dir" $branchDir "title" $p.Title "filename" "change-me.md" "template" $stub "hash" $hash -}}
+{{- $branchEsc := replace (urls.PathEscape $branch) "%2F" "/" -}}
+{{- if in (slice "gitlab" "custom") $platform }}{{ $branchEsc = urls.PathEscape $branch }}{{ end -}}
+{{- $refFile := print $branchEsc "/" (replace (urls.PathEscape $path) "%2F" "/") -}}
+{{- $refDir := $branchEsc -}}
+{{- with $dir }}{{ $refDir = print $refDir "/" (replace (urls.PathEscape .) "%2F" "/") }}{{ end -}}
+{{- $pathValues := dict "branch" $branchEsc "branch_path" $refFile "branch_dir" $refDir -}}
+{{- /* Classic GitHub manifests contain printable source filenames literally.
+       Preserve their spelling only when no reserved URL delimiters need escaping. */ -}}
+{{- $classicPath := and $docs.legacy (eq $platform "github") (not (findRE `[\x00-\x1f\x7f%?#\\<>"{}]` $branchPath)) -}}
+{{- if $classicPath }}{{ $refFile = $branchPath }}{{ $refDir = $branchDir }}{{ end -}}
+{{- $edit := "edit" -}}{{- $history := "commits" -}}{{- $issues := "issues/new" -}}
+{{- if eq $platform "gitlab" -}}
+  {{- $edit = "-/edit" -}}{{- $history = "-/commits" -}}{{- $issues = "-/issues/new" -}}
+{{- else if in (slice "gitea" "forgejo") $platform -}}
+  {{- $edit = "_edit" -}}{{- $history = "commits/branch" -}}
+{{- end -}}
+{{- $ready := dict "edit" $path "history" $path "create_child" $path "create_issue" (and $p.File $repo)
+      "create_project_issue" $product.url "commit" (and $commitRepo.url $hash) -}}
+{{- if .historyOnly }}{{ $ready = dict "history" $path }}{{ end -}}
+{{- $links := dict "repoPath" $branchPath -}}
+{{- range $action, $available := $ready -}}
+  {{- if not $available }}{{ continue }}{{ end -}}
+  {{- $override := index $cfg.urls $action -}}
+  {{- $args := $values -}}
+  {{- if eq $action "commit" -}}
+    {{- $override = $.commitTemplate -}}
+    {{- $args = merge $values (dict "repo" $commitRepo.url) -}}
+  {{- end -}}
+  {{- if eq (printf "%T" $override) "bool" }}{{ continue }}{{ end -}}
+  {{- $url := "" -}}
+  {{- if $override -}}
+    {{- $url = partial "actions/repo-template.html" (dict "action" $action "template" $override "values" $args "pathValues" $pathValues "label" "repository action" "where" $p.Path) -}}
+  {{- else -}}
+    {{- if eq $action "create_project_issue" -}}
+      {{- if ne $product.platform "custom" -}}
+        {{- $url = print $product.url (cond (eq $product.platform "gitlab") "/-/issues/new" "/issues/new") -}}
+      {{- end -}}
+    {{- else if eq $action "commit" -}}
+      {{- if ne $commitRepo.platform "custom" -}}
+        {{- $url = print $commitRepo.url (cond (eq $commitRepo.platform "gitlab") "/-/commit/" "/commit/") $hash -}}
+      {{- end -}}
+    {{- else if ne $platform "custom" -}}
+      {{- if eq $action "edit" -}}
+        {{- $url = printf "%s/%s/%s" $repo $edit $refFile -}}
+      {{- else if eq $action "history" -}}
+        {{- $url = printf "%s/%s/%s" $repo $history $refFile -}}
+      {{- else if eq $action "create_issue" -}}
+        {{- $url = printf "%s/%s" $repo $issues -}}
+        {{- if ne $platform "gitee" }}{{ $url = print $url "?" (querify (cond (eq $platform "gitlab") "issue[title]" "title") $p.Title) }}{{ end -}}
+      {{- else if eq $platform "github" -}}
+        {{- $url = printf "%s/new/%s?%s" $repo $refDir (querify "filename" "change-me.md" "value" $stub) -}}
+      {{- else if in (slice "gitea" "forgejo") $platform -}}
+        {{- $url = printf "%s/_new/%s" $repo $refDir -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $url -}}
+      {{- /* Validate the wire spelling of legacy paths before returning their original display spelling. */ -}}
+      {{- $wire := cond $classicPath (replace . " " "%20") . -}}
+      {{- $checked := partial "content/url.html" (dict "value" $wire "kind" "web" "externalOnly" true "label" "repository action" "parameter" $action "position" $p.Path) -}}
+      {{- if not (and $checked.valid $checked.external) }}{{ $url = "" }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $links = merge $links (dict $action $url) -}}
+{{- end -}}
+{{- return $links -}}

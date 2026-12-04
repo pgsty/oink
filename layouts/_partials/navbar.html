@@ -1,4 +1,5 @@
 {{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $repo := (partialCached "actions/repo-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path).display -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
@@ -15,7 +16,7 @@
 {{- /* The navbar owns this drawer even when the site replaces the main
        Landing renderer with its own homepage template. */ -}}
 {{- if $landingSurface }}{{ .Page.Store.Set "hasLanding" true }}{{ end -}}
-{{- $githubStars := partial "landing/github-stars.html" . -}}
+{{- $githubStars := and (eq $repo.platform "github") (eq (strings.TrimRight "/" $repo.url) (strings.TrimRight "/" $config.projectRepo)) (partial "landing/github-stars.html" .) -}}
 {{- $altSite := false -}}
 {{- if le (len $targets) 1 }}{{ $altSite = partial "landing/alt-site.html" . }}{{ end -}}
 {{- $autohide := partial "shell/navbar-autohide.html" . -}}
@@ -107,9 +108,9 @@
         {{- /* Style and color mode share one disclosure; it renders only when
              the site offers a choice (dark_mode.show_menu or preset_menu). */ -}}
         {{ partial "shell/appearance-menu.html" (dict "page" . "context" "navbar" "class" "td-nav-appearance" "trigger" "td-nav-util") }}
-        {{- with $config.projectRepo }}
-        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="{{ $config.projectRepoLabel }}" aria-label="{{ $config.projectRepoLabel }}">
-          {{- partialCached "shell/icon.html" $config.projectRepoIconKey $config.projectRepoIconKey -}}
+        {{- with $repo.url }}
+        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="{{ $repo.label }}" aria-label="{{ $repo.label }}">
+          {{- partialCached "shell/icon.html" $repo.iconKey $repo.iconKey -}}
           {{- with $githubStars }}<span class="td-nav-count" data-td-github-stars>{{ . }}</span>{{ end -}}
         </a>
         {{- end }}
@@ -159,8 +160,8 @@
     {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
       {{ partial "navbar-version-selector.html" (dict "page" $) }}
     {{- end }}
-    {{- with $config.projectRepo }}
-    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="{{ $config.projectRepoIcon }}" aria-hidden="true"></i><span>{{ $config.projectRepoLabel }}{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
+    {{- with $repo.url }}
+    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="{{ $repo.icon }}" aria-hidden="true"></i><span>{{ $repo.label }}{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
     {{- end }}
     {{ partial "shell/appearance-menu.html" (dict "page" $ "context" "drawer" "class" "td-site-drawer__appearance" "trigger" "td-site-nav__menu-link td-site-nav__menu-link--button" "label" (T "ui_appearance")) }}
   </nav>

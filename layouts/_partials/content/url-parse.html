@@ -33,7 +33,11 @@
 {{- if $ok -}}
   {{- $parsedResult := try (urls.Parse $raw) -}}
   {{- if $parsedResult.Err -}}
-    {{- warnf "%s: invalid %s %q at %s: %s; dropping it" $label $parameter $raw $position $parsedResult.Err -}}
+    {{- if .externalOnly -}}
+      {{- warnf "%s: invalid %s at %s; dropping it" $label $parameter $position -}}
+    {{- else -}}
+      {{- warnf "%s: invalid %s %q at %s: %s; dropping it" $label $parameter $raw $position $parsedResult.Err -}}
+    {{- end -}}
     {{- $ok = false -}}
   {{- else -}}
     {{- $parsed = $parsedResult.Value -}}
@@ -42,6 +46,15 @@
     {{- $allowed := cond (in (slice "image" "media" "web") $kind) (slice "http" "https") (slice "http" "https" "mailto") -}}
     {{- if and $scheme (not (in $allowed $scheme)) -}}
       {{- warnf "%s: unsupported %s scheme %q at %s; dropping it" $label $parameter $scheme $position -}}
+      {{- $ok = false -}}
+    {{- else if and .externalOnly (not (and (in (slice "http" "https") $scheme) $parsed.Hostname)) -}}
+      {{- warnf "%s must be an http:// or https:// URL with a hostname at %s; dropping it" $label $position -}}
+      {{- $ok = false -}}
+    {{- else if and .externalOnly (findRE `(^|/)\.\.?(/|$)|[\\\x00-\x1f\x7f]` $urlPath) -}}
+      {{- warnf "%s: %s contains an unsafe path segment at %s; dropping it" $label $parameter $position -}}
+      {{- $ok = false -}}
+    {{- else if and .externalOnly $parsed.User -}}
+      {{- warnf "%s must not embed credentials at %s; dropping it" $label $position -}}
       {{- $ok = false -}}
     {{- else if and (in (slice "http" "https") $scheme) (not $parsed.Host) -}}
       {{- warnf "%s: %s %q requires a host at %s; dropping it" $label $parameter $raw $position -}}

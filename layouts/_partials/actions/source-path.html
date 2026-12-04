@@ -10,7 +10,7 @@
 {{- $pathBase := .pathBase -}}
 {{- $pathRename := "" -}}
 {{- if reflect.IsMap $pathBase -}}
-  {{- $pathRename = $pathBase.to -}}
+  {{- $pathRename = $pathBase.to | default "" -}}
   {{- $pathBase = $pathBase.from -}}
 {{- end -}}
 {{- with $pathBase -}}
@@ -27,7 +27,12 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $sourcePath = strings.TrimSpace (replace $sourcePath `\` "/") -}}
+{{- if findRE `[\x00-\x1f\x7f]` $sourcePath -}}
+  {{- warnf "repository source path contains a control character; omitting path-based actions" -}}
+  {{- $mapped = false -}}
+{{- end -}}
+{{- $sourcePath = replace $sourcePath `\` "/" -}}
+{{- if .legacy }}{{ $sourcePath = strings.TrimSpace $sourcePath }}{{ end -}}
 {{- if $sourcePath }}{{ $sourcePath = path.Clean $sourcePath }}{{ end -}}
 {{- /* Matching a mapping is insufficient: its result must no longer name a
      builder path or escape the repository-relative source directory. */ -}}

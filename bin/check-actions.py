@@ -14,6 +14,7 @@ import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 from action_fixture import action_config, build_action_site, manifest_from
 from navigation_fixture import LANGUAGES, SITE_FIXTURE_PATH, config_text
@@ -152,6 +153,7 @@ def validate_source_paths(workspace: Path) -> None:
         ("windows-map", r"D:\shared\page.md", r"C:\site", {"from": "^D:/shared/", "to": "docs/"}, "docs/page.md"),
         ("unc-local", r"\\server\site\content\page.md", r"\\server\site", "", "content/page.md"),
         ("unc-external", r"\\server\shared\page.md", r"\\server\site", "", ""),
+        ("leading-space", "/shared/ two.md", "/site", "^/shared/", " two.md"),
         ("mapped-separators", "/shared/page.md", "/site", {"from": "^/shared/", "to": "docs\\"}, "docs/page.md"),
         ("clean-relative", "/shared/page.md", "/site", {"from": "^/shared/", "to": "docs/../content/"}, "content/page.md"),
     ]
@@ -614,14 +616,14 @@ def validate_multi_forge_actions(workspace: Path) -> None:
             },
         ),
         (
-            "gitlab-jihulab-legacy",
+            "gitlab-jihulab",
             {
-                "github_repo": "https://jihulab.com/acme/docs",
+                "repo": "https://jihulab.com/acme/docs",
                 "github_branch": "release/1.8",
             },
             {
-                "edit": "https://jihulab.com/acme/docs/-/edit/release/1.8/content/docs/guide/page.md",
-                "history": "https://jihulab.com/acme/docs/-/commits/release/1.8/content/docs/guide/page.md",
+                "edit": "https://jihulab.com/acme/docs/-/edit/release%2F1.8/content/docs/guide/page.md",
+                "history": "https://jihulab.com/acme/docs/-/commits/release%2F1.8/content/docs/guide/page.md",
                 "child": "",
                 "issue": "https://jihulab.com/acme/docs/-/issues/new?issue%5Btitle%5D=Hello+World",
                 "project_issue": "",
@@ -629,7 +631,7 @@ def validate_multi_forge_actions(workspace: Path) -> None:
                 "open_title": "GitLab",
                 "open_icon": "fa-brands fa-gitlab",
                 "nav_icon": "td-shell-icon--gitlab fa-brands fa-gitlab",
-                "spaced_edit": "https://jihulab.com/acme/docs/-/edit/release/1.8/content/docs/guide/my%20page.md",
+                "spaced_edit": "https://jihulab.com/acme/docs/-/edit/release%2F1.8/content/docs/guide/my%20page.md",
             },
         ),
         (
@@ -711,7 +713,7 @@ def validate_multi_forge_actions(workspace: Path) -> None:
                 "edit": "https://gitee.com/acme/docs/edit/master/content/docs/guide/page.md",
                 "history": "https://gitee.com/acme/docs/commits/master/content/docs/guide/page.md",
                 "child": "",
-                "issue": "https://gitee.com/acme/docs/issues/new?issue%5Btitle%5D=Hello+World",
+                "issue": "https://gitee.com/acme/docs/issues/new",
                 "project_issue": "https://gitee.com/acme/app/issues/new",
                 "open_url": "https://gitee.com/acme/app",
                 "open_title": "Gitee",
@@ -827,6 +829,69 @@ def validate_multi_forge_actions(workspace: Path) -> None:
         require(spaced_actions["edit_page"]["url"] == expected["spaced_edit"],
                 f"{name} did not percent-encode spaced filename: {spaced_actions['edit_page']['url']}")
 
+    legacy, log = build_site("legacy-enterprise", {
+        **base_config, "params": {"github_repo": "https://git.corp.example/team/docs/", "github_branch": "fix]42",
+                                  "ui": {"github_stars": 321}},
+    }, {**docs_pages, "docs/字 样.md": "---\ntitle: Legacy file\nslug: legacy-file\n---\n",
+        "docs/other.md": "---\ntitle: Other\nrepo: https://github.com/other/docs\n---\n",
+        "docs/switch.md": "---\ntitle: Alias\ngithub_repo: https://gitlab.com/alias/docs\n---\n"})
+    require(not theme_warnings(log), f"legacy settings warned:\n{log}")
+
+    def page_actions(public: Path, slug: str) -> dict:
+        return map_by_id(manifest_from((public / "docs" / slug / "index.html").read_text())["actions"])
+
+    legacy_file = page_actions(legacy, "legacy-file")
+    require(legacy_file["edit_page"]["url"] == "https://git.corp.example/team/docs//edit/fix]42/content/docs/字 样.md"
+            and legacy_file["open_github"]["url"] == "https://git.corp.example/team/docs/",
+            "legacy GitHub URL or source filename changed in the manifest")
+    require("data-td-github-stars" in (legacy / "docs/legacy-file/index.html").read_text()
+            and "data-td-github-stars" not in (legacy / "docs/other/index.html").read_text(),
+            "the site's star count appeared on a different GitHub repository")
+    alias = page_actions(legacy, "switch")
+    require(alias["edit_page"]["url"] == "https://gitlab.com/alias/docs/edit/fix]42/content/docs/switch.md"
+            and alias["open_github"]["url"] == legacy_file["open_github"]["url"],
+            "a legacy page override changed GitHub routing or the site repository button")
+
+    # Test substitutions with real filenames and titles, including an empty root directory.
+    templates = {
+        "url": "https://git.corp.example/team/docs", "platform": "gitlab",
+        "project_url": "https://git.corp.example/team/app", "path_base": "^content/docs/", "branch": "release/1.8",
+        "urls": {"edit": "{repo}/editor?file={path}&dir={dir}&title={title}",
+                 "history": "{repo}/tickets/{branch}/{title}", "create_child": False},
+    }
+    pages = {
+        "docs/A+B & C.md": "---\ntitle: 'A B {repo}'\nslug: query\n---\n",
+        "docs/remote.md": "---\ntitle: Copy\nrepo: https://codeberg.org/other/book\n---\n",
+        "docs/braces.md": "---\ntitle: Plain\nrepo: 'https://git.corp.example/team/{title}'\n---\n",
+        "docs/unmapped.md": ("---\ntitle: Unmapped\nrepo:\n  path_base: {from: '^.*$', to: ''}\n"
+                             "  urls: {edit: 'https://git.corp.example/edit'}\n---\n"),
+        "docs/no-repos.md": ("---\ntitle: No repositories\nrepo:\n  url: ''\n  project_url: ''\n"
+                             "  urls: {create_issue: 'https://example.org/docs', create_project_issue: 'https://example.org/product'}\n---\n"),
+        "docs/reset.md": "---\ntitle: Reset\nrepo:\n  urls:\n    edit: ''\n---\n",
+    }
+    custom, log = build_site("route-inheritance", {**base_config, "params": {"repo": templates}}, pages)
+    require(not theme_warnings(log), f"template inheritance warned:\n{log}")
+    actions = page_actions(custom, "query")
+    query = parse_qs(urlsplit(actions["edit_page"]["url"]).query, keep_blank_values=True)
+    require(query == {"file": ["A+B & C.md"], "dir": [""], "title": ["A B {repo}"]}
+            and actions["view_history"]["url"].endswith("/tickets/release%2F1.8/A%20B%20%7Brepo%7D"),
+            f"template values were split, re-expanded or escaped in the wrong context: {query}")
+    remote = page_actions(custom, "remote")
+    require(remote["edit_page"]["url"] == "https://codeberg.org/other/book/_edit/release/1.8/remote.md"
+            and remote["create_child_page"]["available"] is False
+            and remote["create_project_issue"]["url"] == "https://git.corp.example/team/app/-/issues/new",
+            "moving the content repository reused a stale template, enabled a disabled action or lost the product platform")
+    require(page_actions(custom, "reset")["edit_page"]["url"].endswith("/-/edit/release%2F1.8/reset.md"),
+            "a blank page route did not restore the platform default")
+
+    require(page_actions(custom, "braces")["edit_page"]["url"].startswith("https://git.corp.example/team/%7Btitle%7D/editor?"),
+            "a literal in the base repository URL was re-expanded as a template")
+    require(not page_actions(custom, "unmapped")["edit_page"]["available"],
+            "a fixed editor URL bypassed source-path requirements")
+    no_repos = page_actions(custom, "no-repos")
+    require(not any(no_repos[action]["available"] for action in ("create_issue", "create_project_issue", "open_github")),
+            "clearing repository URLs left a fixed issue or home action available")
+
     # 2. Opt-outs (repo.urls.create_child: false, front matter repo: false,
     #    and cross-host cascade switching platform cleanly)
     opt_pages = {
@@ -857,9 +922,11 @@ def validate_multi_forge_actions(workspace: Path) -> None:
     require(not theme_warnings(log), f"opt-out/cascade site warned:\n{log}")
     opt_out_html = (public / "docs/opt-out/index.html").read_text(encoding="utf-8")
     opt_out_actions = map_by_id(manifest_from(opt_out_html)["actions"])
-    for action_id in ("edit_page", "view_history", "create_child_page", "create_issue", "create_project_issue"):
+    for action_id in ("edit_page", "view_history", "create_child_page", "create_issue", "create_project_issue", "open_github"):
         require(opt_out_actions[action_id]["available"] is False and opt_out_actions[action_id]["url"] == "",
                 f"repo: false leaked {action_id}: {opt_out_actions[action_id]}")
+    require('class="td-nav-github"' not in opt_out_html and 'class="td-site-nav__menu-link" href="https://git.corp.example' not in opt_out_html,
+            "repo: false left the desktop or mobile repository button visible")
     upstream_html = (public / "docs/upstream/item/index.html").read_text(encoding="utf-8")
     upstream_actions = map_by_id(manifest_from(upstream_html)["actions"])
     require(
@@ -981,8 +1048,8 @@ def validate_multi_forge_actions(workspace: Path) -> None:
         f"v2 multi-version URLs wrong: {v2_actions['edit_page']['url']} | {v2_actions['view_history']['url']}",
     )
     require(
-        v1_actions["edit_page"]["url"] == "https://git.corp.example/acme/docs/-/edit/release/1.x/legacy-docs/docs/install.md"
-        and v1_actions["view_history"]["url"] == "https://git.corp.example/acme/docs/-/commits/release/1.x/legacy-docs/docs/install.md"
+        v1_actions["edit_page"]["url"] == "https://git.corp.example/acme/docs/-/edit/release%2F1.x/legacy-docs/docs/install.md"
+        and v1_actions["view_history"]["url"] == "https://git.corp.example/acme/docs/-/commits/release%2F1.x/legacy-docs/docs/install.md"
         and v1_actions["create_child_page"]["available"] is False,
         f"v1 multi-version URLs wrong: {v1_actions['edit_page']['url']} | {v1_actions['view_history']['url']}",
     )

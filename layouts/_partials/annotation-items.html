@@ -131,7 +131,7 @@
   {{- $key := "post_upstream" -}}
   {{- if $modified -}}
     {{- $key = "post_upstream_adapted_plain" -}}
-    {{- with (partialCached "actions/page-urls.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path $page.RelPermalink ($page.Store.Get "tdOutputFormat" | default "html")).history -}}
+    {{- with (partialCached "actions/page-urls.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path $page.RelPermalink ($page.Store.Get "tdOutputFormat" | default "html")).downstreamHistory -}}
       {{- $key = "post_upstream_adapted" -}}
       {{- $context = merge $context (dict "history" (printf `<a data-proofer-ignore href="%s" target="_blank" rel="noopener">%s</a>` (. | htmlEscape) (T "post_upstream_history"))) -}}
     {{- end -}}

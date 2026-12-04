@@ -165,7 +165,28 @@
       "description": "Front matter key read by the theme's templates."
     },
     "path_base_for_github_subdir": {
-      "description": "Front matter key read by the theme's templates."
+      "description": "Front matter key read by the theme's templates.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "to": {
+              "type": "string"
+            }
+          }
+        }
+      ]
     },
     "reading_time": {
       "description": "Reading time in the article header. Front matter `reading_time: false` hides it for one page."
@@ -177,7 +198,165 @@
       "description": "Front matter key read by the theme's templates."
     },
     "repo": {
-      "description": "Repository links for page actions, navbar, and last-modified commit provenance. Legacy github_repo / github_project_repo / github_branch / github_subdir / path_base_for_github_subdir keys remain supported and act as fallbacks when the matching field here is blank."
+      "description": "Page repository URL or field overrides. Set false to hide repository links on this page.",
+      "anyOf": [
+        {
+          "const": false
+        },
+        {
+          "type": [
+            "string",
+            "object"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "default": ""
+            },
+            "project_url": {
+              "type": "string",
+              "default": ""
+            },
+            "platform": {
+              "type": "string",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "github",
+                "gitlab",
+                "gitea",
+                "forgejo",
+                "gitee",
+                "gitcode",
+                "custom"
+              ]
+            },
+            "project_platform": {
+              "type": "string",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "github",
+                "gitlab",
+                "gitea",
+                "forgejo",
+                "gitee",
+                "gitcode",
+                "custom"
+              ]
+            },
+            "branch": {
+              "type": "string",
+              "default": ""
+            },
+            "subdir": {
+              "type": "string",
+              "default": ""
+            },
+            "path_base": {
+              "default": "",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            },
+            "label": {
+              "type": "string",
+              "default": ""
+            },
+            "urls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "edit": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "history": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_child": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_issue": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_project_issue": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "commit": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "rich_copy": {
       "description": "Typeset copy. A selection copied out of article prose leaves the page as clean rich text in the preset's print palette, instead of the browser's own markup, which carries the page canvas as a background on every block. Plain-text copies are unchanged. Set false to keep the browser's behavior; pages can also opt out via front matter or a section cascade."

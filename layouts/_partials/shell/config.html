@@ -18,8 +18,7 @@
     {{- $wordmarkURL = .RelPermalink -}}
   {{- end -}}
 {{- end -}}
-{{- $repoCfg := partialCached "actions/repo-site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{- $projectRepo := $repoCfg.effectiveProjectUrl -}}
+{{- $repo := (partialCached "actions/repo-site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).display -}}
 {{- $docsSection := strings.Trim (.Site.Params.ui.docs_section | default "docs") "/" -}}
 {{- $blogSection := strings.Trim (.Site.Params.ui.blog_section | default "blog") "/" -}}
 {{- $docsRoot := "section" -}}
@@ -54,11 +53,11 @@
   "brandName" $name
   "logoURL" $logoURL
   "wordmarkURL" $wordmarkURL
-  "projectRepo" $projectRepo
-  "projectRepoLabel" $repoCfg.projectLabel
-  "projectRepoIcon" $repoCfg.projectIcon
-  "projectRepoIconKey" $repoCfg.projectIconKey
-  "projectRepoPlatform" $repoCfg.projectPlatform
+  "projectRepo" $repo.url
+  "projectRepoLabel" $repo.label
+  "projectRepoIcon" $repo.icon
+  "projectRepoIconKey" $repo.iconKey
+  "projectRepoPlatform" $repo.platform
   "docsSection" $docsSection
   "docsRoot" $docsRoot
   "blogSection" $blogSection

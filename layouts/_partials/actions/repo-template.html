@@ -1,0 +1,62 @@
+{{- /* Only tokenize the author's template. Substitution values are data in
+       the original path, query or fragment and are never scanned again. */ -}}
+{{- $action := .action -}}
+{{- $template := .template -}}
+{{- $where := .where -}}
+{{- $label := .label -}}
+{{- $values := .values -}}
+{{- $probe := not (isset . "values") -}}
+{{- $pathFields := slice "repo" "branch" "path" "dir" "branch_path" "branch_dir" "title" -}}
+{{- $allowed := index (dict "edit" $pathFields "history" $pathFields
+  "create_child" ($pathFields | append "filename" "template") "create_issue" (slice "repo" "title")
+  "create_project_issue" (slice "project_repo" "repo" "title") "commit" (slice "repo" "hash")) $action -}}
+{{- if $probe -}}
+  {{- $values = dict "repo" "https://repo.invalid/source" "project_repo" "https://repo.invalid/product"
+        "branch" "main" "path" "page.md" "dir" "" "branch_path" "main/page.md" "branch_dir" "main"
+        "title" "Page" "filename" "change-me.md" "template" "text" "hash" "0123abcd" -}}
+{{- end -}}
+{{- $out := "" -}}
+{{- $ok := true -}}
+{{- range findRE `(?s)^[^?#]+|\?[^#]*|#.*` $template -}}
+  {{- $query := hasPrefix . "?" -}}
+  {{- $fragment := hasPrefix . "#" -}}
+  {{- range findRE `\{[^{}]*\}|[^{}]+|[{}]` . -}}
+    {{- if in (slice "{" "}") . -}}
+      {{- warnf "%s contains unmatched placeholder braces at %s; dropping it" $label $where -}}
+      {{- $ok = false -}}
+    {{- else if hasPrefix . "{" -}}
+      {{- $key := strings.Trim . "{}" -}}
+      {{- if not (in $allowed $key) -}}
+        {{- warnf "%s may use only %s at %s; dropping it" $label (delimit $allowed ", ") $where -}}
+        {{- $ok = false -}}
+      {{- else -}}
+        {{- $value := index $values $key -}}
+        {{- if and (in (slice "repo" "project_repo") $key) (not $value) }}{{ $ok = false }}{{ end -}}
+        {{- if $query -}}
+          {{- $value = urlquery $value -}}
+        {{- else if $fragment -}}
+          {{- $value = replace (urlquery $value) "+" "%20" -}}
+        {{- else if and (eq $out "") (in (slice "repo" "project_repo") $key) -}}
+          {{- /* The leading base URL is already validated. */ -}}
+        {{- else if and $.pathValues (isset $.pathValues $key) -}}
+          {{- $value = index $.pathValues $key -}}
+        {{- else if in (slice "path" "dir" "branch_path" "branch_dir") $key -}}
+          {{- $value = replace (urls.PathEscape $value) "%2F" "/" -}}
+        {{- else -}}
+          {{- $value = urls.PathEscape $value -}}
+        {{- end -}}
+        {{- $out = print $out $value -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $out = print $out . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $ok }}{{ return "" }}{{ end -}}
+{{- $checked := partial "content/url.html" (dict "value" $out "kind" "web" "externalOnly" true "label" $label "parameter" $action "position" $where) -}}
+{{- if not (and $checked.valid $checked.external) }}{{ return "" }}{{ end -}}
+{{- if and $probe (not (findRE `(?i)^(https?://[^/?#{}]+|\{(?:repo|project_repo)\})(?:[/#?]|$)` $template)) -}}
+  {{- warnf "%s requires a fixed hostname or a leading repository URL at %s; dropping it" $label $where -}}
+  {{- return "" -}}
+{{- end -}}
+{{- return $checked.href -}}

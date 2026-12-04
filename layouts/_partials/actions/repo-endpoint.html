@@ -1,0 +1,69 @@
+{{- /* Resolve either repository from its URL, its configured platform and its
+       own previous endpoint. A product on the content host can share its profile. */ -}}
+{{- $platforms := slice "auto" "github" "gitlab" "gitea" "forgejo" "gitee" "gitcode" "custom" -}}
+{{- $hosts := dict "github.com" "github" "gitlab.com" "gitlab" "jihulab.com" "gitlab" "gitea.com" "gitea" "codeberg.org" "forgejo" "gitee.com" "gitee" "gitcode.com" "gitcode" -}}
+{{- $old := .previous | default dict -}}
+{{- $url := $old.url | default "" -}}
+{{- $host := $old.host | default "" -}}
+{{- $hostname := $old.hostname | default "" -}}
+{{- $legacy := $old.legacy | default false -}}
+{{- $explicit := $old.explicit | default "auto" -}}
+{{- $key := .key -}}
+{{- with .fields -}}
+  {{- if isset . $key -}}
+    {{- $value := index . $key -}}
+    {{- $url = "" -}}{{- $host = "" -}}{{- $hostname = "" -}}
+    {{- $legacy = $.legacy -}}
+    {{- if ne (printf "%T" $value) "string" -}}
+      {{- warnf "%s must be a string at %s; dropping it" $.label $.where -}}
+    {{- else -}}
+      {{- with strings.TrimSpace $value -}}
+        {{- $checked := partial "content/url.html" (dict "value" . "kind" "web" "externalOnly" true "label" $.label "position" $.where) -}}
+        {{- if and $checked.valid $checked.external -}}
+          {{- if or (strings.Contains . "?") (strings.Contains . "#") -}}
+            {{- warnf "%s must not contain a query string or fragment at %s; dropping it" $.label $.where -}}
+          {{- else -}}
+            {{- $parsed := urls.Parse . -}}
+            {{- $hostname = lower $parsed.Hostname -}}
+            {{- $port := $parsed.Port -}}
+            {{- if or (and (eq $parsed.Scheme "https") (eq $port "443")) (and (eq $parsed.Scheme "http") (eq $port "80")) }}{{ $port = "" }}{{ end -}}
+            {{- $host = printf "%s|%s" $hostname $port -}}
+            {{- $url = cond $legacy . (strings.TrimRight "/" $parsed.String) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $old.host (ne $old.host $host) }}{{ $explicit = "auto" }}{{ end -}}
+{{- if isset .fields .platformKey -}}
+  {{- $value := index .fields .platformKey -}}
+  {{- $explicit = "auto" -}}
+  {{- if eq (printf "%T" $value) "string" -}}
+    {{- $name := lower (strings.TrimSpace $value) -}}
+    {{- if in $platforms $name -}}
+      {{- $explicit = $name -}}
+    {{- else if $name -}}
+      {{- warnf "invalid %s %q at %s; using auto" .platformLabel $name .where -}}
+    {{- end -}}
+  {{- else -}}
+    {{- warnf "invalid %s at %s; using auto" .platformLabel .where -}}
+  {{- end -}}
+{{- end -}}
+{{- $platform := "" -}}
+{{- if $url -}}
+  {{- if ne $explicit "auto" -}}
+    {{- $platform = $explicit -}}
+  {{- else if $legacy -}}
+    {{- $platform = "github" -}}
+  {{- else if and .docs (eq $host .docs.host) -}}
+    {{- $platform = .docs.platform -}}
+  {{- else if and .docs (eq $host $old.host) (not (isset .fields .platformKey)) -}}
+    {{- /* The page moved the content repository. Its product still belongs to
+           the site host whose platform was already resolved. */ -}}
+    {{- $platform = $old.platform -}}
+  {{- else -}}
+    {{- $platform = index $hosts (strings.TrimPrefix "www." $hostname) | default "custom" -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "url" $url "host" $host "hostname" $hostname "platform" $platform "explicit" $explicit "legacy" $legacy) -}}

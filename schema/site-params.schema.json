@@ -67,8 +67,11 @@
           "default": "main"
         },
         "repo": {
-          "description": "Repository links for page actions, navbar, and last-modified commit provenance. Legacy github_repo / github_project_repo / github_branch / github_subdir / path_base_for_github_subdir keys remain supported and act as fallbacks when the matching field here is blank.",
-          "type": "object",
+          "description": "Repository links. Set repo to the content repository URL for a public forge. Use the map form below for a different branch, a self-hosted forge or custom routes. Blank site defaults defer to existing Docsy github_* settings.",
+          "type": [
+            "string",
+            "object"
+          ],
           "additionalProperties": false,
           "properties": {
             "url": {
@@ -929,7 +932,28 @@
           "description": "Read by the theme's templates; no declared default."
         },
         "path_base_for_github_subdir": {
-          "description": "Read by the theme's templates; no declared default."
+          "description": "Read by the theme's templates; no declared default.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
         },
         "search": {
           "description": "Read by the theme's templates; no declared default.",

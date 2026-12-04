@@ -302,15 +302,16 @@ def check_sources() -> list[str]:
             "page action menu no longer takes action icons from the registry", errors)
     # Repository actions, navbar repo link, and commit provenance share one
     # multi-forge resolver and validate every external URL via content/url.html.
-    repo_resolve = (ROOT / "layouts/_partials/actions/repo-resolve.html").read_text()
-    page_urls = (ROOT / "layouts/_partials/actions/page-urls.html").read_text()
+    repo_endpoint = (ROOT / "layouts/_partials/actions/repo-endpoint.html").read_text()
+    repo_template = (ROOT / "layouts/_partials/actions/repo-template.html").read_text()
+    repo_links = (ROOT / "layouts/_partials/actions/repo-links.html").read_text()
     shell_config = (ROOT / "layouts/_partials/shell/config.html").read_text()
     annotation_items = (ROOT / "layouts/_partials/annotation-items.html").read_text()
-    require('partial "content/url.html"' in repo_resolve
-            and 'partial "content/url.html"' in page_urls
+    require(all('partial "content/url.html"' in partial for partial in (repo_endpoint, repo_template, repo_links))
+            and 'partialCached "actions/repo-config.html"' in navbar
             and 'partialCached "actions/repo-site-config.html"' in shell_config
-            and '$config.projectRepoLabel' in navbar
-            and '$config.projectRepoIconKey' in navbar
+            and '$repo.label' in navbar
+            and '$repo.iconKey' in navbar
             and '"/commit/%s"' not in annotation_items
             and 'partialCached "actions/page-urls.html"' in annotation_items
             and all(key in icons for key in ('"github"', '"gitlab"', '"gitee"', '"git"')),

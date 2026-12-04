@@ -524,7 +524,8 @@ def check_git_commit_forges(hugo: str) -> list[str]:
     }
     for name, params, expected_prefix, expected_warn in cases:
         with tempfile.TemporaryDirectory(prefix=f"oink-annotation-git-{name}-") as temp:
-            source = Path(temp)
+            git_root = Path(temp)
+            source = git_root / "website" if name == "gitlab" else git_root
             (source / "content/docs").mkdir(parents=True)
             indented = "\n".join(f"  {line}" if line else line for line in params.splitlines())
             (source / "hugo.yaml").write_text(
@@ -538,9 +539,23 @@ def check_git_commit_forges(hugo: str) -> list[str]:
             )
             (source / "content/docs/_index.md").write_text("---\ntitle: Docs\ntype: docs\n---\n", encoding="utf-8")
             (source / "content/docs/page.md").write_text("---\ntitle: Page\ntype: docs\n---\n\nBody.\n", encoding="utf-8")
-            subprocess.run(["git", "init", "-q"], cwd=source, check=True, env=git_env)
-            subprocess.run(["git", "add", "."], cwd=source, check=True, env=git_env)
-            subprocess.run(["git", "commit", "-q", "-m", "Forge provenance"], cwd=source, check=True, env=git_env)
+            if name == "gitlab":
+                shared = git_root / "handbook"
+                shared.mkdir()
+                (shared / "chapter.md").write_text("---\ntitle: Shared chapter\n---\n", encoding="utf-8")
+                with (source / "hugo.yaml").open("a", encoding="utf-8") as config_file:
+                    config_file.write("module:\n  mounts:\n    - {source: content, target: content}\n"
+                                      "    - {source: ../handbook, target: content/docs/shared}\n")
+                for slug, config in {
+                    "copy": FULL_PAGE + "\nrepo: https://codeberg.org/upstream/book",
+                    "hidden": "repo: false",
+                    "no-commit": "repo:\n  urls:\n    commit: false",
+                }.items():
+                    (source / f"content/docs/{slug}.md").write_text(
+                        f"---\ntitle: {slug}\ntype: docs\n{config}\n---\n\nBody.\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=git_root, check=True, env=git_env)
+            subprocess.run(["git", "add", "."], cwd=git_root, check=True, env=git_env)
+            subprocess.run(["git", "commit", "-q", "-m", "Forge provenance"], cwd=git_root, check=True, env=git_env)
             rev = subprocess.run(["git", "rev-parse", "HEAD"], cwd=source, check=True, capture_output=True, text=True).stdout.strip()
             result = run_hugo_process(
                 [hugo, "--source", str(source), "--themesDir", str(ROOT.parent),
@@ -562,6 +577,20 @@ def check_git_commit_forges(hugo: str) -> list[str]:
             else:
                 if "<a " in block or "javascript:" in html:
                     errors.append(f"git-{name}: unexpected commit link in annotation: {block}")
+            if name == "gitlab":
+                mounted = annotation((source / "public/docs/shared/chapter/index.html").read_text(encoding="utf-8"))
+                if f'href="{expected_prefix}{rev}"' not in mounted:
+                    errors.append(f"git-monorepo: tracked file outside the site lost its commit: {mounted}")
+                copy = (source / "public/docs/copy/index.html").read_text(encoding="utf-8")
+                if ("https://codeberg.org/upstream/book/_edit/main/content/docs/copy.md" not in copy
+                    or f'href="{expected_prefix}{rev}"' not in annotation(copy)
+                    or 'https://gitlab.com/example/docs/-/commits/main/content/docs/copy.md' not in annotation(copy)
+                    or "codeberg.org" in annotation(copy)):
+                    errors.append(f"git-copy: edit, downstream history or commit selected the wrong repository: {annotation(copy)}")
+                for slug in ("hidden", "no-commit"):
+                    block = annotation((source / f"public/docs/{slug}/index.html").read_text(encoding="utf-8"))
+                    if "Last modified" not in block or "/commit/" in block:
+                        errors.append(f"git-{slug}: expected the date alone: {block}")
     return errors
 
 

@@ -28,10 +28,9 @@ params:
   time_format_default: 2006-01-02
   # Branch used by the edit / history / new-page links derived from github_repo.
   github_branch: main
-  # Repository links for page actions, navbar, and last-modified commit provenance.
-  # Legacy github_repo / github_project_repo / github_branch / github_subdir /
-  # path_base_for_github_subdir keys remain supported and act as fallbacks when
-  # the matching field here is blank.
+  # Repository links. Set repo to the content repository URL for a public forge.
+  # Use the map form below for a different branch, a self-hosted forge or custom routes.
+  # Blank site defaults defer to existing Docsy github_* settings.
   repo:
     url: ""
     project_url: ""

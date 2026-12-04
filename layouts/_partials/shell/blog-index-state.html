@@ -1,9 +1,6 @@
 {{- /* Head and body must establish the same paginator before using its URL. */ -}}
-{{ $blogPages := partialCached "shell/blog-index-pages.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
-{{ $mode := partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "blog_index")) "kind" "enum"
-    "allowed" (slice "list" "cards" "table" "gallery") "fallback" "list"
-    "key" "params.ui.blog_index" "where" (cond (isset .Params "blog_index") .Path "")) -}}
+{{ $presentation := partial "shell/blog-index-presentation.html" . -}}
+{{ $blogPages := $presentation.pages -}}
 {{ $columns := partial "validate.html" (dict
     "value" (partial "ui-param.html" (dict "page" . "key" "blog_index_columns")) "kind" "int"
     "min" 1 "fallback" 3 "key" "params.ui.blog_index_columns"
@@ -12,10 +9,9 @@
     "value" (partial "ui-param.html" (dict "page" . "key" "blog_index_size")) "kind" "int"
     "min" 1 "fallback" 12 "key" "params.ui.blog_index_size"
     "where" (cond (isset .Params "blog_index_size") .Path "")) -}}
-{{ $toggle := partial "shell/blog-index-toggle.html" . -}}
 {{ $pager := false -}}
-{{ if or (ne $mode "table") $toggle -}}
+{{ if or (ne $presentation.mode "table") $presentation.toggle -}}
   {{ $pager = .Paginate ($blogPages.ByDate.Reverse) $size -}}
   {{ .Store.Set "tdBlogPaginated" true -}}
 {{ end -}}
-{{- return (dict "pages" $blogPages "mode" $mode "columns" $columns "toggle" $toggle "pager" $pager) -}}
+{{- return (merge $presentation (dict "columns" $columns "pager" $pager)) -}}

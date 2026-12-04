@@ -656,6 +656,8 @@ html.td-compare-open {
 /* Only an owned child frame gets this attribute. Flagged top-level URLs keep
    their ordinary navigation, canonical URL and content behavior. */
 html[data-td-compare-pane] {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
   scroll-behavior: auto !important;
   scroll-padding-top: 24px !important;
 }

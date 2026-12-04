@@ -1,101 +1,67 @@
-{{- /* Build one page's local-search record. Runs in parallel during HTML
-     rendering (content/render.html) and as an on-demand fallback for pages
-     whose layout does not call content/render.html. */ -}}
 {{- $page := .page -}}
-{{- $scope := .scope -}}
-{{- $summaryLength := .summaryLength -}}
-{{- $html := .html -}}
-{{- $hasContent := isset . "content" -}}
-{{- $previousFormat := "" -}}
-{{- if not $hasContent -}}
-  {{- /* Site.Pages can retain the context of an earlier RSS/Print/Markdown
-       traversal. Search reads semantic HTML and must not cache that output's
-       fallback as the page's Content. Restore the caller's flag afterwards. */ -}}
-  {{- $previousFormat = $page.Store.Get "tdOutputFormat" -}}
-  {{- $page.Store.Set "tdOutputFormat" "html" -}}
+{{- $scope := .opts.scope -}}
+{{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
+{{- $fallback := not (isset . "content") -}}
+{{- $setFormat := and $fallback (ne $previousFormat "html") -}}
+{{- $restoreFormat := $setFormat -}}
+{{- $markup := $page.Markup -}}
+{{- if $fallback -}}
+  {{- /* Share the normal HTML render, including stateful shortcode IDs. When
+       the page is on another output, its default cache may already hold Print
+       or RSS markup even after the theme flag has been switched to HTML. */ -}}
+  {{- $otherOutput := or ($page.AlternativeOutputFormats.Get "html") (ne $page.RelPermalink .html.RelPermalink) -}}
+  {{- if or $otherOutput (and $previousFormat (ne $previousFormat "html")) -}}
+    {{- $markup = $page.Markup "td-search-html" -}}
+  {{- end -}}
+  {{- /* A live HTML worker can claim this very flag while we render its
+       content. Clearing it afterwards would hide its hero or disable scripts.
+       The next output sets its own format when it enters its layout. */ -}}
+  {{- if and .publishingHTML (not $otherOutput) }}{{ $restoreFormat = false }}{{ end -}}
+  {{- if $setFormat }}{{ $page.Store.Set "tdOutputFormat" "html" }}{{ end -}}
 {{- end -}}
-{{- $summary := "" -}}
-{{- with $page.Description -}}
-  {{- $summary = . | htmlUnescape | strings.TrimSpace -}}
-{{- end -}}
+{{- $rendered := $markup.Render -}}
+{{- $summary := $page.Description | htmlUnescape | strings.TrimSpace -}}
 {{- if not $summary -}}
-  {{- $summary = $page.Summary | plainify | htmlUnescape | strings.TrimSpace -}}
+  {{- $summary = $rendered.Summary.Text | plainify | htmlUnescape | strings.TrimSpace -}}
 {{- end -}}
-{{- $headings := "" -}}
 {{- $sections := dict -}}
 {{- if ne $scope "title" -}}
-  {{- $sectionArgs := dict "page" $page "scope" $scope -}}
-  {{- if $hasContent }}{{ $sectionArgs = dict "page" $page "scope" $scope "content" .content }}{{ end -}}
-  {{- $sections = partial "search/sections.html" $sectionArgs -}}
-  {{- $headings = delimit $sections.headings " " -}}
+  {{- $content := .content -}}
+  {{- if $fallback }}{{ $content = $rendered.Content }}{{ end -}}
+  {{- $sections = partial "search/sections.html" (dict "page" $page "scope" $scope "content" $content) -}}
 {{- end -}}
-{{- $plain := "" -}}
-{{- if or (not $summary) (eq $scope "content") -}}
-  {{- $plain = $sections.body | default ($page.Plain | htmlUnescape) -}}
+{{- $plain := $sections.body -}}
+{{- if and (not $plain) (or (not $summary) (eq $scope "content")) -}}
+  {{- $plain = $rendered.Plain | htmlUnescape -}}
 {{- end -}}
-{{- $excerpt := $summary | default $plain -}}
-{{- $metadata := partial "search/metadata.html" $page -}}
-{{- if isset $metadata "body" -}}
-  {{- $cleanMeta := newScratch -}}
-  {{- range $k, $v := $metadata -}}
-    {{- if ne $k "body" }}{{ $cleanMeta.SetInMap "m" $k $v }}{{ end -}}
-  {{- end -}}
-  {{- $metadata = $cleanMeta.Get "m" | default dict -}}
+{{- $ref := .html.RelPermalink -}}
+{{- $fields := dict "ref" $ref "title" $page.Title "categories" ($page.Params.categories | default "")
+    "tags" ($page.Params.tags | default "") "excerpt" (or $summary $plain | truncate .opts.summaryLength | htmlUnescape) -}}
+{{- with $sections.sections }}{{ $fields = merge $fields (dict "sections" .) }}{{ end -}}
+{{- if ne $scope "title" }}{{ $fields = merge $fields (dict "headings" (delimit $sections.headings " ")) }}{{ end -}}
+{{- if in (slice "summary" "content") $scope }}{{ $fields = merge $fields (dict "description" $summary) }}{{ end -}}
+{{- if eq $scope "content" }}{{ $fields = merge $fields (dict "body" $plain) }}{{ end -}}
+{{- $doc := merge (partial "search/metadata.html" $page) $fields -}}
+{{- if and $restoreFormat (eq ($page.Store.Get "tdOutputFormat") "html") -}}
+  {{- if ne $previousFormat nil }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
 {{- end -}}
-{{- $ref := $html.RelPermalink -}}
-{{- $trimmedExcerpt := $excerpt | truncate $summaryLength | htmlUnescape -}}
-{{- $categories := $page.Params.categories | default "" -}}
-{{- $tags := $page.Params.tags | default "" -}}
-{{- $fields := dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt -}}
-{{- if $sections.sections -}}
-  {{- if eq $scope "heading" -}}
-    {{- $fields = dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt "sections" $sections.sections "headings" $headings -}}
-  {{- else if or (eq $scope "summary") (eq $scope "content") -}}
-    {{- $fields = dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt "sections" $sections.sections "headings" $headings "description" $summary -}}
-  {{- else -}}
-    {{- $fields = dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt "sections" $sections.sections -}}
-  {{- end -}}
-{{- else if eq $scope "heading" -}}
-  {{- $fields = dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt "headings" $headings -}}
-{{- else if or (eq $scope "summary") (eq $scope "content") -}}
-  {{- $fields = dict "ref" $ref "title" $page.Title "categories" $categories "tags" $tags "excerpt" $trimmedExcerpt "headings" $headings "description" $summary -}}
+
+{{- /* encoding/json sorts string keys. Split the metadata at "body" once so
+     either representation can be written without keeping a second full body.
+     The required "ref" guarantees at least one key after "body". */ -}}
+{{- $before := newScratch -}}
+{{- $after := newScratch -}}
+{{- range $key, $value := $doc -}}
+  {{- if lt $key "body" }}{{ $before.Set $key $value }}{{ else if gt $key "body" }}{{ $after.Set $key $value }}{{ end -}}
 {{- end -}}
-{{- $meta := merge $metadata $fields -}}
-{{- $metaJson := $meta | jsonify -}}
-{{- $bodyJson := "" -}}
-{{- $refJson := "" -}}
-{{- $docJson := "" -}}
-{{- $hasBody := false -}}
-{{- $unsplitLen := len $metaJson -}}
-{{- if eq $scope "content" -}}
-  {{- $bodyJson = $plain | jsonify -}}
-  {{- if and $ref $plain -}}
-    {{- $hasBody = true -}}
-    {{- $refJson = $ref | jsonify -}}
-  {{- end -}}
-  {{- /* Standard keys start with `"boost":`, after `"body"` in sorted JSON.
-       If a site overrides search/metadata.html with an earlier or missing
-       `"boost"` key, serialize the full document now via encoding/json so
-       both key order and unsplit byte count stay exact. */ -}}
-  {{- if hasPrefix $metaJson `{"boost":` -}}
-    {{- /* `"body":` (7 bytes) + `,` (1 byte) = 8 bytes added to the object. */ -}}
-    {{- $unsplitLen = add $unsplitLen (len $bodyJson) 8 -}}
-  {{- else -}}
-    {{- $docJson = merge $meta (dict "body" $plain) | jsonify -}}
-    {{- $unsplitLen = len $docJson -}}
-  {{- end -}}
+{{- $prefix := "{" -}}
+{{- with $before.Values }}{{ $prefix = printf "%s," (strings.TrimSuffix "}" (. | jsonify)) }}{{ end -}}
+{{- $tail := strings.TrimPrefix "{" ($after.Values | jsonify) -}}
+{{- $body := "" -}}
+{{- $bytes := add (len $prefix) (len $tail) -}}
+{{- if isset $doc "body" -}}
+  {{- $body = $doc.body | jsonify -}}
+  {{- $bytes = add $bytes (len $body) 8 -}}
 {{- end -}}
-{{- if not $hasContent -}}
-  {{- if $previousFormat }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
-{{- end -}}
-{{- return (dict
-  "site" $page.Site.Home
-  "scope" $scope
-  "summaryLength" $summaryLength
-  "metaJson" $metaJson
-  "bodyJson" $bodyJson
-  "refJson" $refJson
-  "docJson" $docJson
-  "hasBody" $hasBody
-  "unsplitLen" $unsplitLen
-) -}}
+{{- return (dict "prefix" $prefix "tail" $tail "body" $body "moveBody" (and $ref $doc.body true)
+                  "ref" ($ref | jsonify) "bytes" $bytes) -}}

@@ -124,23 +124,16 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Changed
 
-- **Deferred local-search indexing and parallel per-page extraction.**
-  `shell/search-dialog.html` now resolves index URLs inside a keyed
-  `templates.Defer` block (outside `partialCached`), keeping HTML page workers
-  from serializing on a single `search/index-resources.html` lock. When local
-  search is enabled, `content/render.html` pre-extracts each page's search
-  record in parallel into `Page.Store` (`search/page-entry.html`), with an
-  on-demand fallback for pages that bypass `content/render.html`.
-  `search/sections.html` now pre-screens tags with a single lowercased check,
-  skips `data-td-search-entry` and body-splitting passes when unused, relies on
-  Hugo's native `plainify` block spacing with boundary checks, and joins body
-  segments linearly instead of reallocating per section. For the stock
-  `assets/json/offline-search-index.json` template, `search/build-index.html`
-  assembles and splits indices above 2 MiB directly from pre-serialized records
-  without JSON re-parsing; sites overriding `assets/json/offline-search-index.json`
-  retain the `ExecuteAsTemplate` and JSON split path. Published filenames, MD5
-  fingerprints, 2 MiB split behavior, empty-site skipping, and role-prefix
-  confinement remain unchanged.
+- **Parallel local-search builds.** The ordinary HTML shell prepares listed
+  pages' records on their render workers. One worker assembles the stock
+  index in its own site. A keyed `templates.Defer` inserts the dialog. Cached
+  or deferred consumer calls, custom index assets, Hugo server and HTML build
+  statistics use synchronous assembly.
+  The fallback reuses normal HTML content and switches to an independent
+  HTML markup scope when another output is active. Search entries preserve
+  block spacing and UTF-8 offsets. The stock writer counts serialized bytes,
+  keeps metadata and body separately, and writes each JSON array in page
+  order. Above 2 MiB, nonempty ref/body pairs go into the page-text resource.
 
 - **Shortcut map (`C`, `\`, `V`).** `C` now cycles spaces (`switch_role`), `\`
   remains the single-key Command Palette shortcut, and `V` opens version Duo

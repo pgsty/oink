@@ -1,0 +1,9 @@
+{{- /* Keep Hugo's collection order and membership, including its build.list
+     rules. Only the owning site can contribute a complementary page. */ -}}
+{{- $pages := where (where .Pages "Kind" "in" (slice "section" "page")) "Site.Home" .Home -}}
+{{- $formats := newScratch -}}
+{{- range $page := $pages -}}
+  {{- if or .Params.search_exclude .Params.sidebar_divider (not .RelPermalink) (not .RawContent) }}{{ continue }}{{ end -}}
+  {{- with partial "content/published-html.html" . }}{{ $formats.Set $page.Path . }}{{ end -}}
+{{- end -}}
+{{- return (dict "pages" $pages "formats" $formats) -}}

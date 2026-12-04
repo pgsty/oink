@@ -1,92 +1,35 @@
-{{- /* Defer dialog assembly until after all pages have finished parallel HTML
-     rendering, so search/index-resources.html never blocks page workers on a
-     single partialCached lock. templates.Defer caches its output per key
-     (base URL, language, version, role, and section scope) and must not be
-     called inside partialCached. */ -}}
 {{- if partial "shell/search-enabled.html" . -}}
-{{- $scopeKey := "" -}}
-{{- $scopeTitle := "" -}}
-{{- with .FirstSection -}}
-  {{- if and (eq .Kind "section") (ne .Section "") -}}
-    {{- $scopeKey = .Section -}}
-    {{- $scopeTitle = .LinkTitle | default .Title -}}
+  {{- $cfg := partialCached "search/config.html" . .Site -}}
+  {{- $caller := templates.Current.Parent -}}
+  {{- /* Only the uncached layout → scripts → dialog path schedules a Defer.
+       Direct, cached and already-deferred callers can compose this partial. */ -}}
+  {{- $defer := and $cfg.defer (eq templates.Current.Level 2) (not templates.Current.Key)
+        (not $caller.Key) (eq $caller.Name "_partials/scripts.html") (eq .Site.Home site.Home) -}}
+  {{- $entries := $cfg.cache.Get "entries" -}}
+  {{- if and $defer $entries (.Store.Get "tdSearchRenderedHTML") (in (slice "page" "section") .Kind) -}}
+    {{- $selection := partialCached "search/index-pages.html" .Site .Site -}}
+    {{- with $selection.formats.Get .Path -}}
+      {{- $opts := partialCached "search/index-options.html" $.Site $.Site -}}
+      {{- $entries.Set $.Path (partial "search/page-entry.html" (dict "page" $ "opts" $opts "html" . "content" $.Content)) -}}
+    {{- end -}}
   {{- end -}}
-{{- end -}}
-{{- $deferKey := printf "oink-search-dialog:%s:%s:%s:%s:%s" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $scopeKey -}}
-{{- $deferData := dict "scope" $scopeKey "scopeTitle" $scopeTitle -}}
-{{- with (templates.Defer (dict "key" $deferKey "data" $deferData)) -}}
-{{- $scope := .scope -}}
-{{- $scopeTitle := .scopeTitle -}}
-{{- $search := partialCached "search/index-resources.html" site.Home site.BaseURL site.Language.Lang site.Version.Name site.Role.Name -}}
-{{- with $search.index -}}
-<div id="td-shell-search" class="td-shell-search" hidden
-     data-td-index-src="{{ .RelPermalink }}"
-     {{- with $search.body }}
-     data-td-body-src="{{ .RelPermalink }}" data-td-body-bytes="{{ $search.bytes }}"
-     data-td-t-body-load="{{ T "ui_search_body_load" }}"
-     data-td-t-body-loading="{{ T "ui_search_body_loading" }}"
-     {{- end }}
-     data-td-max-results="{{ partial "validate.html" (dict
-       "value" site.Params.offline_search_max_results "kind" "int"
-       "min" 1 "fallback" 10 "key" "params.offline_search_max_results") }}"
-     data-td-t-empty="{{ T "ui_search_empty" }}"
-     data-td-t-loading="{{ T "ui_search_loading" }}"
-     data-td-t-partial="{{ T "ui_search_partial" }}"
-     data-td-t-partial-results="{{ T "ui_search_partial_results" }}"
-     data-td-t-results="{{ T "ui_search_results" }}"
-     data-td-t-actions="{{ T "ui_palette_actions" }}"
-     data-td-t-page-actions="{{ T "ui_palette_page_actions" }}"
-     data-td-t-preferences="{{ T "ui_palette_preferences" }}"
-     data-td-t-commands="{{ T "ui_palette_commands" }}"
-     data-td-t-quick-links="{{ T "ui_palette_quick_links" }}"
-     data-td-t-no-commands="{{ T "ui_palette_no_commands" }}"
-     data-td-t-choice="{{ T "ui_palette_choose" }}"
-     data-td-t-action-failed="{{ T "ui_palette_action_failed" }}"
-     data-td-t-index-unavailable="{{ T "ui_palette_index_unavailable" }}"
-     data-td-t-pages="{{ T "ui_palette_pages" }}">
-  <div class="td-shell-search__backdrop" data-td-shell-search-close></div>
-  <div class="td-shell-search__panel" role="dialog" aria-modal="true" aria-label="{{ T "ui_search" }}">
-    <div class="td-shell-search__head">
-      {{ partialCached "shell/icon.html" "search" "search" }}
-      <input type="search" class="td-shell-search__input" placeholder="{{ T "ui_search" }}"
-             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-             role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
-             aria-controls="td-shell-search-results" aria-expanded="false"
-             aria-label="{{ T "ui_search" }}" enterkeyhint="go">
-      <button type="button" class="td-shell-search__esc" data-td-shell-search-close
-        aria-label="Esc: {{ T "ui_search_close" }}" aria-keyshortcuts="Escape">
-        <kbd>esc</kbd>
-      </button>
-    </div>
-    {{ if $scope }}
-    <div class="td-shell-search__scope" data-td-search-scope-row>
-      <span id="td-search-scope-label" class="td-shell-search__scope-label">{{ T "ui_search_scope" }}</span>
-      <div id="td-search-scope" class="td-shell-search__scope-options" role="radiogroup"
-        aria-labelledby="td-search-scope-label">
-        <label class="td-shell-search__scope-option">
-          <input type="radio" name="td-search-scope" value="" tabindex="0" data-td-search-scope checked>
-          <span>{{ T "ui_search_scope_all" }}</span>
-        </label>
-        <label class="td-shell-search__scope-option">
-          <input type="radio" name="td-search-scope" value="{{ $scope }}" tabindex="-1" data-td-search-scope>
-          <span>{{ $scopeTitle }}</span>
-        </label>
-      </div>
-    </div>
-    {{ end }}
-    <div id="td-shell-search-results" class="td-shell-search__list" role="listbox"
-      aria-label="{{ T "ui_search" }}"></div>
-    <div class="td-shell-search__footer">
-      <div class="td-shell-search__status" role="status" aria-live="polite" aria-atomic="true"
-        data-td-shell-search-status></div>
-      <div class="td-shell-search__foot" aria-hidden="true">
-        <span><kbd>↑</kbd><kbd>↓</kbd> {{ T "ui_search_nav" }}</span>
-        <span><kbd>↵</kbd> {{ T "ui_search_open" }}</span>
-        <span><kbd>esc</kbd> {{ T "ui_search_close" }}</span>
-      </div>
-    </div>
-  </div>
-</div>
-{{- end -}}
-{{- end -}}
+  {{- /* One worker assembles while Site.Current still identifies this site.
+       Other workers can finish their pages without waiting on the index lock. */ -}}
+  {{- $resources := false -}}
+  {{- if or (not $defer) (eq $cfg.owner .Path) -}}
+    {{- $resources = partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+    {{- $cfg.cache.Set "resources" $resources -}}
+    {{- $cfg.cache.Delete "entries" -}}
+  {{- end -}}
+  {{- if $defer -}}
+    {{- $section := "" -}}
+    {{- with .FirstSection }}{{ $section = .Path }}{{ end -}}
+    {{- $key := slice .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $section | jsonify -}}
+    {{- $data := dict "page" . "shared" $cfg.cache -}}
+    {{- with (templates.Defer (dict "key" $key "data" $data)) -}}
+      {{- partial "shell/search-dialog-content.html" (dict "page" .page "search" (.shared.Get "resources")) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- partial "shell/search-dialog-content.html" (dict "page" . "search" $resources) -}}
+  {{- end -}}
 {{- end -}}

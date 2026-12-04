@@ -81,10 +81,10 @@
   z-index: 1;
 }
 
-@media screen {
-  .td-landing-landing a {
-    text-decoration: none;
-  }
+/* The core print sheet supplies the decoration for links in article content.
+   A site-owned Landing shell keeps the same reset in both media. */
+.td-landing-landing a {
+  text-decoration: var(--td-landing-print-link-decoration, none);
 }
 
 .td-landing-landing :focus-visible {

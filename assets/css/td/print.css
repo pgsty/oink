@@ -225,6 +225,7 @@
     widows: 3;
   }
   .td-content a {
+    --td-landing-print-link-decoration: underline;
     color: var(--td-print-link) !important;
     text-decoration: underline;
     text-underline-offset: 0.12em;

@@ -4,60 +4,149 @@
      ones, including render hooks and shortcodes, never guessed slugs. Offsets
      are UTF-8 bytes in the emitted body, not JavaScript character positions.
      Body text is stored once per page, divided among the anchors in order. */ -}}
-{{- $content := .page.Content | string -}}
-{{- $content = replaceRE `(?is)<(script|style)\b[^>]*>.*?</(script|style)>` "" $content -}}
-{{- $attributes := `(?:[^>"']|"[^"]*"|'[^']*')*` -}}
-{{- $headingPattern := printf `(?is)(<h[1-6](?:\s%s)?>).*?</h[1-6]\s*>` $attributes -}}
-{{- $value := `(?:"([^"]*)"|'([^']*)'|([^\s>]+))` -}}
-{{- $entry := printf `(?is)<[a-z][a-z0-9:._-]*%s\sdata-td-search-entry\s*=\s*%s%s>` $attributes $value $attributes -}}
-{{- $attribute := printf `(?is)\s+([^\s=/>]+)(?:\s*=\s*%s)?` $value -}}
-{{- $marker := "\x1eOINK-SEARCH\x1e" -}}
-{{- $marked := replaceRE $headingPattern (printf "%s${0}" $marker) $content -}}
+{{- $content := "" -}}
+{{- if isset . "content" -}}
+  {{- $content = .content | string -}}
+{{- else -}}
+  {{- $content = .page.Content | string -}}
+{{- end -}}
+{{- $lower := lower $content -}}
+{{- if or (strings.Contains $lower "<script") (strings.Contains $lower "<style") -}}
+  {{- $content = replaceRE `(?is)<(script|style)\b[^>]*>.*?</(script|style)>` "" $content -}}
+  {{- $lower = lower $content -}}
+{{- end -}}
+{{- $isContent := eq .scope "content" -}}
+{{- $hasHeadings := or
+      (strings.Contains $lower "<h2")
+      (strings.Contains $lower "<h3")
+      (strings.Contains $lower "<h1")
+      (strings.Contains $lower "<h4")
+      (strings.Contains $lower "<h5")
+      (strings.Contains $lower "<h6") -}}
+{{- $hasEntries := strings.Contains $lower "data-td-search-entry" -}}
 {{- $sections := slice -}}
 {{- $headings := slice -}}
 {{- $body := "" -}}
-{{- range $block := split $marked $marker -}}
-  {{- $tag := "" -}}
-  {{- $headingTitle := "" -}}
-  {{- range findRESubmatch (printf "^%s" $headingPattern) $block 1 -}}
-    {{- $tag = index . 1 -}}
-    {{- $headingTitle = index . 0 | plainify | htmlUnescape -}}
-    {{- $block = strings.TrimPrefix $tag $block -}}
+{{- if and (not $hasHeadings) (not $hasEntries) -}}
+  {{- if $isContent -}}
+    {{- $text := plainify $content | htmlUnescape | replaceRE `\s+` " " -}}
+    {{- if hasPrefix $text " " }}{{ $text = strings.TrimPrefix " " $text }}{{ end -}}
+    {{- $body = $text -}}
   {{- end -}}
-  {{- range $index, $part := split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
-    {{- $isHeading := and (eq $index 0) $tag -}}
-    {{- if $index -}}
-      {{- range findRE (printf "^%s" $entry) $part 1 }}{{ $tag = . }}{{ end -}}
-    {{- end -}}
-    {{- $text := "" -}}
-    {{- if eq $.scope "content" -}}
-      {{- $text = replaceRE `(?i)</(h[1-6]|p|pre|div|li|dt|dd|tr|td|th|section|blockquote)>|<br\s*/?>` " " $part | plainify | htmlUnescape | replaceRE `\s+` " " -}}
-      {{- if hasPrefix $text " " -}}
-        {{- if and $body (not (hasSuffix $body " ")) }}{{ $body = print $body " " }}{{ end -}}
-        {{- $text = strings.TrimPrefix " " $text -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if $tag -}}
+{{- else -}}
+  {{- $attributes := `(?:[^>"']|"[^"]*"|'[^']*')*` -}}
+  {{- $headingPattern := printf `(?is)(<h[1-6](?:\s%s)?>).*?</h[1-6]\s*>` $attributes -}}
+  {{- $value := `(?:"([^"]*)"|'([^']*)'|([^\s>]+))` -}}
+  {{- $attribute := printf `(?is)\s+([^\s=/>]+)(?:\s*=\s*%s)?` $value -}}
+  {{- if and (not $isContent) (not $hasEntries) -}}
+    {{- /* Summary/heading scopes without search entries need neither body
+         text nor full-document rewriting; scan headings directly. */ -}}
+    {{- range findRESubmatch $headingPattern $content -}}
+      {{- $tag := index . 1 -}}
       {{- $id := "" -}}
-      {{- $title := "" -}}
       {{- range findRESubmatch $attribute $tag -}}
-        {{- $name := lower (index . 1) -}}
-        {{- if eq $name "id" }}{{ $id = or (index . 2) (index . 3) (index . 4) | htmlUnescape -}}
-        {{- else if eq $name "data-td-search-entry" }}{{ $title = or (index . 2) (index . 3) (index . 4) | htmlUnescape -}}
+        {{- if eq (lower (index . 1)) "id" -}}
+          {{- $id = or (index . 2) (index . 3) (index . 4) | htmlUnescape -}}
         {{- end -}}
       {{- end -}}
-      {{- if $isHeading }}{{ $title = $headingTitle }}{{ end -}}
-      {{- $title = replaceRE `\s+` " " $title | strings.TrimSpace -}}
-      {{- if and $id (or $isHeading $title) -}}
-        {{- $section := dict "id" $id "title" $title -}}
-        {{- if eq $.scope "content" }}{{ $section = merge $section (dict "start" (len $body)) }}{{ end -}}
-        {{- $sections = $sections | append $section -}}
-        {{- if $isHeading }}{{ $headings = $headings | append $title }}{{ end -}}
-      {{- else if not $isHeading -}}
-        {{- warnf "%s: a data-td-search-entry element needs an id and a non-empty title; skipping it" ($.page.Path | default $.page.RelPermalink) -}}
+      {{- if $id -}}
+        {{- $title := index . 0 | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+        {{- $sections = $sections | append (dict "id" $id "title" $title) -}}
+        {{- $headings = $headings | append $title -}}
       {{- end -}}
     {{- end -}}
-    {{- if $text }}{{ $body = print $body $text }}{{ end -}}
+  {{- else -}}
+    {{- $marker := "\x1eOINK-SEARCH\x1e" -}}
+    {{- $entry := "" -}}
+    {{- $entryStart := "" -}}
+    {{- if $hasEntries -}}
+      {{- $entry = printf `(?is)<[a-z][a-z0-9:._-]*%s\sdata-td-search-entry\s*=\s*%s%s>` $attributes $value $attributes -}}
+      {{- $entryStart = printf "^%s" $entry -}}
+    {{- end -}}
+    {{- $blocks := slice $content -}}
+    {{- if $hasHeadings -}}
+      {{- $blocks = split (replaceRE $headingPattern (printf "%s${0}" $marker) $content) $marker -}}
+    {{- end -}}
+    {{- $headStart := printf "^%s" $headingPattern -}}
+    {{- $bodyParts := slice -}}
+    {{- $bodyLen := 0 -}}
+    {{- $bodyEndsSpace := false -}}
+    {{- $prevEndedBlock := false -}}
+    {{- range $blockIndex, $block := $blocks -}}
+      {{- $tag := "" -}}
+      {{- $headingTitle := "" -}}
+      {{- if and $hasHeadings (gt $blockIndex 0) -}}
+        {{- range findRESubmatch $headStart $block 1 -}}
+          {{- $tag = index . 1 -}}
+          {{- $headingTitle = index . 0 | plainify | htmlUnescape -}}
+          {{- $block = strings.TrimPrefix $tag $block -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $parts := slice $block -}}
+      {{- if and $hasEntries (strings.Contains (lower $block) "data-td-search-entry") -}}
+        {{- $parts = split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
+      {{- end -}}
+      {{- range $index, $part := $parts -}}
+        {{- $isHeading := and (eq $index 0) $tag -}}
+        {{- if $index -}}
+          {{- range findRE $entryStart $part 1 }}{{ $tag = . }}{{ end -}}
+        {{- end -}}
+        {{- $text := "" -}}
+        {{- if $isContent -}}
+          {{- if $part -}}
+            {{- $text = plainify $part | htmlUnescape | replaceRE `\s+` " " -}}
+          {{- end -}}
+          {{- $needsSpace := or (hasPrefix $text " ") $isHeading -}}
+          {{- if and (not $needsSpace) $index -}}
+            {{- $needsSpace = or $prevEndedBlock (gt (len (findRE `(?i)^<(?:h[1-6]|p|pre|div|li|dt|dd|tr|td|th|section|blockquote|br)\b` $tag 1)) 0) -}}
+          {{- end -}}
+          {{- if $needsSpace -}}
+            {{- if and (gt $bodyLen 0) (not $bodyEndsSpace) -}}
+              {{- $bodyParts = $bodyParts | append " " -}}
+              {{- $bodyLen = add $bodyLen 1 -}}
+              {{- $bodyEndsSpace = true -}}
+            {{- end -}}
+            {{- if hasPrefix $text " " }}{{ $text = strings.TrimPrefix " " $text }}{{ end -}}
+          {{- end -}}
+          {{- if and $hasEntries $part -}}
+            {{- $trimmed := strings.TrimRight " \t\n\r\f" $part -}}
+            {{- $prevEndedBlock = false -}}
+            {{- if hasSuffix $trimmed ">" -}}
+              {{- $tail := strings.Substr $trimmed -24 -}}
+              {{- $prevEndedBlock = gt (len (findRE `(?i)(?:</(?:h[1-6]|p|pre|div|li|dt|dd|tr|td|th|section|blockquote)>|<br\s*/?>)$` $tail 1)) 0 -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if $tag -}}
+          {{- $id := "" -}}
+          {{- $title := "" -}}
+          {{- range findRESubmatch $attribute $tag -}}
+            {{- $name := lower (index . 1) -}}
+            {{- if eq $name "id" }}{{ $id = or (index . 2) (index . 3) (index . 4) | htmlUnescape -}}
+            {{- else if eq $name "data-td-search-entry" }}{{ $title = or (index . 2) (index . 3) (index . 4) | htmlUnescape -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if $isHeading }}{{ $title = $headingTitle }}{{ end -}}
+          {{- $title = replaceRE `\s+` " " $title | strings.TrimSpace -}}
+          {{- if and $id (or $isHeading $title) -}}
+            {{- if $isContent -}}
+              {{- $sections = $sections | append (dict "id" $id "title" $title "start" $bodyLen) -}}
+            {{- else -}}
+              {{- $sections = $sections | append (dict "id" $id "title" $title) -}}
+            {{- end -}}
+            {{- if $isHeading }}{{ $headings = $headings | append $title }}{{ end -}}
+          {{- else if not $isHeading -}}
+            {{- warnf "%s: a data-td-search-entry element needs an id and a non-empty title; skipping it" ($.page.Path | default $.page.RelPermalink) -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if $text -}}
+          {{- $bodyParts = $bodyParts | append $text -}}
+          {{- $bodyLen = add $bodyLen (len $text) -}}
+          {{- $bodyEndsSpace = hasSuffix $text " " -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $bodyParts }}{{ $body = delimit $bodyParts "" }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- return (dict "sections" $sections "headings" $headings "body" $body) -}}

@@ -275,6 +275,95 @@ def validate_split(workspace: Path, budget: dict[str, int]) -> str:
     return (f"split/en: {len(payload)} B index + {body_files[0].stat().st_size} B page text")
 
 
+def validate_overrides_and_defer(workspace: Path) -> None:
+    """Verify deferred dialog wiring, custom index/metadata overrides, and fallback."""
+    dialog = (ROOT / "layouts/_partials/shell/search-dialog.html").read_text(encoding="utf-8")
+    scripts = (ROOT / "layouts/_partials/scripts.html").read_text(encoding="utf-8")
+    render = (ROOT / "layouts/_partials/content/render.html").read_text(encoding="utf-8")
+    require("templates.Defer" in dialog, "search-dialog.html does not defer index resolution")
+    require(
+        'partial "shell/search-dialog.html"' in scripts
+        and 'partialCached "shell/search-dialog.html"' not in scripts,
+        "scripts.html wraps deferred search-dialog.html in partialCached",
+    )
+    require('"tdSearchEntry"' in render, "content/render.html lost parallel search pre-extraction")
+
+    # 1. Consumer override of assets/json/offline-search-index.json (> 2 MiB) still splits.
+    custom_site = workspace / "site-custom-index"
+    custom_output = workspace / "public-custom-index"
+    copy_fixture_site(custom_site, "flat", True, subpath=False)
+    override_index = custom_site / "assets/json/offline-search-index.json"
+    override_index.parent.mkdir(parents=True, exist_ok=True)
+    override_index.write_text(
+        '{{- $pad := strings.Repeat 2200000 "x" -}}\n'
+        '{{- $docs := slice (dict "ref" "/en/docs/guides/tutorial/" "title" "Custom" "custom" true "body" $pad) -}}\n'
+        '{{- $docs | jsonify -}}\n',
+        encoding="utf-8",
+    )
+    log_custom = run_hugo(custom_site, custom_output, workspace / "cache-custom-index")
+    require(
+        "invalid search_boost" not in log_custom,
+        f"overridden index template triggered stock pre-extraction warnings: {log_custom}",
+    )
+    require(not list(custom_output.glob("offline-search-source*")),
+            "custom index override published offline-search-source")
+    en_docs = json.loads(index_path(custom_output, "en").read_text(encoding="utf-8"))
+    require(
+        len(en_docs) == 1 and en_docs[0].get("custom") is True and "body" not in en_docs[0],
+        f"custom index override did not preserve fields or split body: {en_docs}",
+    )
+    body_files = sorted(custom_output.glob("offline-search-body.en*.json"))
+    require(len(body_files) == 1, f"custom index override did not publish split body: {body_files}")
+    bodies = json.loads(body_files[0].read_text(encoding="utf-8"))
+    require(
+        len(bodies) == 1 and len(bodies[0]["body"]) == 2200000,
+        "custom index override lost split body content",
+    )
+
+    # 2. Custom metadata key before "body" + layout bypassing content/render.html.
+    meta_site = workspace / "site-custom-meta"
+    meta_output = workspace / "public-custom-meta"
+    copy_fixture_site(meta_site, "flat", True, subpath=False)
+    custom_meta = meta_site / "layouts/_partials/search/metadata.html"
+    custom_meta.parent.mkdir(parents=True, exist_ok=True)
+    custom_meta.write_text(
+        '{{- return (dict "author" "probe-author" "root" "docs" "section" "docs" "type" "docs" '
+        '"keywords" (slice) "boost" 1.0 "breadcrumb" (slice "Docs") "icon" "fa-solid fa-book") -}}\n',
+        encoding="utf-8",
+    )
+    bypass_layout = meta_site / "layouts/docs/bypass.html"
+    bypass_layout.parent.mkdir(parents=True, exist_ok=True)
+    bypass_layout.write_text(
+        '{{ define "main" }}<div class="bypass">{{ .Content }}</div>{{ end }}\n',
+        encoding="utf-8",
+    )
+    tight_sc = meta_site / "layouts/_shortcodes/tight-heading.html"
+    tight_sc.parent.mkdir(parents=True, exist_ok=True)
+    tight_sc.write_text(
+        '<p>TightBefore</p><h3 id="tight-head"><span id="tight-entry" '
+        'data-td-search-entry="TightEntry">Tight</span>Body</h3>',
+        encoding="utf-8",
+    )
+    (meta_site / "content/docs/bypass.md").write_text(
+        '---\ntitle: "Bypass Page"\nlayout: bypass\n---\n\n## Direct Heading\n\nbypass_needle_token\n\n{{< tight-heading >}}\n',
+        encoding="utf-8",
+    )
+    run_hugo(meta_site, meta_output, workspace / "cache-custom-meta")
+    meta_docs = json.loads(index_path(meta_output, "en").read_text(encoding="utf-8"))
+    bypass = by_suffix(meta_docs, "/docs/bypass/")
+    starts = {s["id"]: s["start"] for s in bypass.get("sections", []) if "start" in s}
+    bbytes = bypass.get("body", "").encode()
+    require(
+        bypass.get("author") == "probe-author"
+        and "bypass_needle_token" in bypass.get("body", "")
+        and "direct-heading" in starts
+        and "tight-head" in starts and starts["tight-head"] == starts.get("tight-entry")
+        and bbytes[starts["tight-head"]:].startswith(b"TightBody")
+        and b"TightBefore TightBody" in bbytes,
+        f"custom metadata, tight heading offset, or bypass fallback failed: {bypass}",
+    )
+
+
 def main() -> int:
     reports: list[str] = []
     built_indexes: dict[str, dict[str, Path]] = {}
@@ -396,6 +485,7 @@ def main() -> int:
                 )
 
             reports.append(validate_split(workspace, budget))
+            validate_overrides_and_defer(workspace)
 
             # Scope reductions must retain only the promised searchable fields.
             for scope in ("title", "heading", "summary"):

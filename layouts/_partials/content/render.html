@@ -1,5 +1,22 @@
-{{- /* Render once, then register content-derived runtimes. */ -}}
+{{- /* Render once, then register content-derived runtimes and, when local
+     search is enabled, pre-extract this page's search record in parallel. */ -}}
 {{- $content := .Content -}}
 {{- partial "code/register-rendered-ids.html" (dict "page" . "content" $content) -}}
 {{- partial "content/register-derived.html" (dict "page" . "html" $content "raw" .RawContent) -}}
+{{- if eq (lower (.Store.Get "tdOutputFormat" | default "html")) "html" -}}
+  {{- $searchCfg := partialCached "search/config.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+  {{- if and $searchCfg.preExtract (in (slice "page" "section") .Kind) (not .Params.search_exclude) (not .Params.sidebar_divider) .RelPermalink .RawContent -}}
+    {{- $existing := .Store.Get "tdSearchEntry" -}}
+    {{- if not (and $existing (eq $existing.site .Site.Home) (eq $existing.scope $searchCfg.scope) (eq $existing.summaryLength $searchCfg.summaryLength)) -}}
+      {{- with partial "content/published-html.html" . -}}
+        {{- $.Store.Set "tdSearchEntry" (partial "search/page-entry.html" (dict
+              "page" $
+              "scope" $searchCfg.scope
+              "summaryLength" $searchCfg.summaryLength
+              "html" .
+              "content" $content)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- return $content -}}

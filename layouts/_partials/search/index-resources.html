@@ -1,10 +1,16 @@
 {{- /* The local-search files of one language, as resources.
 
-     The index template writes every document, with its body in `content`
-     scope. Within the 2 MiB single-file budget that output is the index,
-     byte for byte. Beyond it the bodies move to a second file, so the first
-     download holds only what locates a page: titles, headings, anchors,
-     keywords and descriptions. The palette fetches the bodies afterwards.
+     Within the 2 MiB single-file budget one index carries every document,
+     including page bodies in `content` scope. Beyond it the bodies move to a
+     second file, so the first download holds only what locates a page: titles,
+     headings, anchors, keywords and descriptions. The palette fetches the
+     bodies afterwards.
+
+     When assets/json/offline-search-index.json is the stock theme template,
+     search/build-index.html assembles the index directly from per-page records
+     pre-extracted in parallel during HTML rendering, avoiding double JSON
+     serialization and re-parsing. A site that overrides that asset keeps the
+     ExecuteAsTemplate + JSON split fallback.
 
      Empty sites publish no index. Roles with a directory prefix publish both
      files under their site directory so a prefix rule confines them.
@@ -22,42 +28,53 @@
 {{- $key := $lang -}}
 {{- if not .Site.Version.IsDefault }}{{ $key = printf "%s.%s" .Site.Version.Name $key }}{{ end -}}
 {{- if not .Site.Role.IsDefault }}{{ $key = printf "%s.%s" .Site.Role.Name $key }}{{ end -}}
-{{- $source := resources.Get "json/offline-search-index.json"
-      | resources.ExecuteAsTemplate (printf "%soffline-search-source.%s.json" $dirPrefix $key) .Site.Home -}}
-{{- $content := $source.Content -}}
+{{- $cfg := partialCached "search/config.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $content := "" -}}
 {{- $body := false -}}
 {{- $bytes := 0 -}}
-{{- if gt (len $content) 2097152 -}}
-  {{- /* A site may override the index template; output that is not a JSON
-       list is published as it is. */ -}}
-  {{- $parsed := try (transform.Unmarshal $content) -}}
-  {{- $documents := false -}}
-  {{- if $parsed.Err -}}
-    {{- warnf "local search index for %q is not valid JSON; publishing it unsplit" $lang -}}
-  {{- else -}}
-    {{- $documents = $parsed.Value -}}
+{{- if $cfg.stock -}}
+  {{- $built := partial "search/build-index.html" (dict "home" .Site.Home) -}}
+  {{- $content = $built.index -}}
+  {{- if $built.body -}}
+    {{- $bytes = $built.bytes -}}
+    {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $built.body -}}
   {{- end -}}
-  {{- $entries := slice -}}
-  {{- $bodies := slice -}}
-  {{- if reflect.IsSlice $documents -}}
-    {{- range $documents -}}
-      {{- $document := . -}}
-      {{- $entry := dict -}}
-      {{- range $key, $value := $document -}}
-        {{- if ne $key "body" }}{{ $entry = merge $entry (dict $key $value) }}{{ end -}}
-      {{- end -}}
-      {{- $entries = $entries | append $entry -}}
-      {{- if and $document.ref $document.body -}}
-        {{- $bodies = $bodies | append (dict "ref" $document.ref "body" $document.body) -}}
+{{- else -}}
+  {{- $source := resources.Get "json/offline-search-index.json"
+        | resources.ExecuteAsTemplate (printf "%soffline-search-source.%s.json" $dirPrefix $key) .Site.Home -}}
+  {{- $content = $source.Content -}}
+  {{- if gt (len $content) 2097152 -}}
+    {{- /* A site may override the index template; output that is not a JSON
+         list is published as it is. */ -}}
+    {{- $parsed := try (transform.Unmarshal $content) -}}
+    {{- $documents := false -}}
+    {{- if $parsed.Err -}}
+      {{- warnf "local search index for %q is not valid JSON; publishing it unsplit" $lang -}}
+    {{- else -}}
+      {{- $documents = $parsed.Value -}}
+    {{- end -}}
+    {{- $entries := slice -}}
+    {{- $bodies := slice -}}
+    {{- if reflect.IsSlice $documents -}}
+      {{- range $documents -}}
+        {{- $document := . -}}
+        {{- $entry := newScratch -}}
+        {{- range $k, $value := $document -}}
+          {{- if ne $k "body" }}{{ $entry.SetInMap "doc" $k $value }}{{ end -}}
+        {{- end -}}
+        {{- $entries = $entries | append ($entry.Get "doc" | default dict) -}}
+        {{- if and $document.ref $document.body -}}
+          {{- $bodies = $bodies | append (dict "ref" $document.ref "body" $document.body) -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
-  {{- end -}}
-  {{- /* A site template that writes no bodies has nothing to move. */ -}}
-  {{- if $bodies -}}
-    {{- $content = $entries | jsonify -}}
-    {{- $text := $bodies | jsonify -}}
-    {{- $bytes = len $text -}}
-    {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $text -}}
+    {{- /* A site template that writes no bodies has nothing to move. */ -}}
+    {{- if $bodies -}}
+      {{- $content = $entries | jsonify -}}
+      {{- $text := $bodies | jsonify -}}
+      {{- $bytes = len $text -}}
+      {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $text -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $index := resources.FromString (printf "%soffline-search-index.%s.json" $dirPrefix $key) $content -}}

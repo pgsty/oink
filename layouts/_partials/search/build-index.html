@@ -1,0 +1,61 @@
+{{- /* Assemble one site's local-search index from per-page records cached in
+     Page.Store during parallel HTML rendering, falling back to on-demand
+     extraction for any page whose layout bypassed content/render.html.
+
+     Returns dict "index" (JSON string) "body" (JSON string or "") "bytes" (int).
+     Pass "unsplitOnly" true to always emit the single unsplit JSON array. */ -}}
+{{- $home := .home -}}
+{{- $unsplitOnly := .unsplitOnly | default false -}}
+{{- $site := $home.Site -}}
+{{- $opts := partialCached "search/index-options.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $scope := $opts.scope -}}
+{{- $summaryLength := $opts.summaryLength -}}
+{{- $entries := slice -}}
+{{- $unsplitTotal := 1 -}}
+{{- $hasAnyBody := false -}}
+{{- $pages := where $site.Pages "Kind" "in" (slice "page" "section") -}}
+{{- range $pages -}}
+  {{- if or .Params.search_exclude (ne .Site.Home $home) }}{{ continue }}{{ end -}}
+  {{- if or (not .RelPermalink) .Params.sidebar_divider }}{{ continue }}{{ end -}}
+  {{- if not .RawContent }}{{ continue }}{{ end -}}
+  {{- $html := partial "content/published-html.html" . -}}
+  {{- if not $html }}{{ continue }}{{ end -}}
+  {{- $entry := .Store.Get "tdSearchEntry" -}}
+  {{- if not (and $entry (eq $entry.site $home) (eq $entry.scope $scope) (eq $entry.summaryLength $summaryLength)) -}}
+    {{- $entry = partial "search/page-entry.html" (dict "page" . "scope" $scope "summaryLength" $summaryLength "html" $html) -}}
+  {{- end -}}
+  {{- $entries = $entries | append $entry -}}
+  {{- $unsplitTotal = add $unsplitTotal $entry.unsplitLen 1 -}}
+  {{- if $entry.hasBody }}{{ $hasAnyBody = true }}{{ end -}}
+{{- end -}}
+{{- if not $entries -}}
+  {{- return (dict "index" "[]" "body" "" "bytes" 0) -}}
+{{- end -}}
+{{- $split := and (not $unsplitOnly) $hasAnyBody (gt $unsplitTotal 2097152) -}}
+{{- if $split -}}
+  {{- $metaJsons := slice -}}
+  {{- $bodyJsons := slice -}}
+  {{- range $entries -}}
+    {{- $metaJsons = $metaJsons | append .metaJson -}}
+    {{- if .hasBody -}}
+      {{- $bodyJsons = $bodyJsons | append (printf `{"body":%s,"ref":%s}` .bodyJson .refJson) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $indexText := printf "[%s]" (delimit $metaJsons ",") -}}
+  {{- $bodyText := printf "[%s]" (delimit $bodyJsons ",") -}}
+  {{- return (dict "index" $indexText "body" $bodyText "bytes" (len $bodyText)) -}}
+{{- end -}}
+{{- if ne $scope "content" -}}
+  {{- $metaJsons := slice -}}
+  {{- range $entries }}{{ $metaJsons = $metaJsons | append .metaJson }}{{ end -}}
+  {{- return (dict "index" (printf "[%s]" (delimit $metaJsons ",")) "body" "" "bytes" 0) -}}
+{{- end -}}
+{{- $docJsons := slice -}}
+{{- range $entries -}}
+  {{- if .docJson -}}
+    {{- $docJsons = $docJsons | append .docJson -}}
+  {{- else -}}
+    {{- $docJsons = $docJsons | append (printf `{"body":%s,%s` .bodyJson (strings.TrimPrefix "{" .metaJson)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "index" (printf "[%s]" (delimit $docJsons ",")) "body" "" "bytes" 0) -}}

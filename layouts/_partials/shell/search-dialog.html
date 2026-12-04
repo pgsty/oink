@@ -1,18 +1,33 @@
+{{- /* Defer dialog assembly until after all pages have finished parallel HTML
+     rendering, so search/index-resources.html never blocks page workers on a
+     single partialCached lock. templates.Defer caches its output per key
+     (base URL, language, version, role, and section scope) and must not be
+     called inside partialCached. */ -}}
 {{- if partial "shell/search-enabled.html" . -}}
-{{- $search := partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{- $scopeSection := false -}}
+{{- $scopeKey := "" -}}
+{{- $scopeTitle := "" -}}
 {{- with .FirstSection -}}
-  {{- if and (eq .Kind "section") (ne .Section "") }}{{ $scopeSection = . }}{{ end -}}
+  {{- if and (eq .Kind "section") (ne .Section "") -}}
+    {{- $scopeKey = .Section -}}
+    {{- $scopeTitle = .LinkTitle | default .Title -}}
+  {{- end -}}
 {{- end -}}
+{{- $deferKey := printf "oink-search-dialog:%s:%s:%s:%s:%s" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $scopeKey -}}
+{{- $deferData := dict "scope" $scopeKey "scopeTitle" $scopeTitle -}}
+{{- with (templates.Defer (dict "key" $deferKey "data" $deferData)) -}}
+{{- $scope := .scope -}}
+{{- $scopeTitle := .scopeTitle -}}
+{{- $search := partialCached "search/index-resources.html" site.Home site.BaseURL site.Language.Lang site.Version.Name site.Role.Name -}}
+{{- with $search.index -}}
 <div id="td-shell-search" class="td-shell-search" hidden
-     data-td-index-src="{{ $search.index.RelPermalink }}"
+     data-td-index-src="{{ .RelPermalink }}"
      {{- with $search.body }}
      data-td-body-src="{{ .RelPermalink }}" data-td-body-bytes="{{ $search.bytes }}"
      data-td-t-body-load="{{ T "ui_search_body_load" }}"
      data-td-t-body-loading="{{ T "ui_search_body_loading" }}"
      {{- end }}
      data-td-max-results="{{ partial "validate.html" (dict
-       "value" .Site.Params.offline_search_max_results "kind" "int"
+       "value" site.Params.offline_search_max_results "kind" "int"
        "min" 1 "fallback" 10 "key" "params.offline_search_max_results") }}"
      data-td-t-empty="{{ T "ui_search_empty" }}"
      data-td-t-loading="{{ T "ui_search_loading" }}"
@@ -43,7 +58,7 @@
         <kbd>esc</kbd>
       </button>
     </div>
-    {{ with $scopeSection }}
+    {{ if $scope }}
     <div class="td-shell-search__scope" data-td-search-scope-row>
       <span id="td-search-scope-label" class="td-shell-search__scope-label">{{ T "ui_search_scope" }}</span>
       <div id="td-search-scope" class="td-shell-search__scope-options" role="radiogroup"
@@ -53,8 +68,8 @@
           <span>{{ T "ui_search_scope_all" }}</span>
         </label>
         <label class="td-shell-search__scope-option">
-          <input type="radio" name="td-search-scope" value="{{ .Section }}" tabindex="-1" data-td-search-scope>
-          <span>{{ .LinkTitle | default .Title }}</span>
+          <input type="radio" name="td-search-scope" value="{{ $scope }}" tabindex="-1" data-td-search-scope>
+          <span>{{ $scopeTitle }}</span>
         </label>
       </div>
     </div>
@@ -72,4 +87,6 @@
     </div>
   </div>
 </div>
+{{- end -}}
+{{- end -}}
 {{- end -}}

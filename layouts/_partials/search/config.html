@@ -1,0 +1,31 @@
+{{- /* Site-level local search configuration, cached once per site cell.
+     shell/search-enabled.html owns warnings for params.offline_search and
+     params.offline_search_on_serve; this partial normalizes them quietly and
+     checks whether assets/json/offline-search-index.json is the stock template
+     so content/render.html only pre-extracts entries when they will be used. */ -}}
+{{- $offlineSearch := false -}}
+{{- if isset .Params "offline_search" }}{{ $offlineSearch = .Params.offline_search }}{{ end -}}
+{{- if eq (printf "%T" $offlineSearch) "string" -}}
+  {{- if eq $offlineSearch "true" }}{{ $offlineSearch = true }}{{ else if eq $offlineSearch "false" }}{{ $offlineSearch = false }}{{ end -}}
+{{- end -}}
+{{- if ne (printf "%T" $offlineSearch) "bool" }}{{ $offlineSearch = false }}{{ end -}}
+{{- $serveSearch := true -}}
+{{- if isset .Params "offline_search_on_serve" }}{{ $serveSearch = .Params.offline_search_on_serve }}{{ end -}}
+{{- if eq (printf "%T" $serveSearch) "string" -}}
+  {{- if eq $serveSearch "true" }}{{ $serveSearch = true }}{{ else if eq $serveSearch "false" }}{{ $serveSearch = false }}{{ end -}}
+{{- end -}}
+{{- if ne (printf "%T" $serveSearch) "bool" }}{{ $serveSearch = true }}{{ end -}}
+{{- $emptySite := partialCached "content/site-empty.html" . .Language.Lang .Version.Name .Role.Name -}}
+{{- $enabled := and (not $emptySite) $offlineSearch (or (not hugo.IsServer) $serveSearch) -}}
+{{- $template := resources.Get "json/offline-search-index.json" -}}
+{{- $stockMarker := `{{- partial "search/index-source.html" . -}}` -}}
+{{- $stock := and $template (eq (strings.TrimSpace $template.Content) $stockMarker) -}}
+{{- $preExtract := and $enabled $stock -}}
+{{- $scope := "content" -}}
+{{- $summaryLength := 70 -}}
+{{- if $preExtract -}}
+  {{- $opts := partialCached "search/index-options.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+  {{- $scope = $opts.scope -}}
+  {{- $summaryLength = $opts.summaryLength -}}
+{{- end -}}
+{{- return (dict "enabled" $enabled "stock" $stock "preExtract" $preExtract "scope" $scope "summaryLength" $summaryLength) -}}

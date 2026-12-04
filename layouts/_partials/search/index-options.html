@@ -1,0 +1,11 @@
+{{- /* Validated local-search indexing options for one site cell.
+     Call through partialCached keyed by base URL, language, version, role. */ -}}
+{{- $scope := .Params.offline_search_index | default "content" | lower -}}
+{{- if not (in (slice "title" "heading" "summary" "content") $scope) -}}
+  {{- warnf "invalid params.offline_search_index %q (allowed: title | heading | summary | content); using content" $scope -}}
+  {{- $scope = "content" -}}
+{{- end -}}
+{{- $summaryLength := partial "validate.html" (dict
+    "value" .Params.offline_search_summary_length "kind" "int"
+    "min" 1 "fallback" 70 "key" "params.offline_search_summary_length") -}}
+{{- return (dict "scope" $scope "summaryLength" $summaryLength) -}}

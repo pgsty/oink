@@ -1,0 +1,13 @@
+[{{- $comma := "" -}}
+{{- range .pages -}}
+  {{- with $.rows.Get .Path -}}
+    {{- if eq $.part "body" -}}
+      {{- if not .moveBody }}{{ continue }}{{ end -}}
+      {{- $comma -}}{"body":{{ .body }},"ref":{{ .ref }}}
+    {{- else -}}
+      {{- $comma -}}{{ .prefix }}{{ if and (eq $.part "all") .body }}"body":{{ .body }},{{ end }}{{ .tail }}
+    {{- end -}}
+    {{- $comma = "," -}}
+  {{- end -}}
+{{- end -}}]
+{{- "" -}}

@@ -1,0 +1,73 @@
+{{- $scope := .page.FirstSection -}}
+{{- if not (and $scope (eq $scope.Kind "section") $scope.Section) }}{{ $scope = false }}{{ end -}}
+{{- $search := .search -}}
+{{- with $search.index -}}
+<div id="td-shell-search" class="td-shell-search" hidden
+     data-td-index-src="{{ .RelPermalink }}"
+     {{- with $search.body }}
+     data-td-body-src="{{ .RelPermalink }}" data-td-body-bytes="{{ $search.bytes }}"
+     data-td-t-body-load="{{ T "ui_search_body_load" }}"
+     data-td-t-body-loading="{{ T "ui_search_body_loading" }}"
+     {{- end }}
+     data-td-max-results="{{ partial "validate.html" (dict
+       "value" $.page.Site.Params.offline_search_max_results "kind" "int"
+       "min" 1 "fallback" 10 "key" "params.offline_search_max_results") }}"
+     data-td-t-empty="{{ T "ui_search_empty" }}"
+     data-td-t-loading="{{ T "ui_search_loading" }}"
+     data-td-t-partial="{{ T "ui_search_partial" }}"
+     data-td-t-partial-results="{{ T "ui_search_partial_results" }}"
+     data-td-t-results="{{ T "ui_search_results" }}"
+     data-td-t-actions="{{ T "ui_palette_actions" }}"
+     data-td-t-page-actions="{{ T "ui_palette_page_actions" }}"
+     data-td-t-preferences="{{ T "ui_palette_preferences" }}"
+     data-td-t-commands="{{ T "ui_palette_commands" }}"
+     data-td-t-quick-links="{{ T "ui_palette_quick_links" }}"
+     data-td-t-no-commands="{{ T "ui_palette_no_commands" }}"
+     data-td-t-choice="{{ T "ui_palette_choose" }}"
+     data-td-t-action-failed="{{ T "ui_palette_action_failed" }}"
+     data-td-t-index-unavailable="{{ T "ui_palette_index_unavailable" }}"
+     data-td-t-pages="{{ T "ui_palette_pages" }}">
+  <div class="td-shell-search__backdrop" data-td-shell-search-close></div>
+  <div class="td-shell-search__panel" role="dialog" aria-modal="true" aria-label="{{ T "ui_search" }}">
+    <div class="td-shell-search__head">
+      {{ partialCached "shell/icon.html" "search" "search" }}
+      <input type="search" class="td-shell-search__input" placeholder="{{ T "ui_search" }}"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+             aria-controls="td-shell-search-results" aria-expanded="false"
+             aria-label="{{ T "ui_search" }}" enterkeyhint="go">
+      <button type="button" class="td-shell-search__esc" data-td-shell-search-close
+        aria-label="Esc: {{ T "ui_search_close" }}" aria-keyshortcuts="Escape">
+        <kbd>esc</kbd>
+      </button>
+    </div>
+    {{ with $scope }}
+    <div class="td-shell-search__scope" data-td-search-scope-row>
+      <span id="td-search-scope-label" class="td-shell-search__scope-label">{{ T "ui_search_scope" }}</span>
+      <div id="td-search-scope" class="td-shell-search__scope-options" role="radiogroup"
+        aria-labelledby="td-search-scope-label">
+        <label class="td-shell-search__scope-option">
+          <input type="radio" name="td-search-scope" value="" tabindex="0" data-td-search-scope checked>
+          <span>{{ T "ui_search_scope_all" }}</span>
+        </label>
+        <label class="td-shell-search__scope-option">
+          <input type="radio" name="td-search-scope" value="{{ .Section }}" tabindex="-1" data-td-search-scope>
+          <span>{{ .LinkTitle | default .Title }}</span>
+        </label>
+      </div>
+    </div>
+    {{ end }}
+    <div id="td-shell-search-results" class="td-shell-search__list" role="listbox"
+      aria-label="{{ T "ui_search" }}"></div>
+    <div class="td-shell-search__footer">
+      <div class="td-shell-search__status" role="status" aria-live="polite" aria-atomic="true"
+        data-td-shell-search-status></div>
+      <div class="td-shell-search__foot" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> {{ T "ui_search_nav" }}</span>
+        <span><kbd>↵</kbd> {{ T "ui_search_open" }}</span>
+        <span><kbd>esc</kbd> {{ T "ui_search_close" }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+{{- end -}}

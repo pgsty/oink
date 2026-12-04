@@ -8,7 +8,7 @@
 
      When assets/json/offline-search-index.json is the stock theme template,
      search/build-index.html assembles the index directly from per-page records
-     pre-extracted in parallel during HTML rendering, avoiding double JSON
+     prepared by the page workers during HTML rendering, avoiding double JSON
      serialization and re-parsing. A site that overrides that asset keeps the
      ExecuteAsTemplate + JSON split fallback.
 
@@ -28,12 +28,12 @@
 {{- $key := $lang -}}
 {{- if not .Site.Version.IsDefault }}{{ $key = printf "%s.%s" .Site.Version.Name $key }}{{ end -}}
 {{- if not .Site.Role.IsDefault }}{{ $key = printf "%s.%s" .Site.Role.Name $key }}{{ end -}}
-{{- $cfg := partialCached "search/config.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $cfg := partialCached "search/config.html" . .Site -}}
 {{- $content := "" -}}
 {{- $body := false -}}
 {{- $bytes := 0 -}}
 {{- if $cfg.stock -}}
-  {{- $built := partial "search/build-index.html" (dict "home" .Site.Home) -}}
+  {{- $built := partial "search/build-index.html" (dict "home" .Site.Home "entries" ($cfg.cache.Get "entries")) -}}
   {{- $content = $built.index -}}
   {{- if $built.body -}}
     {{- $bytes = $built.bytes -}}
@@ -53,25 +53,24 @@
     {{- else -}}
       {{- $documents = $parsed.Value -}}
     {{- end -}}
-    {{- $entries := slice -}}
-    {{- $bodies := slice -}}
+    {{- $rows := newScratch -}}
     {{- if reflect.IsSlice $documents -}}
-      {{- range $documents -}}
-        {{- $document := . -}}
+      {{- range $i, $document := $documents -}}
+        {{- $key := printf "%016x" $i -}}
         {{- $entry := newScratch -}}
         {{- range $k, $value := $document -}}
           {{- if ne $k "body" }}{{ $entry.SetInMap "doc" $k $value }}{{ end -}}
         {{- end -}}
-        {{- $entries = $entries | append ($entry.Get "doc" | default dict) -}}
+        {{- $rows.SetInMap "index" $key ($entry.Get "doc" | default dict) -}}
         {{- if and $document.ref $document.body -}}
-          {{- $bodies = $bodies | append (dict "ref" $document.ref "body" $document.body) -}}
+          {{- $rows.SetInMap "body" $key (dict "ref" $document.ref "body" $document.body) -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
     {{- /* A site template that writes no bodies has nothing to move. */ -}}
-    {{- if $bodies -}}
-      {{- $content = $entries | jsonify -}}
-      {{- $text := $bodies | jsonify -}}
+    {{- with $rows.GetSortedMapValues "body" -}}
+      {{- $content = $rows.GetSortedMapValues "index" | jsonify -}}
+      {{- $text := . | jsonify -}}
       {{- $bytes = len $text -}}
       {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $text -}}
     {{- end -}}
@@ -82,4 +81,8 @@
   {{- $index = $index | fingerprint "md5" -}}
   {{- with $body }}{{ $body = . | fingerprint "md5" }}{{ end -}}
 {{- end -}}
-{{- return (dict "index" $index "body" $body "bytes" $bytes) -}}
+{{- $resources := dict "index" $index "body" $body "bytes" $bytes -}}
+{{- /* A direct resource caller may have claimed the first page for this site. */ -}}
+{{- $cfg.cache.Set "resources" $resources -}}
+{{- $cfg.cache.Delete "entries" -}}
+{{- return $resources -}}

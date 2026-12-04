@@ -4,15 +4,19 @@
 from __future__ import annotations
 
 import gzip
-from html.parser import HTMLParser
-from urllib.parse import unquote
 import json
 import re
+import socket
 import subprocess
 import sys
 import tempfile
+import time
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
+from urllib.parse import unquote
+from urllib.request import urlopen
 
 from navigation_fixture import FIXTURE_ROOT, LANGUAGES, copy_fixture_site, run_hugo
 from test_site import ROOT, theme_warnings
@@ -277,17 +281,6 @@ def validate_split(workspace: Path, budget: dict[str, int]) -> str:
 
 def validate_overrides_and_defer(workspace: Path) -> None:
     """Verify deferred dialog wiring, custom index/metadata overrides, and fallback."""
-    dialog = (ROOT / "layouts/_partials/shell/search-dialog.html").read_text(encoding="utf-8")
-    scripts = (ROOT / "layouts/_partials/scripts.html").read_text(encoding="utf-8")
-    render = (ROOT / "layouts/_partials/content/render.html").read_text(encoding="utf-8")
-    require("templates.Defer" in dialog, "search-dialog.html does not defer index resolution")
-    require(
-        'partial "shell/search-dialog.html"' in scripts
-        and 'partialCached "shell/search-dialog.html"' not in scripts,
-        "scripts.html wraps deferred search-dialog.html in partialCached",
-    )
-    require('"tdSearchEntry"' in render, "content/render.html lost parallel search pre-extraction")
-
     # 1. Consumer override of assets/json/offline-search-index.json (> 2 MiB) still splits.
     custom_site = workspace / "site-custom-index"
     custom_output = workspace / "public-custom-index"
@@ -296,7 +289,7 @@ def validate_overrides_and_defer(workspace: Path) -> None:
     override_index.parent.mkdir(parents=True, exist_ok=True)
     override_index.write_text(
         '{{- $pad := strings.Repeat 2200000 "x" -}}\n'
-        '{{- $docs := slice (dict "ref" "/en/docs/guides/tutorial/" "title" "Custom" "custom" true "body" $pad) -}}\n'
+        '{{- $docs := slice (dict "ref" "/en/docs/guides/tutorial/" "title" "Custom" "custom" true "language" .Site.Current.Language.Lang "body" $pad) -}}\n'
         '{{- $docs | jsonify -}}\n',
         encoding="utf-8",
     )
@@ -312,6 +305,9 @@ def validate_overrides_and_defer(workspace: Path) -> None:
         len(en_docs) == 1 and en_docs[0].get("custom") is True and "body" not in en_docs[0],
         f"custom index override did not preserve fields or split body: {en_docs}",
     )
+    for lang in LANGUAGES:
+        record, = json.loads(index_path(custom_output, lang).read_bytes())
+        require(record["language"] == lang, f"custom index ran in the wrong site for {lang}")
     body_files = sorted(custom_output.glob("offline-search-body.en*.json"))
     require(len(body_files) == 1, f"custom index override did not publish split body: {body_files}")
     bodies = json.loads(body_files[0].read_text(encoding="utf-8"))
@@ -328,24 +324,32 @@ def validate_overrides_and_defer(workspace: Path) -> None:
     custom_meta.parent.mkdir(parents=True, exist_ok=True)
     custom_meta.write_text(
         '{{- return (dict "author" "probe-author" "root" "docs" "section" "docs" "type" "docs" '
-        '"keywords" (slice) "boost" 1.0 "breadcrumb" (slice "Docs") "icon" "fa-solid fa-book") -}}\n',
+        '"currentLanguage" .Site.Current.Language.Lang "keywords" (slice) "boost" 1.0 "breadcrumb" (slice "Docs") "icon" "fa-solid fa-book") -}}\n',
         encoding="utf-8",
     )
     bypass_layout = meta_site / "layouts/docs/bypass.html"
     bypass_layout.parent.mkdir(parents=True, exist_ok=True)
     bypass_layout.write_text(
-        '{{ define "main" }}<div class="bypass">{{ .Content }}</div>{{ end }}\n',
+        '{{ define "main" }}<div class="bypass">{{ (.Markup "consumer-html").Render.Content }}</div>{{ end }}\n',
         encoding="utf-8",
     )
+    (bypass_layout.parent / "bypass.print.html").write_text('''
+        {{ .Store.Set "tdOutputFormat" "print" }}{{ .Content }}
+        {{ $source := resources.Get "json/offline-search-index.json"
+            | resources.ExecuteAsTemplate "search-from-print.json" . }}
+        <a data-bytes="{{ len $source.Content }}" href="{{ $source.RelPermalink }}">Index</a>
+        <p>Restored {{ .Store.Get "tdOutputFormat" }}</p>''', encoding="utf-8")
     tight_sc = meta_site / "layouts/_shortcodes/tight-heading.html"
     tight_sc.parent.mkdir(parents=True, exist_ok=True)
     tight_sc.write_text(
         '<p>TightBefore</p><h3 id="tight-head"><span id="tight-entry" '
-        'data-td-search-entry="TightEntry">Tight</span>Body</h3>',
+        'data-td-search-entry="TightEntry">Tight</span>Body</h3>'
+        '<dIv>甲😀</diV><!-- gap --><DIV><span id="block" data-td-search-entry="Block">乙</span></DIV>',
         encoding="utf-8",
     )
     (meta_site / "content/docs/bypass.md").write_text(
-        '---\ntitle: "Bypass Page"\nlayout: bypass\n---\n\n## Direct Heading\n\nbypass_needle_token\n\n{{< tight-heading >}}\n',
+        '---\ntitle: "Bypass Page"\nlayout: bypass\noutputs: [HTML, Print, Markdown]\n---\n\n## Direct Heading\n\nbypass_needle_token\n\n{{< tight-heading >}}\n'
+        '{{< fields >}}\n{{< field name="work_mem" id="work-mem" >}}\nMemory.\n{{< /field >}}\n{{< /fields >}}\n',
         encoding="utf-8",
     )
     run_hugo(meta_site, meta_output, workspace / "cache-custom-meta")
@@ -354,14 +358,172 @@ def validate_overrides_and_defer(workspace: Path) -> None:
     starts = {s["id"]: s["start"] for s in bypass.get("sections", []) if "start" in s}
     bbytes = bypass.get("body", "").encode()
     require(
-        bypass.get("author") == "probe-author"
+        bypass.get("author") == "probe-author" and bypass["currentLanguage"] == "en"
         and "bypass_needle_token" in bypass.get("body", "")
         and "direct-heading" in starts
         and "tight-head" in starts and starts["tight-head"] == starts.get("tight-entry")
         and bbytes[starts["tight-head"]:].startswith(b"TightBody")
-        and b"TightBefore TightBody" in bbytes,
+        and b"TightBefore TightBody" in bbytes
+        and "work-mem" in starts and 'id="work-mem"' in (meta_output / "en/docs/bypass/index.html").read_text()
+        and "甲😀 乙".encode() in bbytes and bbytes[starts["block"]:].startswith("乙".encode()),
         f"custom metadata, tight heading offset, or bypass fallback failed: {bypass}",
     )
+    print_entry = by_suffix(json.loads((meta_output / "search-from-print.json").read_bytes()), "/docs/bypass/")
+    print_ids = [entry["id"] for entry in print_entry["sections"]]
+    require("work-mem" in print_ids, f"search from Print lost the HTML field anchor: {print_ids}")
+    require("Restored print" in (meta_output / "en/_print/docs/bypass/index.html").read_text(),
+            "search from Print leaked its HTML flag")
+
+
+
+def write_probe(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def build_probe(site: Path, **config: Any) -> None:
+    settings = {
+        "baseURL": "https://example.org/", "theme": ROOT.name,
+        "disableKinds": ["RSS", "sitemap", "taxonomy", "term", "404"],
+        "params": {"offline_search": True}, **config,
+    }
+    write_probe(site / "hugo.json", json.dumps(settings))
+    write_probe(site / "content/docs/one.md", "---\ntitle: One\n---\nFirst page.\n")
+
+
+def validate_dialog_callers(workspace: Path) -> None:
+    site, output = workspace / "callers", workspace / "callers-public"
+    build_probe(site, languages={"en": {"weight": 1}, "zh": {"weight": 2, "params": {
+        "offline_search_max_results": 37}}})
+    write_probe(site / "content/docs/one.zh.md", "---\ntitle: 中文\n---\n中文正文。\n")
+    write_probe(site / "layouts/_partials/consumer.html", '{{ partial "shell/search-dialog.html" . }}')
+    write_probe(site / "layouts/home.html", '''
+        {{ range hugo.Sites }}{{ if ne .Language.Lang $.Language.Lang }}{{ with .GetPage "/docs/one" }}
+          {{ partialCached "consumer.html" . .Path $.Language.Lang }}
+        {{ end }}{{ end }}{{ end }}''')
+    write_probe(site / "layouts/docs/single.html", '''
+        {{ $data := dict "page" . }}
+        {{ with (templates.Defer (dict "data" $data)) }}{{ partial "scripts.html" .page }}{{ end }}''')
+    for policy in ("local", "never"):
+        write_probe(site / f"content/docs/{policy}.md",
+                    f"---\ntitle: Hidden\nbuild: {{list: {policy}}}\nsearch_boost: BAD_HIDDEN\n---\nHidden.\n")
+    log = run_hugo(site, output, workspace / "cache-callers")
+    home = (output / "index.html").read_text()
+    require('data-td-max-results="37"' in home and 'offline-search-index.zh.' in home
+            and 'data-td-t-empty="No results found"' in home, "foreign Page or caller translation lost")
+    one = (output / "docs/one/index.html").read_text()
+    require(one.count('id="td-shell-search"') == 1 and "__hdeferred/" not in one,
+            "nested consumer Defer lost the search dialog")
+    require("BAD_HIDDEN" not in log and len(json.loads(index_path(output, "en").read_bytes())) == 1,
+            "a locally listed or unlisted page participated in search")
+
+    # Collect statistics on ordinary theme pages, with no custom dialog to seed the IDs.
+    for layout in ("home.html", "docs/single.html"):
+        (site / "layouts" / layout).unlink()
+    config = json.loads((site / "hugo.json").read_text())
+    config.update(build={"buildStats": {"enable": True}}, minify={"minifyOutput": True})
+    write_probe(site / "hugo.json", json.dumps(config))
+    run_hugo(site, output, workspace / "cache-stats")
+    elements = json.loads((site / "hugo_stats.json").read_bytes())["htmlElements"]
+    require("td-shell-search" in elements["ids"] and "td-shell-search__scope-option" in elements["classes"],
+            "buildStats missed the minified search dialog")
+
+    config["params"]["offline_search_index"] = ["bad"]
+    write_probe(site / "hugo.json", json.dumps(config))
+    for layout in ("home", "docs/single", "docs/list", "section"):
+        write_probe(site / f"layouts/{layout}.html", '{{ partial "content/render.html" . }}')
+    output = workspace / "no-dialog-public"
+    log = run_hugo(site, output, workspace / "cache-no-dialog")
+    require("offline_search_index" not in log and not list(output.rglob("offline-search-index*.json")),
+            "a shell without a dialog evaluated index options")
+
+
+def validate_exact_threshold(workspace: Path) -> None:
+    site = workspace / "threshold"
+    build_probe(site, params={"offline_search": True, "offline_search_index": "heading"})
+    empty_bodies = {"MissingValue": None, "EmptyString": "", "Zero": 0, "False": False,
+                    "EmptyArray": [], "EmptyObject": {}}
+    for title, value in empty_bodies.items():
+        write_probe(site / f"content/docs/{title.lower()}.md",
+                    f"---\ntitle: {json.dumps(title)}\nvalue: {json.dumps(value)}\n---\nAn empty body.\n")
+    write_probe(site / "layouts/_partials/search/metadata.html", '''
+        {{ if ne .Title "One" }}{{ return (dict "body" .Params.value) }}{{ end }}
+        {{ return (dict "alpha" (slice) "extra" (dict) "seq" 9007199254740993
+             "body" (print "漢😀<&" (strings.Repeat (int (.Params.pad | default 0)) "x"))) }}''')
+
+    def encoded(value: Any) -> bytes:
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        return text.replace("<", "\\u003c").replace("&", "\\u0026").encode()
+
+    base_size = 0
+    for size in (0, 2097151, 2097152, 2097153):
+        pad = max(0, size - base_size)
+        write_probe(site / "content/docs/one.md", f"---\ntitle: One\npad: {pad}\n---\nFirst page.\n")
+        output = workspace / f"threshold-{size}"
+        run_hugo(site, output, workspace / "cache-threshold")
+        payload = index_path(output, "en").read_bytes()
+        documents = json.loads(payload)
+        require({doc["title"] for doc in documents} == {"One", *empty_bodies}, "threshold fixture lost pages")
+        bodies = {**empty_bodies, "One": "漢😀<&" + "x" * pad}
+        full = [dict(doc, body=bodies[doc["title"]]) for doc in documents]
+        body_files = list(output.glob("offline-search-body.en*.json"))
+        if size == 0:
+            base_size = len(encoded(full))
+        one = by_suffix(documents, "/docs/one/")
+        require(len(encoded(full)) == (size or base_size) and one["seq"] == 9007199254740993,
+                "lost JSON precision or counted characters instead of serialized bytes")
+        if size <= 2097152:
+            require(not body_files and payload == encoded(full), f"wrong single-file output at {size}")
+        else:
+            require(all("body" not in doc for doc in documents) and payload == encoded(documents)
+                    and len(body_files) == 1
+                    and body_files[0].read_bytes() == encoded([{"ref": one["ref"], "body": bodies["One"]}]),
+                    "over-budget custom metadata body did not split losslessly")
+
+
+def validate_server_dependency(workspace: Path) -> None:
+    site = workspace / "serve"
+    build_probe(site, build={"cacheBusters": [{"source": "[.]md$", "target": "offline-search"}]})
+    write_probe(site / "content/docs/one.md", "---\ntitle: One\n---\n{{< related-title >}}\n")
+    linked = site / "content/docs/two.md"
+    write_probe(linked, "---\ntitle: BeforeEdit\n---\nLinked page.\n")
+    write_probe(site / "layouts/_shortcodes/related-title.html", '{{ (.Page.Site.GetPage "/docs/two").Title }}')
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log = workspace / "search-server.log"
+    with log.open("w") as stream:
+        server = subprocess.Popen(["hugo", "server", "--source", str(site), "--themesDir", str(ROOT.parent),
+                                   "--noBuildLock", "--bind", "127.0.0.1", "--port", str(port), "--poll", "100ms"],
+                                  stdout=stream, stderr=subprocess.STDOUT)
+        try:
+            for title in ("BeforeEdit", "AfterEdit"):
+                if title == "AfterEdit":
+                    write_probe(linked, "---\ntitle: AfterEdit\n---\nLinked page.\n")
+                deadline = time.monotonic() + 25
+                while time.monotonic() < deadline and server.poll() is None:
+                    try:
+                        with urlopen(url + "/docs/one/", timeout=2) as response:
+                            html = response.read().decode()
+                        src = re.search(r'data-td-index-src="([^"]+)"', html)
+                        if src and title in html:
+                            with urlopen(url + src[1], timeout=2) as response:
+                                doc = by_suffix(json.load(response), "/docs/one/")
+                            if title in doc["body"]:
+                                break
+                    except (URLError, TimeoutError, json.JSONDecodeError):
+                        pass
+                    time.sleep(0.1)
+                else:
+                    raise RuntimeError(f"server page and index did not reach {title}:\n{log.read_text()}")
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
 
 
 def main() -> int:
@@ -486,6 +648,9 @@ def main() -> int:
 
             reports.append(validate_split(workspace, budget))
             validate_overrides_and_defer(workspace)
+            validate_dialog_callers(workspace)
+            validate_exact_threshold(workspace)
+            validate_server_dependency(workspace)
 
             # Scope reductions must retain only the promised searchable fields.
             for scope in ("title", "heading", "summary"):

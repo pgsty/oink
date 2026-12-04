@@ -1,6 +1,6 @@
 {{- /* Validated local-search indexing options for one site cell.
      Call through partialCached keyed by base URL, language, version, role. */ -}}
-{{- $scope := .Params.offline_search_index | default "content" | lower -}}
+{{- $scope := .Params.offline_search_index | default "content" | printf "%v" | lower -}}
 {{- if not (in (slice "title" "heading" "summary" "content") $scope) -}}
   {{- warnf "invalid params.offline_search_index %q (allowed: title | heading | summary | content); using content" $scope -}}
   {{- $scope = "content" -}}

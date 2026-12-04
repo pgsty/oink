@@ -24,8 +24,7 @@
       (strings.Contains $lower "<h5")
       (strings.Contains $lower "<h6") -}}
 {{- $hasEntries := strings.Contains $lower "data-td-search-entry" -}}
-{{- $sections := slice -}}
-{{- $headings := slice -}}
+{{- $partsByOrder := newScratch -}}
 {{- $body := "" -}}
 {{- if and (not $hasHeadings) (not $hasEntries) -}}
   {{- if $isContent -}}
@@ -41,7 +40,7 @@
   {{- if and (not $isContent) (not $hasEntries) -}}
     {{- /* Summary/heading scopes without search entries need neither body
          text nor full-document rewriting; scan headings directly. */ -}}
-    {{- range findRESubmatch $headingPattern $content -}}
+    {{- range $i, $match := findRESubmatch $headingPattern $content -}}
       {{- $tag := index . 1 -}}
       {{- $id := "" -}}
       {{- range findRESubmatch $attribute $tag -}}
@@ -51,8 +50,9 @@
       {{- end -}}
       {{- if $id -}}
         {{- $title := index . 0 | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
-        {{- $sections = $sections | append (dict "id" $id "title" $title) -}}
-        {{- $headings = $headings | append $title -}}
+        {{- $key := printf "%016x" $i -}}
+        {{- $partsByOrder.SetInMap "sections" $key (dict "id" $id "title" $title) -}}
+        {{- $partsByOrder.SetInMap "headings" $key $title -}}
       {{- end -}}
     {{- end -}}
   {{- else -}}
@@ -68,10 +68,9 @@
       {{- $blocks = split (replaceRE $headingPattern (printf "%s${0}" $marker) $content) $marker -}}
     {{- end -}}
     {{- $headStart := printf "^%s" $headingPattern -}}
-    {{- $bodyParts := slice -}}
+    {{- $ordinal := 0 -}}
     {{- $bodyLen := 0 -}}
     {{- $bodyEndsSpace := false -}}
-    {{- $prevEndedBlock := false -}}
     {{- range $blockIndex, $block := $blocks -}}
       {{- $tag := "" -}}
       {{- $headingTitle := "" -}}
@@ -87,34 +86,33 @@
         {{- $parts = split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
       {{- end -}}
       {{- range $index, $part := $parts -}}
+        {{- $key := printf "%016x" $ordinal -}}
+        {{- $ordinal = add $ordinal 1 -}}
         {{- $isHeading := and (eq $index 0) $tag -}}
         {{- if $index -}}
           {{- range findRE $entryStart $part 1 }}{{ $tag = . }}{{ end -}}
         {{- end -}}
         {{- $text := "" -}}
+        {{- $space := "" -}}
         {{- if $isContent -}}
-          {{- if $part -}}
-            {{- $text = plainify $part | htmlUnescape | replaceRE `\s+` " " -}}
-          {{- end -}}
-          {{- $needsSpace := or (hasPrefix $text " ") $isHeading -}}
-          {{- if and (not $needsSpace) $index -}}
-            {{- $needsSpace = or $prevEndedBlock (gt (len (findRE `(?i)^<(?:h[1-6]|p|pre|div|li|dt|dd|tr|td|th|section|blockquote|br)\b` $tag 1)) 0) -}}
-          {{- end -}}
-          {{- if $needsSpace -}}
-            {{- if and (gt $bodyLen 0) (not $bodyEndsSpace) -}}
-              {{- $bodyParts = $bodyParts | append " " -}}
+          {{- /* plainify keeps block spacing between visible characters. At an
+               entry cut, a sentinel on the missing side lets it finish that
+               decision, including across comments and empty inline wrappers. */ -}}
+          {{- $left := and $hasEntries (gt $index 0) -}}
+          {{- $right := and $hasEntries (lt (add $index 1) (len $parts)) -}}
+          {{- if $left }}{{ $part = print "x" $part }}{{ end -}}
+          {{- if $right }}{{ $part = print $part "x" }}{{ end -}}
+          {{- $text = plainify $part -}}
+          {{- if $left }}{{ $text = strings.TrimPrefix "x" $text }}{{ end -}}
+          {{- if $right }}{{ $text = strings.TrimSuffix "x" $text }}{{ end -}}
+          {{- $text = $text | htmlUnescape | replaceRE `\s+` " " -}}
+          {{- if or $isHeading (hasPrefix $text " ") -}}
+            {{- if and $bodyLen (not $bodyEndsSpace) -}}
+              {{- $space = " " -}}
               {{- $bodyLen = add $bodyLen 1 -}}
               {{- $bodyEndsSpace = true -}}
             {{- end -}}
-            {{- if hasPrefix $text " " }}{{ $text = strings.TrimPrefix " " $text }}{{ end -}}
-          {{- end -}}
-          {{- if and $hasEntries $part -}}
-            {{- $trimmed := strings.TrimRight " \t\n\r\f" $part -}}
-            {{- $prevEndedBlock = false -}}
-            {{- if hasSuffix $trimmed ">" -}}
-              {{- $tail := strings.Substr $trimmed -24 -}}
-              {{- $prevEndedBlock = gt (len (findRE `(?i)(?:</(?:h[1-6]|p|pre|div|li|dt|dd|tr|td|th|section|blockquote)>|<br\s*/?>)$` $tail 1)) 0 -}}
-            {{- end -}}
+            {{- $text = strings.TrimPrefix " " $text -}}
           {{- end -}}
         {{- end -}}
         {{- if $tag -}}
@@ -130,23 +128,23 @@
           {{- $title = replaceRE `\s+` " " $title | strings.TrimSpace -}}
           {{- if and $id (or $isHeading $title) -}}
             {{- if $isContent -}}
-              {{- $sections = $sections | append (dict "id" $id "title" $title "start" $bodyLen) -}}
+              {{- $partsByOrder.SetInMap "sections" $key (dict "id" $id "title" $title "start" $bodyLen) -}}
             {{- else -}}
-              {{- $sections = $sections | append (dict "id" $id "title" $title) -}}
+              {{- $partsByOrder.SetInMap "sections" $key (dict "id" $id "title" $title) -}}
             {{- end -}}
-            {{- if $isHeading }}{{ $headings = $headings | append $title }}{{ end -}}
+            {{- if $isHeading }}{{ $partsByOrder.SetInMap "headings" $key $title }}{{ end -}}
           {{- else if not $isHeading -}}
             {{- warnf "%s: a data-td-search-entry element needs an id and a non-empty title; skipping it" ($.page.Path | default $.page.RelPermalink) -}}
           {{- end -}}
         {{- end -}}
+        {{- if or $space $text }}{{ $partsByOrder.SetInMap "body" $key (print $space $text) }}{{ end -}}
         {{- if $text -}}
-          {{- $bodyParts = $bodyParts | append $text -}}
           {{- $bodyLen = add $bodyLen (len $text) -}}
           {{- $bodyEndsSpace = hasSuffix $text " " -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- if $bodyParts }}{{ $body = delimit $bodyParts "" }}{{ end -}}
+    {{- with $partsByOrder.GetSortedMapValues "body" }}{{ $body = delimit . "" }}{{ end -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "sections" $sections "headings" $headings "body" $body) -}}
+{{- return (dict "sections" ($partsByOrder.GetSortedMapValues "sections" | default slice) "headings" ($partsByOrder.GetSortedMapValues "headings" | default slice) "body" $body) -}}

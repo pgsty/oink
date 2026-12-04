@@ -488,9 +488,8 @@
 
 .td-landing-section__head a {
   color: inherit;
-  text-decoration-color: color-mix(in srgb, var(--td-blue) 55%, transparent);
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
+  text-decoration: var(--td-landing-print-link-decoration,
+    var(--td-landing-heading-decoration, underline 1px color-mix(in srgb, var(--td-blue) 55%, transparent)));
   text-underline-offset: 0.16em;
 }
 

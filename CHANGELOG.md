@@ -150,12 +150,14 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   gallery. Landing layout names follow Hugo's case-insensitive lookup. A
   standalone Print layout calling `head-css.html` omits Expo and Duo View.
   Landing content links retain their printed underline, and site-owned Landing
-  shells keep their print link styling. A Duo View translation with a stable-only
-  menu inherits the host's palette.
+  shells keep their print link styling. Site rules can still override Landing
+  heading links at equal specificity. A site-wide `.lead` rule preserves the
+  Expo introduction's width. Open Duo View panes follow the host's preset
+  when a reader changes it in another tab.
   All 52 Bootstrap layers stay in core. Site-owned shells continue to request
   `chrome`, `landing`, `search` and `compare` by name. On Hugo 0.171.0 a
-  default Paper reading page with Duo View off loads 528,859 B of theme CSS
-  (78,969 B gzip), down from 655,253 B (99,583 B gzip), with the same request count.
+  default Paper reading page with Duo View off loads 528,835 B of theme CSS
+  (78,964 B gzip), down from 655,253 B (99,583 B gzip), with the same request count.
 
 - Per-page Markdown and section `llms-full.txt` reuse the rendered document
   within the same site, language, version and role.

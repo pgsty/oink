@@ -17,8 +17,16 @@ body.td-expo-shell:has(.td-expo-viewer[open]) {
   max-width: none;
 }
 
-:where(.td-expo-content) > .lead {
+/* The core article width takes over at 992px. A standalone Expo wrapper
+   keeps its own measure at every width. */
+.td-expo-content:where(:not(.td-content)) > .lead {
   max-width: 65ch;
+}
+
+@media (width < 992px) {
+  .td-expo-content > .lead {
+    max-width: 65ch;
+  }
 }
 
 .td-expo {

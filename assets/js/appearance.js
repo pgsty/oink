@@ -227,11 +227,14 @@
         applyPreset(button.getAttribute('data-td-preset-select'), true, button);
       });
     });
-    // Another tab chose or cleared a preset.
-    window.addEventListener('storage', function (event) {
-      if (event.key !== KEY && event.key !== null) return;
-      applyPreset(readStored() || sitePreset(), false);
-    });
+    // The comparison host mirrors its preset into both panes, even when a
+    // translation's own menu does not offer that preset.
+    if (!window.OinkComparePane) {
+      window.addEventListener('storage', function (event) {
+        if (event.key !== KEY && event.key !== null) return;
+        applyPreset(readStored() || sitePreset(), false);
+      });
+    }
   }
 
   // ---- The menu -------------------------------------------------------------

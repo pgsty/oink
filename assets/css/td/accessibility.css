@@ -35,7 +35,7 @@ a:active {
 }
 
 .td-landing-section__head a:is(:hover, :focus, :active) {
-  text-decoration: var(--td-landing-print-link-decoration, none);
+  --td-landing-heading-decoration: none;
 }
 
 /* Without an underline, inline links need a non-color distinction from the

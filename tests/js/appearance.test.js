@@ -5,6 +5,24 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '..', '..', 'assets/js/appearance.js'), 'utf8');
+
+test('a stable-only compare pane preserves the host’s stored preset', () => {
+  const storage = new Map([['td-preset', 'ink']]);
+  const win = Object.assign(new EventTarget(), {
+    OinkComparePane: true,
+    localStorage: { getItem: key => storage.get(key), removeItem: key => storage.delete(key) },
+  });
+  const radios = ['paper', 'slate'].map(name => ({ getAttribute: () => name, addEventListener() {} }));
+  const document = {
+    readyState: 'complete',
+    documentElement: { getAttribute: () => 'paper' },
+    querySelectorAll: selector => selector === '[data-td-preset-value]' ? radios : [],
+  };
+  vm.runInNewContext(source, { window: win, document });
+  win.dispatchEvent(Object.assign(new Event('storage'), { key: 'td-preset' }));
+  assert.equal(storage.get('td-preset'), 'ink');
+});
 
 test('appearance registers switch_preset once across DOMContentLoaded and falls back to manifest options when chrome is suppressed', () => {
   const attributes = new Map([
@@ -58,10 +76,6 @@ test('appearance registers switch_preset once across DOMContentLoaded and falls 
     },
   };
 
-  const source = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'assets/js/appearance.js'),
-    'utf8',
-  );
   vm.runInNewContext(source, {
     window: fakeWindow,
     document: fakeDocument,
@@ -161,10 +175,6 @@ test('appearance syncs and activates in-page [data-td-preset-select] buttons wit
     dispatchEvent() {},
   };
 
-  const source = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'assets/js/appearance.js'),
-    'utf8',
-  );
   vm.runInNewContext(source, {
     window: fakeWindow,
     document: fakeDocument,

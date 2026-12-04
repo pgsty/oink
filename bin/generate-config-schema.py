@@ -344,6 +344,38 @@ def build(check_params) -> dict[str, str]:
     map_props["max_zoom"]["minimum"] = int(map_zoom[1])
     map_props["max_zoom"]["maximum"] = int(map_zoom[2])
 
+    repo_resolver = (ROOT / "layouts/_partials/actions/repo-resolve.html").read_text()
+    repo_platforms = re.search(r'\$platforms\s*:=\s*slice((?:\s+"[a-z]+")+)', repo_resolver)
+    if not repo_platforms:
+        raise SystemExit("repo-resolve partial has no platform slice")
+    platform_enum = re.findall(r'"([a-z]+)"', repo_platforms[1])
+    repo_node = params_schema["properties"]["repo"]
+    repo_node["additionalProperties"] = False
+    repo_props = repo_node["properties"]
+    repo_props["platform"]["enum"] = platform_enum
+    repo_props["project_platform"]["enum"] = platform_enum
+    repo_props["path_base"].pop("type", None)
+    repo_props["path_base"]["anyOf"] = [
+        {"type": "string"},
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["from"],
+            "properties": {
+                "from": {"type": "string", "minLength": 1},
+                "to": {"type": "string"},
+            },
+        },
+    ]
+    urls_node = repo_props["urls"]
+    urls_node["additionalProperties"] = False
+    for action_name, action_schema in urls_node["properties"].items():
+        action_schema.pop("type", None)
+        action_schema["anyOf"] = [
+            {"const": False},
+            {"type": "string"},
+        ]
+
     for key, reason in FRONT_SCHEMA_EXCLUDES.items():
         if key not in page_keys:
             raise SystemExit(

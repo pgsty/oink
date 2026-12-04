@@ -18,7 +18,8 @@
     {{- $wordmarkURL = .RelPermalink -}}
   {{- end -}}
 {{- end -}}
-{{- $projectRepo := .Site.Params.github_project_repo | default .Site.Params.github_repo -}}
+{{- $repoCfg := partialCached "actions/repo-site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $projectRepo := $repoCfg.effectiveProjectUrl -}}
 {{- $docsSection := strings.Trim (.Site.Params.ui.docs_section | default "docs") "/" -}}
 {{- $blogSection := strings.Trim (.Site.Params.ui.blog_section | default "blog") "/" -}}
 {{- $docsRoot := "section" -}}
@@ -54,6 +55,10 @@
   "logoURL" $logoURL
   "wordmarkURL" $wordmarkURL
   "projectRepo" $projectRepo
+  "projectRepoLabel" $repoCfg.projectLabel
+  "projectRepoIcon" $repoCfg.projectIcon
+  "projectRepoIconKey" $repoCfg.projectIconKey
+  "projectRepoPlatform" $repoCfg.projectPlatform
   "docsSection" $docsSection
   "docsRoot" $docsRoot
   "blogSection" $blogSection

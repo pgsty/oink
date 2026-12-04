@@ -10,6 +10,29 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **Multi-forge repository actions and commit provenance.** Page actions (edit,
+  history, create child page, docs issue, project issue), the navbar repository
+  control, Command Palette `open_github`, and last-modified commit links now
+  support GitHub, GitLab (including JiHuLab), Gitea, Forgejo (including
+  Codeberg), Gitee, GitCode, and custom Git hosts through `params.repo`
+  (`url`, `project_url`, `platform`, `project_platform`, `branch`, `subdir`,
+  `path_base`, `label`, and `urls`). Legacy `github_repo`,
+  `github_project_repo`, `github_branch`, `github_subdir`, and
+  `path_base_for_github_subdir` remain fully supported with byte-identical
+  output for existing GitHub sites.
+  - Well-known public hosts infer their platform automatically; self-hosted
+    instances select a platform explicitly or define `params.repo.urls`
+    templates. Unrecognized hosts under `params.repo.url` warn and omit guessed
+    sub-routes rather than emitting 404 links.
+  - Unsupported actions — such as GitLab, Gitee, and GitCode child-page
+    creation — are omitted automatically. Any action can also be disabled with
+    `params.repo.urls.<action>: false`, and a page or cascade can opt out with
+    `repo: false` or override only fields such as `branch` and `path_base` per
+    native version.
+  - Every base repository URL, custom template, and assembled external URL is
+    validated through `content/url.html` (`http://` or `https://`), with
+    per-segment path escaping and clear warnings on invalid values.
+
 - **QR codes in the share bar.** Add `qr` to `params.ui.share` or a page's
   `share` list to let readers scan its permalink with a camera or a QR app.
   Hugo generates the image locally. Click the address beneath the code to copy

@@ -1,0 +1,662 @@
+{{- /* Shared resolver and validator for repository configuration.
+     Resolves params.repo.* with full backward-compatible fallback to legacy
+     github_repo / github_project_repo / github_branch / github_subdir /
+     path_base_for_github_subdir. Site-level defaults merge field-by-field into
+     page/cascade overrides; front matter `repo: false` opts a page out.
+
+     Every base repository URL and custom URL template is validated through
+     content/url.html (kind: web, requiring an http:// or https:// host). */ -}}
+{{- $platforms := slice "auto" "github" "gitlab" "gitea" "forgejo" "gitee" "gitcode" "custom" -}}
+{{- $knownRepoKeys := slice "url" "project_url" "platform" "project_platform" "branch" "subdir" "path_base" "label" "urls" -}}
+{{- $knownUrlKeys := slice "edit" "history" "create_child" "create_issue" "create_project_issue" "commit" -}}
+{{- $hostPlatforms := dict
+  "github.com" "github"
+  "www.github.com" "github"
+  "gitlab.com" "gitlab"
+  "www.gitlab.com" "gitlab"
+  "jihulab.com" "gitlab"
+  "www.jihulab.com" "gitlab"
+  "gitea.com" "gitea"
+  "www.gitea.com" "gitea"
+  "codeberg.org" "forgejo"
+  "www.codeberg.org" "forgejo"
+  "gitee.com" "gitee"
+  "www.gitee.com" "gitee"
+  "gitcode.com" "gitcode"
+  "www.gitcode.com" "gitcode"
+-}}
+{{- $placeholderSets := dict
+  "edit" (slice "{repo}" "{branch}" "{path}" "{dir}" "{branch_path}" "{branch_dir}" "{title}")
+  "history" (slice "{repo}" "{branch}" "{path}" "{dir}" "{branch_path}" "{branch_dir}" "{title}")
+  "create_child" (slice "{repo}" "{branch}" "{path}" "{dir}" "{branch_path}" "{branch_dir}" "{title}" "{filename}" "{template}")
+  "create_issue" (slice "{repo}" "{title}")
+  "create_project_issue" (slice "{project_repo}" "{repo}" "{title}")
+  "commit" (slice "{repo}" "{hash}")
+-}}
+{{- $probeValues := dict
+  "{repo}" "https://repo.invalid"
+  "{project_repo}" "https://project.invalid"
+  "{branch}" "main"
+  "{path}" "content/page.md"
+  "{dir}" "content"
+  "{branch_path}" "main/content/page.md"
+  "{branch_dir}" "main/content"
+  "{title}" "Title"
+  "{filename}" "change-me.md"
+  "{template}" "stub"
+  "{hash}" "0123456789abcdef"
+-}}
+
+{{- $base := .base -}}
+{{- $isPage := .isPage | default false -}}
+{{- $where := .where | default "" -}}
+{{- $at := cond (ne $where "") (printf " at %s" $where) "" -}}
+{{- $position := cond $isPage $where "site configuration" -}}
+{{- $prefix := cond $isPage "front matter" "params" -}}
+{{- $repoPrefix := cond $isPage "front matter repo" "params.repo" -}}
+{{- $inputs := .inputs | default dict -}}
+
+{{- /* Start from built-in defaults or the resolved site base. */ -}}
+{{- $url := "" -}}
+{{- $urlHost := "" -}}
+{{- $urlOrigin := "" -}}
+{{- $projectUrl := "" -}}
+{{- $projectHost := "" -}}
+{{- $projectUrlOrigin := "" -}}
+{{- $platformExplicit := "auto" -}}
+{{- $projectPlatformExplicit := "auto" -}}
+{{- $branch := "main" -}}
+{{- $branchValid := true -}}
+{{- $subdir := "" -}}
+{{- $subdirValid := true -}}
+{{- $pathBase := "" -}}
+{{- $pathBaseValid := true -}}
+{{- $label := "" -}}
+{{- $urls := dict -}}
+{{- with $base -}}
+  {{- $url = .url | default "" -}}
+  {{- $urlHost = .urlHost | default "" -}}
+  {{- $urlOrigin = .urlOrigin | default "" -}}
+  {{- $projectUrl = .projectUrl | default "" -}}
+  {{- $projectHost = .projectHost | default "" -}}
+  {{- $projectUrlOrigin = .projectUrlOrigin | default "" -}}
+  {{- $platformExplicit = .platformExplicit | default "auto" -}}
+  {{- $projectPlatformExplicit = .projectPlatformExplicit | default "auto" -}}
+  {{- $branch = .branch | default "main" -}}
+  {{- $branchValid = .branchValid -}}
+  {{- $subdir = .subdir | default "" -}}
+  {{- $subdirValid = .subdirValid -}}
+  {{- $pathBase = .pathBase -}}
+  {{- $pathBaseValid = .pathBaseValid -}}
+  {{- $label = .label | default "" -}}
+  {{- $urls = .urls | default dict -}}
+{{- end -}}
+
+{{- $prevUrlHost := $urlHost -}}
+{{- $prevProjectHost := $projectHost -}}
+{{- $urlChanged := false -}}
+{{- $projectUrlChanged := false -}}
+{{- $platformOverridden := false -}}
+{{- $projectPlatformOverridden := false -}}
+{{- $optedOut := false -}}
+
+{{- /* Inspect params.repo / front matter repo container shape first. */ -}}
+{{- $repoMap := dict -}}
+{{- if index $inputs "hasRepo" -}}
+  {{- $rawRepo := index $inputs "repo" -}}
+  {{- if and $isPage (eq (printf "%T" $rawRepo) "bool") (not $rawRepo) -}}
+    {{- $optedOut = true -}}
+  {{- else if reflect.IsMap $rawRepo -}}
+    {{- $repoMap = $rawRepo -}}
+    {{- range $k, $_ := $repoMap -}}
+      {{- if not (in $knownRepoKeys $k) -}}
+        {{- warnidf (printf "repo:unknown-key:%s:%s:%s" $repoPrefix $k $where) "%s has unknown key %q%s (allowed: %s); ignoring it" $repoPrefix $k $at (delimit $knownRepoKeys ", ") -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if ne $rawRepo nil -}}
+    {{- if $isPage -}}
+      {{- warnidf (printf "repo:type:%s:%v:%s" $repoPrefix $rawRepo $where) "%s must be a map or false%s; got %v; ignoring it" $repoPrefix $at $rawRepo -}}
+    {{- else -}}
+      {{- warnidf (printf "repo:type:%s:%v" $repoPrefix $rawRepo) "%s must be a map; got %v; ignoring it" $repoPrefix $rawRepo -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if $optedOut -}}
+  {{- return (dict
+    "url" "" "urlHost" "" "urlOrigin" ""
+    "projectUrl" "" "projectHost" "" "projectUrlOrigin" ""
+    "effectiveProjectUrl" ""
+    "platformExplicit" "auto" "projectPlatformExplicit" "auto"
+    "platform" "" "projectPlatform" ""
+    "branch" "main" "branchValid" true
+    "subdir" "" "subdirValid" true
+    "pathBase" "" "pathBaseValid" true
+    "label" "" "projectLabel" "" "projectIcon" "" "projectIconKey" ""
+    "docsKeyword" "github" "projectKeyword" "github"
+    "urls" dict
+  ) -}}
+{{- end -}}
+
+{{- /* Resolve candidate fields at this level: repo.<field> wins over legacy
+       github_* within the same level (site or page). At site level, empty
+       strings in hugo.yaml's params.repo defaults mean "unset". */ -}}
+
+{{- /* 1. Content repository URL (url / github_repo) */ -}}
+{{- $hasUrlCand := false -}}
+{{- $urlCand := "" -}}
+{{- $urlCandKey := "" -}}
+{{- $urlCandOrigin := "" -}}
+{{- if index $inputs "hasGithubRepo" -}}
+  {{- $raw := index $inputs "githubRepo" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasUrlCand = true -}}
+    {{- $urlCand = $raw -}}
+    {{- $urlCandKey = printf "%s.github_repo" $prefix -}}
+    {{- if $isPage }}{{ $urlCandKey = "front matter github_repo" }}{{ end -}}
+    {{- $urlCandOrigin = "legacy" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $repoMap "url" -}}
+  {{- $raw := index $repoMap "url" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq (strings.TrimSpace $raw) "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasUrlCand = true -}}
+    {{- $urlCand = $raw -}}
+    {{- $urlCandKey = printf "%s.url" $repoPrefix -}}
+    {{- $urlCandOrigin = "repo" -}}
+  {{- end -}}
+{{- end -}}
+{{- if $hasUrlCand -}}
+  {{- $urlChanged = true -}}
+  {{- if ne (printf "%T" $urlCand) "string" -}}
+    {{- warnidf (printf "repo:url-type:%s:%v:%s" $urlCandKey $urlCand $where) "%s must be a string%s; got %v; dropping it" $urlCandKey $at $urlCand -}}
+    {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+  {{- else -}}
+    {{- $trimmed := strings.TrimSpace $urlCand -}}
+    {{- if eq $trimmed "" -}}
+      {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+    {{- else -}}
+      {{- $checked := partial "content/url.html" (dict "label" $urlCandKey "parameter" "URL" "position" $position "value" $trimmed "kind" "web") -}}
+      {{- if not $checked.valid -}}
+        {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+      {{- else if not $checked.external -}}
+        {{- warnidf (printf "repo:url-external:%s:%s:%s" $urlCandKey $trimmed $where) "%s must be an http:// or https:// repository URL%s; got %q; dropping it" $urlCandKey $at $trimmed -}}
+        {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+      {{- else if or (strings.Contains $trimmed "?") (strings.Contains $trimmed "#") -}}
+        {{- warnidf (printf "repo:url-query:%s:%s:%s" $urlCandKey $trimmed $where) "%s must not contain a query string or fragment%s; got %q; dropping it" $urlCandKey $at $trimmed -}}
+        {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+      {{- else -}}
+        {{- $parsedUrl := urls.Parse $checked.raw -}}
+        {{- if $parsedUrl.User -}}
+          {{- warnidf (printf "repo:url-userinfo:%s:%s" $urlCandKey $where) "%s must not embed credentials%s; dropping it" $urlCandKey $at -}}
+          {{- $url = "" -}}{{- $urlHost = "" -}}{{- $urlOrigin = "" -}}
+        {{- else -}}
+          {{- $url = strings.TrimRight "/" $checked.raw -}}
+          {{- $urlHost = lower $parsedUrl.Hostname -}}
+          {{- $urlOrigin = $urlCandOrigin -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 2. Project repository URL (project_url / github_project_repo) */ -}}
+{{- $hasProjCand := false -}}
+{{- $projCand := "" -}}
+{{- $projCandKey := "" -}}
+{{- $projCandOrigin := "" -}}
+{{- if index $inputs "hasGithubProjectRepo" -}}
+  {{- $raw := index $inputs "githubProjectRepo" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasProjCand = true -}}
+    {{- $projCand = $raw -}}
+    {{- $projCandKey = printf "%s.github_project_repo" $prefix -}}
+    {{- if $isPage }}{{ $projCandKey = "front matter github_project_repo" }}{{ end -}}
+    {{- $projCandOrigin = "legacy" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $repoMap "project_url" -}}
+  {{- $raw := index $repoMap "project_url" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq (strings.TrimSpace $raw) "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasProjCand = true -}}
+    {{- $projCand = $raw -}}
+    {{- $projCandKey = printf "%s.project_url" $repoPrefix -}}
+    {{- $projCandOrigin = "repo" -}}
+  {{- end -}}
+{{- end -}}
+{{- if $hasProjCand -}}
+  {{- $projectUrlChanged = true -}}
+  {{- if ne (printf "%T" $projCand) "string" -}}
+    {{- warnidf (printf "repo:url-type:%s:%v:%s" $projCandKey $projCand $where) "%s must be a string%s; got %v; dropping it" $projCandKey $at $projCand -}}
+    {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+  {{- else -}}
+    {{- $trimmed := strings.TrimSpace $projCand -}}
+    {{- if eq $trimmed "" -}}
+      {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+    {{- else -}}
+      {{- $checked := partial "content/url.html" (dict "label" $projCandKey "parameter" "URL" "position" $position "value" $trimmed "kind" "web") -}}
+      {{- if not $checked.valid -}}
+        {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+      {{- else if not $checked.external -}}
+        {{- warnidf (printf "repo:url-external:%s:%s:%s" $projCandKey $trimmed $where) "%s must be an http:// or https:// repository URL%s; got %q; dropping it" $projCandKey $at $trimmed -}}
+        {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+      {{- else if or (strings.Contains $trimmed "?") (strings.Contains $trimmed "#") -}}
+        {{- warnidf (printf "repo:url-query:%s:%s:%s" $projCandKey $trimmed $where) "%s must not contain a query string or fragment%s; got %q; dropping it" $projCandKey $at $trimmed -}}
+        {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+      {{- else -}}
+        {{- $parsedProjUrl := urls.Parse $checked.raw -}}
+        {{- if $parsedProjUrl.User -}}
+          {{- warnidf (printf "repo:url-userinfo:%s:%s" $projCandKey $where) "%s must not embed credentials%s; dropping it" $projCandKey $at -}}
+          {{- $projectUrl = "" -}}{{- $projectHost = "" -}}{{- $projectUrlOrigin = "" -}}
+        {{- else -}}
+          {{- $projectUrl = strings.TrimRight "/" $checked.raw -}}
+          {{- $projectHost = lower $parsedProjUrl.Hostname -}}
+          {{- $projectUrlOrigin = $projCandOrigin -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 3. Platform enum overrides (platform / project_platform) */ -}}
+{{- if isset $repoMap "platform" -}}
+  {{- $raw := index $repoMap "platform" -}}
+  {{- $norm := "" -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $norm = lower (strings.TrimSpace $raw) }}{{ end -}}
+  {{- if eq $norm "" -}}
+    {{- if ne (printf "%T" $raw) "string" -}}
+      {{- if ne $raw nil -}}
+        {{- warnidf (printf "repo:platform:%s:%v:%s" $repoPrefix $raw $where) "invalid %s.platform %q%s (allowed: %s) -- using \"auto\"" $repoPrefix (printf "%v" $raw) $at (delimit $platforms " | ") -}}
+        {{- $platformExplicit = "auto" -}}{{- $platformOverridden = true -}}
+      {{- end -}}
+    {{- else if $isPage -}}
+      {{- $platformExplicit = "auto" -}}{{- $platformOverridden = true -}}
+    {{- end -}}
+  {{- else if in $platforms $norm -}}
+    {{- $platformExplicit = $norm -}}
+    {{- if or $isPage (ne $norm "auto") }}{{ $platformOverridden = true }}{{ end -}}
+  {{- else -}}
+    {{- warnidf (printf "repo:platform:%s:%s:%s" $repoPrefix $norm $where) "invalid %s.platform %q%s (allowed: %s) -- using \"auto\"" $repoPrefix $norm $at (delimit $platforms " | ") -}}
+    {{- $platformExplicit = "auto" -}}{{- $platformOverridden = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $isPage $urlChanged (not $platformOverridden) (ne $urlHost $prevUrlHost) -}}
+  {{- /* Switching to a repository on another host must re-infer its platform
+         instead of inheriting a self-hosted site platform onto an upstream repo. */ -}}
+  {{- $platformExplicit = "auto" -}}
+{{- end -}}
+
+{{- if isset $repoMap "project_platform" -}}
+  {{- $raw := index $repoMap "project_platform" -}}
+  {{- $norm := "" -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $norm = lower (strings.TrimSpace $raw) }}{{ end -}}
+  {{- if eq $norm "" -}}
+    {{- if ne (printf "%T" $raw) "string" -}}
+      {{- if ne $raw nil -}}
+        {{- warnidf (printf "repo:project-platform:%s:%v:%s" $repoPrefix $raw $where) "invalid %s.project_platform %q%s (allowed: %s) -- using \"auto\"" $repoPrefix (printf "%v" $raw) $at (delimit $platforms " | ") -}}
+        {{- $projectPlatformExplicit = "auto" -}}{{- $projectPlatformOverridden = true -}}
+      {{- end -}}
+    {{- else if $isPage -}}
+      {{- $projectPlatformExplicit = "auto" -}}{{- $projectPlatformOverridden = true -}}
+    {{- end -}}
+  {{- else if in $platforms $norm -}}
+    {{- $projectPlatformExplicit = $norm -}}
+    {{- if or $isPage (ne $norm "auto") }}{{ $projectPlatformOverridden = true }}{{ end -}}
+  {{- else -}}
+    {{- warnidf (printf "repo:project-platform:%s:%s:%s" $repoPrefix $norm $where) "invalid %s.project_platform %q%s (allowed: %s) -- using \"auto\"" $repoPrefix $norm $at (delimit $platforms " | ") -}}
+    {{- $projectPlatformExplicit = "auto" -}}{{- $projectPlatformOverridden = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $isPage $projectUrlChanged (not $projectPlatformOverridden) (ne $projectHost $prevProjectHost) -}}
+  {{- $projectPlatformExplicit = "auto" -}}
+{{- end -}}
+
+{{- /* 4. Branch (repo.branch / github_branch) */ -}}
+{{- $hasBranchCand := false -}}
+{{- $branchCand := "" -}}
+{{- $branchCandKey := "" -}}
+{{- if index $inputs "hasGithubBranch" -}}
+  {{- $raw := index $inputs "githubBranch" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasBranchCand = true -}}
+    {{- $branchCand = $raw -}}
+    {{- $branchCandKey = cond $isPage "front matter github_branch" "params.github_branch" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $repoMap "branch" -}}
+  {{- $raw := index $repoMap "branch" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq (strings.TrimSpace $raw) "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasBranchCand = true -}}
+    {{- $branchCand = $raw -}}
+    {{- $branchCandKey = printf "%s.branch" $repoPrefix -}}
+  {{- end -}}
+{{- end -}}
+{{- if $hasBranchCand -}}
+  {{- if ne (printf "%T" $branchCand) "string" -}}
+    {{- warnidf (printf "repo:branch-type:%s:%v:%s" $branchCandKey $branchCand $where) "%s must be a string%s; got %v; omitting branch-based repository actions" $branchCandKey $at $branchCand -}}
+    {{- $branch = "" -}}{{- $branchValid = false -}}
+  {{- else -}}
+    {{- $trimmed := strings.Trim (strings.TrimSpace $branchCand) "/" -}}
+    {{- if eq $trimmed "" -}}
+      {{- $branch = "main" -}}{{- $branchValid = true -}}
+    {{- else if or (findRE `[\x00-\x20\x7f\\?#*\[\]~^:]` $trimmed) (strings.Contains $trimmed "..") (strings.Contains $trimmed "//") -}}
+      {{- warnidf (printf "repo:branch-invalid:%s:%s:%s" $branchCandKey $trimmed $where) "invalid %s %q%s; omitting branch-based repository actions" $branchCandKey $trimmed $at -}}
+      {{- $branch = "" -}}{{- $branchValid = false -}}
+    {{- else -}}
+      {{- $branch = $trimmed -}}{{- $branchValid = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 5. Subdirectory (repo.subdir / github_subdir) */ -}}
+{{- $hasSubdirCand := false -}}
+{{- $subdirCand := "" -}}
+{{- $subdirCandKey := "" -}}
+{{- if index $inputs "hasGithubSubdir" -}}
+  {{- $raw := index $inputs "githubSubdir" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasSubdirCand = true -}}
+    {{- $subdirCand = $raw -}}
+    {{- $subdirCandKey = cond $isPage "front matter github_subdir" "params.github_subdir" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $repoMap "subdir" -}}
+  {{- $raw := index $repoMap "subdir" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq (strings.TrimSpace $raw) "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasSubdirCand = true -}}
+    {{- $subdirCand = $raw -}}
+    {{- $subdirCandKey = printf "%s.subdir" $repoPrefix -}}
+  {{- end -}}
+{{- end -}}
+{{- if $hasSubdirCand -}}
+  {{- if ne (printf "%T" $subdirCand) "string" -}}
+    {{- warnidf (printf "repo:subdir-type:%s:%v:%s" $subdirCandKey $subdirCand $where) "%s must be a string%s; got %v; omitting path-based repository actions" $subdirCandKey $at $subdirCand -}}
+    {{- $subdir = "" -}}{{- $subdirValid = false -}}
+  {{- else -}}
+    {{- $trimmed := strings.Trim (strings.TrimSpace $subdirCand) "/" -}}
+    {{- if eq $trimmed "" -}}
+      {{- $subdir = "" -}}{{- $subdirValid = true -}}
+    {{- else -}}
+      {{- $badSeg := false -}}
+      {{- range split $trimmed "/" -}}
+        {{- if or (eq . ".") (eq . "..") (gt (len (findRE `^[A-Za-z]:` .)) 0) }}{{ $badSeg = true }}{{ end -}}
+      {{- end -}}
+      {{- if or $badSeg (findRE `[\x00-\x1f\x7f\\?#]` $trimmed) -}}
+        {{- warnidf (printf "repo:subdir-invalid:%s:%s:%s" $subdirCandKey $trimmed $where) "invalid %s %q%s; omitting path-based repository actions" $subdirCandKey $trimmed $at -}}
+        {{- $subdir = "" -}}{{- $subdirValid = false -}}
+      {{- else -}}
+        {{- $subdir = $trimmed | replaceRE "//+" "/" -}}{{- $subdirValid = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 6. Path rewrite rule (repo.path_base / path_base_for_github_subdir) */ -}}
+{{- $hasPathBaseCand := false -}}
+{{- $pathBaseCand := "" -}}
+{{- $pathBaseCandKey := "" -}}
+{{- if index $inputs "hasPathBaseLegacy" -}}
+  {{- $raw := index $inputs "pathBaseLegacy" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasPathBaseCand = true -}}
+    {{- $pathBaseCand = $raw -}}
+    {{- $pathBaseCandKey = cond $isPage "front matter path_base_for_github_subdir" "params.path_base_for_github_subdir" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $repoMap "path_base" -}}
+  {{- $raw := index $repoMap "path_base" -}}
+  {{- $isEmptyStr := false -}}
+  {{- if eq (printf "%T" $raw) "string" }}{{ $isEmptyStr = eq $raw "" }}{{ end -}}
+  {{- if or $isPage (and (ne $raw nil) (not $isEmptyStr)) -}}
+    {{- $hasPathBaseCand = true -}}
+    {{- $pathBaseCand = $raw -}}
+    {{- $pathBaseCandKey = printf "%s.path_base" $repoPrefix -}}
+  {{- end -}}
+{{- end -}}
+{{- if $hasPathBaseCand -}}
+  {{- if eq (printf "%T" $pathBaseCand) "string" -}}
+    {{- if eq $pathBaseCand "" -}}
+      {{- $pathBase = "" -}}{{- $pathBaseValid = true -}}
+    {{- else -}}
+      {{- $checkRe := try (findRE $pathBaseCand "") -}}
+      {{- if $checkRe.Err -}}
+        {{- warnidf (printf "repo:path-base-regex:%s:%s:%s" $pathBaseCandKey $pathBaseCand $where) "%s has invalid regular expression %q%s: %s; omitting path-based repository actions" $pathBaseCandKey $pathBaseCand $at $checkRe.Err -}}
+        {{- $pathBase = "" -}}{{- $pathBaseValid = false -}}
+      {{- else -}}
+        {{- $pathBase = $pathBaseCand -}}{{- $pathBaseValid = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if reflect.IsMap $pathBaseCand -}}
+    {{- $pbOk := true -}}
+    {{- range $k, $_ := $pathBaseCand -}}
+      {{- if not (in (slice "from" "to") $k) -}}
+        {{- warnidf (printf "repo:path-base-key:%s:%s:%s" $pathBaseCandKey $k $where) "%s has unknown key %q%s (allowed: from, to); ignoring it" $pathBaseCandKey $k $at -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $from := index $pathBaseCand "from" -}}
+    {{- $fromValidStr := false -}}
+    {{- if eq (printf "%T" $from) "string" }}{{ $fromValidStr = ne $from "" }}{{ end -}}
+    {{- $to := "" -}}
+    {{- if isset $pathBaseCand "to" }}{{ $to = index $pathBaseCand "to" }}{{ end -}}
+    {{- if not $fromValidStr -}}
+      {{- warnidf (printf "repo:path-base-from:%s:%v:%s" $pathBaseCandKey $from $where) "%s.from must be a non-empty regular expression string%s; got %v; omitting path-based repository actions" $pathBaseCandKey $at $from -}}
+      {{- $pbOk = false -}}
+    {{- else if ne (printf "%T" $to) "string" -}}
+      {{- warnidf (printf "repo:path-base-to:%s:%v:%s" $pathBaseCandKey $to $where) "%s.to must be a string%s; got %v; omitting path-based repository actions" $pathBaseCandKey $at $to -}}
+      {{- $pbOk = false -}}
+    {{- else -}}
+      {{- $checkRe := try (findRE $from "") -}}
+      {{- if $checkRe.Err -}}
+        {{- warnidf (printf "repo:path-base-regex:%s:%s:%s" $pathBaseCandKey $from $where) "%s.from has invalid regular expression %q%s: %s; omitting path-based repository actions" $pathBaseCandKey $from $at $checkRe.Err -}}
+        {{- $pbOk = false -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $pbOk -}}
+      {{- $pathBase = dict "from" $from "to" $to -}}{{- $pathBaseValid = true -}}
+    {{- else -}}
+      {{- $pathBase = "" -}}{{- $pathBaseValid = false -}}
+    {{- end -}}
+  {{- else -}}
+    {{- warnidf (printf "repo:path-base-type:%s:%v:%s" $pathBaseCandKey $pathBaseCand $where) "%s must be a regular expression string or a {from, to} map%s; got %v; omitting path-based repository actions" $pathBaseCandKey $at $pathBaseCand -}}
+    {{- $pathBase = "" -}}{{- $pathBaseValid = false -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 7. Display label (repo.label) */ -}}
+{{- if isset $repoMap "label" -}}
+  {{- $raw := index $repoMap "label" -}}
+  {{- if ne (printf "%T" $raw) "string" -}}
+    {{- if ne $raw nil -}}
+      {{- warnidf (printf "repo:label-type:%s:%v:%s" $repoPrefix $raw $where) "%s.label must be a string%s; got %v; using the platform label" $repoPrefix $at $raw -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $trimmed := strings.TrimSpace $raw -}}
+    {{- if or $isPage (ne $trimmed "") -}}
+      {{- $label = $trimmed -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 8. Per-action URL template overrides and false opt-outs (repo.urls) */ -}}
+{{- if isset $repoMap "urls" -}}
+  {{- $rawUrls := index $repoMap "urls" -}}
+  {{- if reflect.IsMap $rawUrls -}}
+    {{- $mergedUrls := dict -}}
+    {{- range $k, $v := $urls }}{{ $mergedUrls = merge $mergedUrls (dict $k $v) }}{{ end -}}
+    {{- range $k, $v := $rawUrls -}}
+      {{- if not (in $knownUrlKeys $k) -}}
+        {{- warnidf (printf "repo:urls-key:%s:%s:%s" $repoPrefix $k $where) "%s.urls has unknown key %q%s (allowed: %s); ignoring it" $repoPrefix $k $at (delimit $knownUrlKeys ", ") -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- if eq (printf "%T" $v) "bool" -}}
+        {{- if not $v -}}
+          {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+        {{- else -}}
+          {{- warnidf (printf "repo:urls-bool:%s:%s:%s" $repoPrefix $k $where) "%s.urls.%s must be a URL template string or false%s; got true; ignoring it" $repoPrefix $k $at -}}
+        {{- end -}}
+      {{- else if ne (printf "%T" $v) "string" -}}
+        {{- if ne $v nil -}}
+          {{- warnidf (printf "repo:urls-type:%s:%s:%v:%s" $repoPrefix $k $v $where) "%s.urls.%s must be a URL template string or false%s; got %v; ignoring it" $repoPrefix $k $at $v -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $tmpl := strings.TrimSpace $v -}}
+        {{- if eq $tmpl "" -}}
+          {{- if $isPage }}{{ $mergedUrls = merge $mergedUrls (dict $k "") }}{{ end -}}
+        {{- else -}}
+          {{- $allowedPh := index $placeholderSets $k -}}
+          {{- $probe := $tmpl -}}
+          {{- range $ph := $allowedPh -}}
+            {{- $probe = replace $probe $ph (index $probeValues $ph) -}}
+          {{- end -}}
+          {{- $unknownPh := "" -}}
+          {{- with findRE `\{[^{}]*\}` $probe 1 }}{{ $unknownPh = index . 0 }}{{ end -}}
+          {{- if $unknownPh -}}
+            {{- warnidf (printf "repo:urls-ph:%s:%s:%s:%s" $repoPrefix $k $unknownPh $where) "%s.urls.%s may use only %s%s; got %s in %q; dropping it" $repoPrefix $k (delimit $allowedPh ", ") $at $unknownPh $tmpl -}}
+            {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+          {{- else if or (strings.Contains $probe "{") (strings.Contains $probe "}") -}}
+            {{- warnidf (printf "repo:urls-brace:%s:%s:%s:%s" $repoPrefix $k $tmpl $where) "%s.urls.%s contains unmatched placeholder braces in %q%s (allowed: %s); dropping it" $repoPrefix $k $tmpl $at (delimit $allowedPh ", ") -}}
+            {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+          {{- else -}}
+            {{- $checked := partial "content/url.html" (dict "label" (printf "%s.urls" $repoPrefix) "parameter" $k "position" $position "value" $probe "kind" "web") -}}
+            {{- if not $checked.valid -}}
+              {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+            {{- else if not $checked.external -}}
+              {{- warnidf (printf "repo:urls-external:%s:%s:%s:%s" $repoPrefix $k $tmpl $where) "%s.urls.%s must be an http:// or https:// URL template%s; got %q; dropping it" $repoPrefix $k $at $tmpl -}}
+              {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+            {{- else if (urls.Parse $checked.raw).User -}}
+              {{- warnidf (printf "repo:urls-userinfo:%s:%s:%s" $repoPrefix $k $where) "%s.urls.%s must not embed credentials%s; dropping it" $repoPrefix $k $at -}}
+              {{- $mergedUrls = merge $mergedUrls (dict $k false) -}}
+            {{- else -}}
+              {{- $mergedUrls = merge $mergedUrls (dict $k $tmpl) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $urls = $mergedUrls -}}
+  {{- else if ne $rawUrls nil -}}
+    {{- warnidf (printf "repo:urls-map:%s:%v:%s" $repoPrefix $rawUrls $where) "%s.urls must be a map%s; got %v; ignoring it" $repoPrefix $at $rawUrls -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Helper flags: whether any explicit custom URL template is provided. */ -}}
+{{- $hasCustomDocsTemplate := false -}}
+{{- range slice "edit" "history" "create_child" "create_issue" "commit" -}}
+  {{- $val := index $urls . -}}
+  {{- if eq (printf "%T" $val) "string" -}}
+    {{- if ne $val "" }}{{ $hasCustomDocsTemplate = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hasCustomProjectTemplate := false -}}
+{{- with index $urls "create_project_issue" -}}
+  {{- if eq (printf "%T" .) "string" -}}
+    {{- if ne . "" }}{{ $hasCustomProjectTemplate = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 9. Resolve final docs platform and project platform. */ -}}
+{{- $resolvedPlatform := "" -}}
+{{- if $url -}}
+  {{- if ne $platformExplicit "auto" -}}
+    {{- $resolvedPlatform = $platformExplicit -}}
+  {{- else if isset $hostPlatforms $urlHost -}}
+    {{- $resolvedPlatform = index $hostPlatforms $urlHost -}}
+  {{- else if eq $urlOrigin "legacy" -}}
+    {{- /* Preserve 100% compatibility for legacy github_repo pointing at
+           GitHub Enterprise or another custom domain without repo.platform. */ -}}
+    {{- $resolvedPlatform = "github" -}}
+  {{- else if $hasCustomDocsTemplate -}}
+    {{- $resolvedPlatform = "custom" -}}
+  {{- else -}}
+    {{- $inferWhere := cond (and $isPage (or $urlChanged $platformOverridden)) $where "" -}}
+    {{- $inferAt := cond (ne $inferWhere "") (printf " at %s" $inferWhere) "" -}}
+    {{- warnidf (printf "repo:infer-docs:%s:%s" $urlHost $inferWhere) "cannot infer repository platform from host %q%s; set params.repo.platform (github | gitlab | gitea | forgejo | gitee | gitcode | custom) or params.repo.urls; omitting derived links" $urlHost $inferAt -}}
+    {{- $resolvedPlatform = "custom" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $effectiveProjectUrl := $projectUrl | default $url -}}
+{{- $resolvedProjectPlatform := "" -}}
+{{- if $effectiveProjectUrl -}}
+  {{- if not $projectUrl -}}
+    {{- $resolvedProjectPlatform = $resolvedPlatform -}}
+  {{- else if ne $projectPlatformExplicit "auto" -}}
+    {{- $resolvedProjectPlatform = $projectPlatformExplicit -}}
+  {{- else if isset $hostPlatforms $projectHost -}}
+    {{- $resolvedProjectPlatform = index $hostPlatforms $projectHost -}}
+  {{- else if and $url (eq $projectHost $urlHost) $resolvedPlatform -}}
+    {{- $resolvedProjectPlatform = $resolvedPlatform -}}
+  {{- else if eq $projectUrlOrigin "legacy" -}}
+    {{- $resolvedProjectPlatform = "github" -}}
+  {{- else if $hasCustomProjectTemplate -}}
+    {{- $resolvedProjectPlatform = "custom" -}}
+  {{- else -}}
+    {{- $inferWhere := cond (and $isPage (or $projectUrlChanged $projectPlatformOverridden)) $where "" -}}
+    {{- $inferAt := cond (ne $inferWhere "") (printf " at %s" $inferWhere) "" -}}
+    {{- warnidf (printf "repo:infer-project:%s:%s" $projectHost $inferWhere) "cannot infer project repository platform from host %q%s; set params.repo.project_platform (github | gitlab | gitea | forgejo | gitee | gitcode | custom) or params.repo.urls.create_project_issue; omitting project issue link" $projectHost $inferAt -}}
+    {{- $resolvedProjectPlatform = "custom" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 10. Resolve display metadata for navbar and Command Palette. */ -}}
+{{- $brands := dict
+  "github"  (dict "label" "GitHub"  "icon" "fa-brands fa-github"  "iconKey" "github" "keyword" "github")
+  "gitlab"  (dict "label" "GitLab"  "icon" "fa-brands fa-gitlab"  "iconKey" "gitlab" "keyword" "gitlab")
+  "gitea"   (dict "label" "Gitea"   "icon" "fa-brands fa-git-alt" "iconKey" "git"    "keyword" "gitea")
+  "forgejo" (dict "label" "Forgejo" "icon" "fa-brands fa-git-alt" "iconKey" "git"    "keyword" "forgejo")
+  "gitee"   (dict "label" "Gitee"   "icon" "fa-brands fa-gitee"   "iconKey" "gitee"  "keyword" "gitee")
+  "gitcode" (dict "label" "GitCode" "icon" "fa-brands fa-git-alt" "iconKey" "git"    "keyword" "gitcode")
+  "custom"  (dict "label" (T "ui_repository") "icon" "fa-brands fa-git-alt" "iconKey" "git" "keyword" "git")
+-}}
+{{- $projectBrand := index $brands ($resolvedProjectPlatform | default "github") -}}
+{{- $docsBrand := index $brands ($resolvedPlatform | default "github") -}}
+{{- $projectLabel := cond (ne $label "") $label $projectBrand.label -}}
+{{- $projectIcon := $projectBrand.icon -}}
+{{- $projectIconKey := $projectBrand.iconKey -}}
+{{- $docsKeyword := $docsBrand.keyword -}}
+{{- $projectKeyword := $projectBrand.keyword -}}
+
+{{- return (dict
+  "url" $url
+  "urlHost" $urlHost
+  "urlOrigin" $urlOrigin
+  "projectUrl" $projectUrl
+  "projectHost" $projectHost
+  "projectUrlOrigin" $projectUrlOrigin
+  "effectiveProjectUrl" $effectiveProjectUrl
+  "platformExplicit" $platformExplicit
+  "projectPlatformExplicit" $projectPlatformExplicit
+  "platform" $resolvedPlatform
+  "projectPlatform" $resolvedProjectPlatform
+  "branch" $branch
+  "branchValid" $branchValid
+  "subdir" $subdir
+  "subdirValid" $subdirValid
+  "pathBase" $pathBase
+  "pathBaseValid" $pathBaseValid
+  "label" $label
+  "projectLabel" $projectLabel
+  "projectIcon" $projectIcon
+  "projectIconKey" $projectIconKey
+  "docsKeyword" $docsKeyword
+  "projectKeyword" $projectKeyword
+  "urls" $urls
+) -}}

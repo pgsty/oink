@@ -76,7 +76,7 @@ FALLBACK_MARKERS = (
 # them as written.
 UNIVERSAL_IDENTICAL = {"ui_preview_source", "ui_list_separator", "ui_preset_paper", "ui_preset_slate", "ui_preset_ink", "ui_preset_terminal", "ui_preset_news", "ui_preset_github"}
 REVIEWED_IDENTICAL = {
-    "de": {"callout_details", "ui_theme_auto", "post_meta_in", "ui_media_pause", "ui_version"},
+    "de": {"callout_details", "ui_theme_auto", "post_meta_in", "ui_media_pause", "ui_version", "ui_repository"},
     "es": {"post_translated_original", "post_reading_minutes", "feedback_negative", "ui_appearance_mode"},
     "et": {"post_reading_minutes"},
     "fi": {"post_reading_minutes"},
@@ -91,13 +91,13 @@ REVIEWED_IDENTICAL = {
     "it": {
         "ui_home", "ui_tag_title", "ui_share_email", "ui_assets_file",
         "post_meta_in", "post_reading_minutes", "feedback_negative",
-        "ui_media_volume",
+        "ui_media_volume", "ui_repository",
     },
     "nl": {
         "callout_tip", "callout_details", "ui_home", "ui_tags_title",
         "ui_tag_title", "ui_modules_title", "ui_module_title",
         "ui_tabs_label", "post_meta_in", "post_reading_minutes",
-        "ui_media_volume",
+        "ui_media_volume", "ui_repository",
     },
     "no": {"ui_theme_auto", "post_reading_minutes", "ui_media_pause"},
     "oc": {

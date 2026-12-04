@@ -528,12 +528,473 @@ def validate_custom_url_policy(workspace: Path) -> None:
             "an archived site without params.version still rendered a banner")
 
 
+def validate_multi_forge_actions(workspace: Path) -> None:
+    """Verify GitLab, Gitea/Forgejo, Gitee, GitCode, custom URL templates,
+    opt-outs, mixed hosts, path escaping, URL security, and multi-version
+    branch/mount resolution."""
+
+    def build_site(
+        name: str,
+        config_dict: dict[str, Any],
+        pages: dict[str, str],
+        extra_dirs: dict[Path, dict[str, str]] | None = None,
+    ) -> tuple[Path, str]:
+        site = workspace / f"forge-{name}"
+        public = workspace / f"forge-public-{name}"
+        (site / "content").mkdir(parents=True, exist_ok=True)
+        for rel, body in pages.items():
+            target = site / "content" / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body, encoding="utf-8")
+        for mount_dir, files in (extra_dirs or {}).items():
+            mount_dir.mkdir(parents=True, exist_ok=True)
+            for rel, body in files.items():
+                target = mount_dir / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(body, encoding="utf-8")
+        (site / "hugo.json").write_text(json.dumps(config_dict), encoding="utf-8")
+        result = run_hugo_process(
+            [
+                "hugo",
+                "--source",
+                str(site),
+                "--themesDir",
+                str(ROOT.parent),
+                "--destination",
+                str(public),
+                "--cacheDir",
+                str(workspace / f"forge-cache-{name}"),
+                "--logLevel",
+                "warn",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        log = result.stdout + result.stderr
+        require(result.returncode == 0, f"forge {name} failed to build:\n{log}")
+        return public, log
+
+    base_config: dict[str, Any] = {
+        "baseURL": "https://example.test/",
+        "title": "Forge Test",
+        "theme": "oink",
+        "disableKinds": ["taxonomy", "term", "RSS", "sitemap", "robotsTXT", "404"],
+    }
+    docs_pages = {
+        "docs/_index.md": "---\ntitle: Docs\ntype: docs\n---\n\nSection.\n",
+        "docs/guide/page.md": "---\ntitle: Hello World\ntype: docs\n---\n\nBody.\n",
+        "docs/guide/my page.md": "---\ntitle: Spaced Page\ntype: docs\n---\n\nBody.\n",
+    }
+
+    # 1. Auto-inferred and self-hosted forge matrix
+    forge_cases = [
+        (
+            "gitlab-public",
+            {
+                "repo": {
+                    "url": "https://gitlab.com/acme/docs/",
+                    "project_url": "https://gitlab.com/acme/app",
+                    "branch": "main",
+                    "subdir": "site",
+                }
+            },
+            {
+                "edit": "https://gitlab.com/acme/docs/-/edit/main/site/content/docs/guide/page.md",
+                "history": "https://gitlab.com/acme/docs/-/commits/main/site/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://gitlab.com/acme/docs/-/issues/new?issue%5Btitle%5D=Hello+World",
+                "project_issue": "https://gitlab.com/acme/app/-/issues/new",
+                "open_url": "https://gitlab.com/acme/app",
+                "open_title": "GitLab",
+                "open_icon": "fa-brands fa-gitlab",
+                "nav_icon": "td-shell-icon--gitlab fa-brands fa-gitlab",
+                "spaced_edit": "https://gitlab.com/acme/docs/-/edit/main/site/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "gitlab-jihulab-legacy",
+            {
+                "github_repo": "https://jihulab.com/acme/docs",
+                "github_branch": "release/1.8",
+            },
+            {
+                "edit": "https://jihulab.com/acme/docs/-/edit/release/1.8/content/docs/guide/page.md",
+                "history": "https://jihulab.com/acme/docs/-/commits/release/1.8/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://jihulab.com/acme/docs/-/issues/new?issue%5Btitle%5D=Hello+World",
+                "project_issue": "",
+                "open_url": "https://jihulab.com/acme/docs",
+                "open_title": "GitLab",
+                "open_icon": "fa-brands fa-gitlab",
+                "nav_icon": "td-shell-icon--gitlab fa-brands fa-gitlab",
+                "spaced_edit": "https://jihulab.com/acme/docs/-/edit/release/1.8/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "gitlab-selfhosted-same-host-project",
+            {
+                "repo": {
+                    "url": "https://git.corp.example/team/docs",
+                    "project_url": "https://git.corp.example/team/product",
+                    "platform": "gitlab",
+                    "label": "Corp Git",
+                }
+            },
+            {
+                "edit": "https://git.corp.example/team/docs/-/edit/main/content/docs/guide/page.md",
+                "history": "https://git.corp.example/team/docs/-/commits/main/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://git.corp.example/team/docs/-/issues/new?issue%5Btitle%5D=Hello+World",
+                "project_issue": "https://git.corp.example/team/product/-/issues/new",
+                "open_url": "https://git.corp.example/team/product",
+                "open_title": "Corp Git",
+                "open_icon": "fa-brands fa-gitlab",
+                "nav_icon": "td-shell-icon--gitlab fa-brands fa-gitlab",
+                "spaced_edit": "https://git.corp.example/team/docs/-/edit/main/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "gitea-selfhosted",
+            {
+                "repo": {
+                    "url": "https://git.internal.example/org/docs",
+                    "project_url": "https://git.internal.example/org/core",
+                    "platform": "gitea",
+                    "branch": "develop",
+                }
+            },
+            {
+                "edit": "https://git.internal.example/org/docs/_edit/develop/content/docs/guide/page.md",
+                "history": "https://git.internal.example/org/docs/commits/branch/develop/content/docs/guide/page.md",
+                "child": "https://git.internal.example/org/docs/_new/develop/content/docs/guide",
+                "issue": "https://git.internal.example/org/docs/issues/new?title=Hello+World",
+                "project_issue": "https://git.internal.example/org/core/issues/new",
+                "open_url": "https://git.internal.example/org/core",
+                "open_title": "Gitea",
+                "open_icon": "fa-brands fa-git-alt",
+                "nav_icon": "td-shell-icon--git fa-brands fa-git-alt",
+                "spaced_edit": "https://git.internal.example/org/docs/_edit/develop/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "forgejo-codeberg",
+            {
+                "repo": {
+                    "url": "https://codeberg.org/acme/docs",
+                }
+            },
+            {
+                "edit": "https://codeberg.org/acme/docs/_edit/main/content/docs/guide/page.md",
+                "history": "https://codeberg.org/acme/docs/commits/branch/main/content/docs/guide/page.md",
+                "child": "https://codeberg.org/acme/docs/_new/main/content/docs/guide",
+                "issue": "https://codeberg.org/acme/docs/issues/new?title=Hello+World",
+                "project_issue": "",
+                "open_url": "https://codeberg.org/acme/docs",
+                "open_title": "Forgejo",
+                "open_icon": "fa-brands fa-git-alt",
+                "nav_icon": "td-shell-icon--git fa-brands fa-git-alt",
+                "spaced_edit": "https://codeberg.org/acme/docs/_edit/main/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "gitee-auto",
+            {
+                "repo": {
+                    "url": "https://gitee.com/acme/docs",
+                    "project_url": "https://gitee.com/acme/app",
+                    "branch": "master",
+                }
+            },
+            {
+                "edit": "https://gitee.com/acme/docs/edit/master/content/docs/guide/page.md",
+                "history": "https://gitee.com/acme/docs/commits/master/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://gitee.com/acme/docs/issues/new?issue%5Btitle%5D=Hello+World",
+                "project_issue": "https://gitee.com/acme/app/issues/new",
+                "open_url": "https://gitee.com/acme/app",
+                "open_title": "Gitee",
+                "open_icon": "fa-brands fa-gitee",
+                "nav_icon": "td-shell-icon--gitee fa-brands fa-gitee",
+                "spaced_edit": "https://gitee.com/acme/docs/edit/master/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "gitcode-auto",
+            {
+                "repo": {
+                    "url": "https://gitcode.com/acme/docs",
+                    "project_url": "https://gitcode.com/acme/app",
+                }
+            },
+            {
+                "edit": "https://gitcode.com/acme/docs/edit/main/content/docs/guide/page.md",
+                "history": "https://gitcode.com/acme/docs/commits/main/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://gitcode.com/acme/docs/issues/new?title=Hello+World",
+                "project_issue": "https://gitcode.com/acme/app/issues/new",
+                "open_url": "https://gitcode.com/acme/app",
+                "open_title": "GitCode",
+                "open_icon": "fa-brands fa-git-alt",
+                "nav_icon": "td-shell-icon--git fa-brands fa-git-alt",
+                "spaced_edit": "https://gitcode.com/acme/docs/edit/main/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "mixed-gitlab-docs-github-project",
+            {
+                "repo": {
+                    "url": "https://git.corp.example/acme/docs",
+                    "platform": "gitlab",
+                    "project_url": "https://github.com/acme/product",
+                }
+            },
+            {
+                "edit": "https://git.corp.example/acme/docs/-/edit/main/content/docs/guide/page.md",
+                "history": "https://git.corp.example/acme/docs/-/commits/main/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://git.corp.example/acme/docs/-/issues/new?issue%5Btitle%5D=Hello+World",
+                "project_issue": "https://github.com/acme/product/issues/new",
+                "open_url": "https://github.com/acme/product",
+                "open_title": "GitHub",
+                "open_icon": "fa-brands fa-github",
+                "nav_icon": "td-shell-icon--github fa-brands fa-github",
+                "spaced_edit": "https://git.corp.example/acme/docs/-/edit/main/content/docs/guide/my%20page.md",
+            },
+        ),
+        (
+            "custom-bitbucket-templates",
+            {
+                "repo": {
+                    "url": "https://bitbucket.org/acme/docs",
+                    "platform": "custom",
+                    "branch": "main",
+                    "urls": {
+                        "edit": "{repo}/src/{branch}/{path}?mode=edit",
+                        "history": "{repo}/history-node/{branch}/{path}",
+                        "create_issue": "{repo}/issues/new?title={title}",
+                    },
+                }
+            },
+            {
+                "edit": "https://bitbucket.org/acme/docs/src/main/content/docs/guide/page.md?mode=edit",
+                "history": "https://bitbucket.org/acme/docs/history-node/main/content/docs/guide/page.md",
+                "child": "",
+                "issue": "https://bitbucket.org/acme/docs/issues/new?title=Hello+World",
+                "project_issue": "",
+                "open_url": "https://bitbucket.org/acme/docs",
+                "open_title": "Repository",
+                "open_icon": "fa-brands fa-git-alt",
+                "nav_icon": "td-shell-icon--git fa-brands fa-git-alt",
+                "spaced_edit": "https://bitbucket.org/acme/docs/src/main/content/docs/guide/my%20page.md?mode=edit",
+            },
+        ),
+    ]
+
+    for name, params, expected in forge_cases:
+        public, log = build_site(name, {**base_config, "params": params}, docs_pages)
+        require(not theme_warnings(log), f"forge {name} emitted unexpected warning:\n{log}")
+        html = (public / "docs/guide/page/index.html").read_text(encoding="utf-8")
+        by_id = map_by_id(manifest_from(html)["actions"])
+        require(by_id["edit_page"]["url"] == expected["edit"],
+                f"{name} edit URL mismatch: {by_id['edit_page']['url']}")
+        require(by_id["view_history"]["url"] == expected["history"],
+                f"{name} history URL mismatch: {by_id['view_history']['url']}")
+        require(by_id["create_child_page"]["url"] == expected["child"]
+                and by_id["create_child_page"]["available"] is bool(expected["child"]),
+                f"{name} create_child mismatch: {by_id['create_child_page']}")
+        if not expected["child"]:
+            require('data-td-action="create_child_page"' not in html,
+                    f"{name} rendered an unsupported create_child_page link")
+        require(by_id["create_issue"]["url"] == expected["issue"],
+                f"{name} create_issue mismatch: {by_id['create_issue']['url']}")
+        require(by_id["create_project_issue"]["url"] == expected["project_issue"],
+                f"{name} create_project_issue mismatch: {by_id['create_project_issue']['url']}")
+        require(
+            by_id["open_github"]["url"] == expected["open_url"]
+            and by_id["open_github"]["title"] == expected["open_title"]
+            and by_id["open_github"]["icon"] == expected["open_icon"],
+            f"{name} open_github metadata mismatch: {by_id['open_github']}",
+        )
+        require(
+            f'title="{expected["open_title"]}" aria-label="{expected["open_title"]}"' in html
+            and expected["nav_icon"] in html,
+            f"{name} navbar repository button did not match {expected['open_title']} / {expected['nav_icon']}",
+        )
+        spaced_html = (public / "docs/guide/my-page/index.html").read_text(encoding="utf-8")
+        spaced_actions = map_by_id(manifest_from(spaced_html)["actions"])
+        require(spaced_actions["edit_page"]["url"] == expected["spaced_edit"],
+                f"{name} did not percent-encode spaced filename: {spaced_actions['edit_page']['url']}")
+
+    # 2. Opt-outs (repo.urls.create_child: false, front matter repo: false,
+    #    and cross-host cascade switching platform cleanly)
+    opt_pages = {
+        "docs/_index.md": "---\ntitle: Docs\ntype: docs\n---\n\nSection.\n",
+        "docs/no-child.md": "---\ntitle: No Child\ntype: docs\nrepo:\n  urls:\n    create_child: false\n---\n\nBody.\n",
+        "docs/opt-out.md": "---\ntitle: Opt Out\ntype: docs\nrepo: false\n---\n\nBody.\n",
+        "docs/upstream/_index.md": (
+            "---\ntitle: Upstream\ntype: docs\ncascade:\n"
+            "  github_repo: https://github.com/upstream/docs\n"
+            "  github_subdir: manual\n"
+            "  path_base_for_github_subdir: ^content/docs/upstream/\n---\n\nSection.\n"
+        ),
+        "docs/upstream/item.md": "---\ntitle: Upstream Item\ntype: docs\n---\n\nBody.\n",
+    }
+    public, log = build_site(
+        "optouts-and-cascade",
+        {
+            **base_config,
+            "params": {
+                "repo": {
+                    "url": "https://git.corp.example/acme/docs",
+                    "platform": "gitlab",
+                }
+            },
+        },
+        opt_pages,
+    )
+    require(not theme_warnings(log), f"opt-out/cascade site warned:\n{log}")
+    opt_out_html = (public / "docs/opt-out/index.html").read_text(encoding="utf-8")
+    opt_out_actions = map_by_id(manifest_from(opt_out_html)["actions"])
+    for action_id in ("edit_page", "view_history", "create_child_page", "create_issue", "create_project_issue"):
+        require(opt_out_actions[action_id]["available"] is False and opt_out_actions[action_id]["url"] == "",
+                f"repo: false leaked {action_id}: {opt_out_actions[action_id]}")
+    upstream_html = (public / "docs/upstream/item/index.html").read_text(encoding="utf-8")
+    upstream_actions = map_by_id(manifest_from(upstream_html)["actions"])
+    require(
+        upstream_actions["edit_page"]["url"] == "https://github.com/upstream/docs/edit/main/manual/item.md"
+        and upstream_actions["create_child_page"]["available"] is True,
+        f"upstream GitHub cascade inherited site GitLab platform: {upstream_actions['edit_page']}",
+    )
+
+    # Disabling create_child on GitHub omits it everywhere without CSS hacks.
+    public_gh_nochild, log_gh_nochild = build_site(
+        "github-disable-child",
+        {
+            **base_config,
+            "params": {
+                "github_repo": "https://github.com/acme/docs",
+                "repo": {"urls": {"create_child": False}},
+            },
+        },
+        docs_pages,
+    )
+    require(not theme_warnings(log_gh_nochild), f"github-disable-child warned:\n{log_gh_nochild}")
+    gh_nochild_html = (public_gh_nochild / "docs/guide/page/index.html").read_text(encoding="utf-8")
+    gh_nochild_actions = map_by_id(manifest_from(gh_nochild_html)["actions"])
+    require(
+        gh_nochild_actions["edit_page"]["url"] == "https://github.com/acme/docs/edit/main/content/docs/guide/page.md"
+        and gh_nochild_actions["create_child_page"]["available"] is False
+        and 'data-td-action="create_child_page"' not in gh_nochild_html,
+        "repo.urls.create_child: false did not disable create_child_page cleanly",
+    )
+
+    # 3. Unrecognized self-hosted host under repo.url warns once, keeps home
+    #    link, and omits all guessed routes (no 404 dead links).
+    public_unknown, log_unknown = build_site(
+        "unknown-selfhosted",
+        {**base_config, "params": {"repo": {"url": "https://git.mystery.example/acme/docs"}}},
+        docs_pages,
+    )
+    require(log_unknown.count("cannot infer repository platform from host") == 1,
+            f"unrecognized host should warn once:\n{log_unknown}")
+    unknown_html = (public_unknown / "docs/guide/page/index.html").read_text(encoding="utf-8")
+    unknown_actions = map_by_id(manifest_from(unknown_html)["actions"])
+    require(unknown_actions["open_github"]["url"] == "https://git.mystery.example/acme/docs",
+            "unrecognized host dropped the valid repository home link")
+    for action_id in ("edit_page", "view_history", "create_child_page", "create_issue"):
+        require(unknown_actions[action_id]["available"] is False and unknown_actions[action_id]["url"] == "",
+                f"unrecognized host guessed {action_id}: {unknown_actions[action_id]}")
+
+    # 4. Unsafe repository URLs and templates must warn and never leak.
+    public_bad, log_bad = build_site(
+        "unsafe-repo-urls",
+        {
+            **base_config,
+            "params": {
+                "repo": {
+                    "url": "javascript:alert(1)",
+                    "project_url": "//evil.example/repo",
+                    "urls": {"edit": "javascript:alert(2)"},
+                }
+            },
+        },
+        docs_pages,
+    )
+    require("unsupported" in log_bad and "protocol-relative" in log_bad,
+            f"unsafe repo config did not warn:\n{log_bad}")
+    for marker in ("javascript:alert", "//evil.example/repo"):
+        leaked = [p for p in public_bad.rglob("*") if p.is_file() and marker in p.read_text(errors="ignore")]
+        require(not leaked, f"unsafe repository URL leaked {marker!r} into {leaked[:2]}")
+
+    # 5. Native multi-version site with version-specific branches and mounted
+    #    external subdirectories on GitLab.
+    ext_v2 = (workspace / "mv-src-v2").resolve()
+    ext_v1 = (workspace / "mv-src-v1").resolve()
+    mv_config = {
+        **base_config,
+        "defaultContentVersion": "v2",
+        "versions": {"v2": {"weight": 1}, "v1": {"weight": 2}},
+        "module": {
+            "mounts": [
+                {"source": str(ext_v2), "target": "content", "sites": {"matrix": {"versions": ["v2"]}}},
+                {"source": str(ext_v1), "target": "content", "sites": {"matrix": {"versions": ["v1"]}}},
+            ]
+        },
+        "params": {
+            "repo": {
+                "url": "https://git.corp.example/acme/docs",
+                "platform": "gitlab",
+                "branch": "main",
+                "subdir": "docs",
+            }
+        },
+        "cascade": [
+            {
+                "target": {"sites": {"matrix": {"versions": ["v2"]}}},
+                "params": {"repo": {"path_base": "^" + re.escape(ext_v2.as_posix() + "/")}},
+            },
+            {
+                "target": {"sites": {"matrix": {"versions": ["v1"]}}},
+                "params": {
+                    "repo": {
+                        "branch": "release/1.x",
+                        "subdir": "legacy-docs",
+                        "path_base": "^" + re.escape(ext_v1.as_posix() + "/"),
+                    }
+                },
+            },
+        ],
+    }
+    mv_files = {
+        "docs/_index.md": "---\ntitle: Docs\ntype: docs\n---\n\nSection.\n",
+        "docs/install.md": "---\ntitle: Install\ntype: docs\n---\n\nBody.\n",
+    }
+    public_mv, log_mv = build_site("multiversion", mv_config, {}, extra_dirs={ext_v2: mv_files, ext_v1: mv_files})
+    require(not theme_warnings(log_mv), f"multi-version forge site warned:\n{log_mv}")
+    v2_actions = map_by_id(manifest_from((public_mv / "docs/install/index.html").read_text(encoding="utf-8"))["actions"])
+    v1_actions = map_by_id(manifest_from((public_mv / "v1/docs/install/index.html").read_text(encoding="utf-8"))["actions"])
+    require(
+        v2_actions["edit_page"]["url"] == "https://git.corp.example/acme/docs/-/edit/main/docs/docs/install.md"
+        and v2_actions["view_history"]["url"] == "https://git.corp.example/acme/docs/-/commits/main/docs/docs/install.md",
+        f"v2 multi-version URLs wrong: {v2_actions['edit_page']['url']} | {v2_actions['view_history']['url']}",
+    )
+    require(
+        v1_actions["edit_page"]["url"] == "https://git.corp.example/acme/docs/-/edit/release/1.x/legacy-docs/docs/install.md"
+        and v1_actions["view_history"]["url"] == "https://git.corp.example/acme/docs/-/commits/release/1.x/legacy-docs/docs/install.md"
+        and v1_actions["create_child_page"]["available"] is False,
+        f"v1 multi-version URLs wrong: {v1_actions['edit_page']['url']} | {v1_actions['view_history']['url']}",
+    )
+
+
 def main() -> int:
     try:
         validate_external_mount_actions()
         with tempfile.TemporaryDirectory(prefix="oink-actions-") as temp:
             workspace = Path(temp)
             validate_source_paths(workspace)
+            validate_multi_forge_actions(workspace)
             for deployment, subpath, prefix in (
                 ("root", False, "/"),
                 ("subpath", True, "/preview/"),

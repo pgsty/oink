@@ -11,10 +11,10 @@
   {{- $text := printf "%s %s" (T "post_last_mod") ($page.Lastmod.Format $page.Site.Params.time_format_default) -}}
   {{- if ne $commitMode "none" -}}
     {{- with $page.GitInfo -}}
-      {{- with $page.Site.Params.github_repo -}}
+      {{- with (partialCached "actions/page-urls.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path $page.RelPermalink ($page.Store.Get "tdOutputFormat" | default "html")).commit -}}
         {{- $label := $page.GitInfo.Subject -}}
         {{- if eq $commitMode "hash" }}{{ $label = printf "commit %s" $page.GitInfo.AbbreviatedHash }}{{ else }}{{ $label = printf "%s (%s)" $page.GitInfo.Subject $page.GitInfo.AbbreviatedHash }}{{ end -}}
-        {{- $text = printf `%s &middot; <a data-proofer-ignore href="%s/commit/%s">%s</a>` $text (. | htmlEscape) ($page.GitInfo.Hash | htmlEscape) ($label | htmlEscape) -}}
+        {{- $text = printf `%s &middot; <a data-proofer-ignore href="%s">%s</a>` $text (. | htmlEscape) ($label | htmlEscape) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
@@ -131,7 +131,7 @@
   {{- $key := "post_upstream" -}}
   {{- if $modified -}}
     {{- $key = "post_upstream_adapted_plain" -}}
-    {{- with (partial "actions/page-urls.html" $page).history -}}
+    {{- with (partialCached "actions/page-urls.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path $page.RelPermalink ($page.Store.Get "tdOutputFormat" | default "html")).history -}}
       {{- $key = "post_upstream_adapted" -}}
       {{- $context = merge $context (dict "history" (printf `<a data-proofer-ignore href="%s" target="_blank" rel="noopener">%s</a>` (. | htmlEscape) (T "post_upstream_history"))) -}}
     {{- end -}}

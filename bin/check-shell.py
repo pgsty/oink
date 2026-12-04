@@ -298,6 +298,21 @@ def check_sources() -> list[str]:
                 "create_child_page", "create_issue", "create_project_issue", "print_section"))
             and 'shell/icon.html" "copy"' not in title_menu,
             "page action menu no longer takes action icons from the registry", errors)
+    # Repository actions, navbar repo link, and commit provenance share one
+    # multi-forge resolver and validate every external URL via content/url.html.
+    repo_resolve = (ROOT / "layouts/_partials/actions/repo-resolve.html").read_text()
+    page_urls = (ROOT / "layouts/_partials/actions/page-urls.html").read_text()
+    shell_config = (ROOT / "layouts/_partials/shell/config.html").read_text()
+    annotation_items = (ROOT / "layouts/_partials/annotation-items.html").read_text()
+    require('partial "content/url.html"' in repo_resolve
+            and 'partial "content/url.html"' in page_urls
+            and 'partialCached "actions/repo-site-config.html"' in shell_config
+            and '$config.projectRepoLabel' in navbar
+            and '$config.projectRepoIconKey' in navbar
+            and '"/commit/%s"' not in annotation_items
+            and 'partialCached "actions/page-urls.html"' in annotation_items
+            and all(key in icons for key in ('"github"', '"gitlab"', '"gitee"', '"git"')),
+            "multi-forge repository links bypassed the shared resolver, URL policy, or shell icon dispenser", errors)
     require("if not $hasToc" in toc_aside
             and "quickLinks" not in toc_aside
             and "td-shell-quick-theme" not in toc_aside

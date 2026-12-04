@@ -1,4 +1,4 @@
-{{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
+{{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
@@ -108,8 +108,8 @@
              the site offers a choice (dark_mode.show_menu or preset_menu). */ -}}
         {{ partial "shell/appearance-menu.html" (dict "page" . "context" "navbar" "class" "td-nav-appearance" "trigger" "td-nav-util") }}
         {{- with $config.projectRepo }}
-        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub">
-          {{- partialCached "shell/icon.html" "github" "github" -}}
+        <a href="{{ . }}" class="td-nav-github" target="_blank" rel="noopener noreferrer" title="{{ $config.projectRepoLabel }}" aria-label="{{ $config.projectRepoLabel }}">
+          {{- partialCached "shell/icon.html" $config.projectRepoIconKey $config.projectRepoIconKey -}}
           {{- with $githubStars }}<span class="td-nav-count" data-td-github-stars>{{ . }}</span>{{ end -}}
         </a>
         {{- end }}
@@ -160,7 +160,7 @@
       {{ partial "navbar-version-selector.html" (dict "page" $) }}
     {{- end }}
     {{- with $config.projectRepo }}
-    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-github" aria-hidden="true"></i><span>GitHub{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
+    <a class="td-site-nav__menu-link" href="{{ . }}" target="_blank" rel="noopener noreferrer"><i class="{{ $config.projectRepoIcon }}" aria-hidden="true"></i><span>{{ $config.projectRepoLabel }}{{ with $githubStars }} · {{ . }}{{ end }}</span></a>
     {{- end }}
     {{ partial "shell/appearance-menu.html" (dict "page" $ "context" "drawer" "class" "td-site-drawer__appearance" "trigger" "td-site-nav__menu-link td-site-nav__menu-link--button" "label" (T "ui_appearance")) }}
   </nav>

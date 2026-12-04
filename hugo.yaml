@@ -28,6 +28,26 @@ params:
   time_format_default: 2006-01-02
   # Branch used by the edit / history / new-page links derived from github_repo.
   github_branch: main
+  # Repository links for page actions, navbar, and last-modified commit provenance.
+  # Legacy github_repo / github_project_repo / github_branch / github_subdir /
+  # path_base_for_github_subdir keys remain supported and act as fallbacks when
+  # the matching field here is blank.
+  repo:
+    url: ""
+    project_url: ""
+    platform: auto # auto | github | gitlab | gitea | forgejo | gitee | gitcode | custom
+    project_platform: auto # auto | github | gitlab | gitea | forgejo | gitee | gitcode | custom
+    branch: ""
+    subdir: ""
+    path_base: ""
+    label: ""
+    urls:
+      edit: ""
+      history: ""
+      create_child: ""
+      create_issue: ""
+      create_project_issue: ""
+      commit: ""
   page_width: normal # normal | wide | full
   # Inner reading measure for Book pages: slim | normal | wide. Unlike
   # page_width, this changes content rather than the surrounding shell.

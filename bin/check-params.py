@@ -55,6 +55,7 @@ KEPT_MAPS = {
     "plantuml",
     "drawio",
     "map",
+    "repo",
     "mermaid",
     "copyright",
     "ui.taxonomy_icons",
@@ -104,6 +105,12 @@ PAGE_OVERRIDES = {
     "share": "ui.share",
     "translation_notice": "ui.translation_notice",
     "comments": "comments",
+    "repo": "repo",
+    "github_repo": "github_repo",
+    "github_project_repo": "github_project_repo",
+    "github_branch": "github_branch",
+    "github_subdir": "github_subdir",
+    "path_base_for_github_subdir": "path_base_for_github_subdir",
     "page_width": "page_width",
     "reading_width": "reading_width",
     "blog_index": "ui.blog_index",
@@ -171,6 +178,9 @@ ACCEPTED_SITE_CASES = [
     # a family spelled in its own script are all ordinary CSS.
     "ui:\n  fonts:\n    ui: \"'Source Han Sans SC', 'PingFang SC', sans-serif\"\n    code: \"'Sarasa Mono SC', monospace\"\n    display: -apple-system\n    meta: 苹方",
     "ui:\n  role_menu: Space\n  roles:\n    guest:\n      label: Public\n      icon: fa-solid fa-globe\n      listed: true\n      index: true",
+    "repo:\n  url: https://git.corp.example/team/docs\n  project_url: https://github.com/acme/project\n  platform: gitlab\n  branch: release/1.8\n  subdir: website\n  path_base:\n    from: '^content/docs/'\n    to: 'docs/'\n  label: Internal GitLab\n  urls:\n    create_child: false\n    edit: '{repo}/-/edit/{branch}/{path}'",
+    "repo:\n  url: https://bitbucket.org/acme/docs\n  platform: custom\n  branch: main\n  urls:\n    edit: '{repo}/src/{branch}/{path}?mode=edit'\n    history: '{repo}/history-node/{branch}/{path}'\n    commit: '{repo}/commits/{hash}'",
+    "github_repo: https://gitlab.com/acme/docs\ngithub_branch: main",
 ]
 ACCEPTED_PAGE_CASES = [
     "image_zoom: true\nreading_time: false\nannotation: false\npage_context_menu: false\nreading_width: wide\ntranslation_notice: false\nscroll_spy: true",
@@ -185,6 +195,9 @@ ACCEPTED_PAGE_CASES = [
     # and the bare boolean opts one page out of an inherited one.
     "share: [x, qr, copy]",
     "share: false",
+    "repo: false",
+    "repo:\n  url: https://codeberg.org/acme/docs\n  branch: release-1.0\n  subdir: docs\n  urls:\n    create_child: false",
+    "github_repo: https://gitee.com/acme/docs\ngithub_branch: master",
     # The immersive blog recipe, as a section cascade would write it.
     "featured_image: hero\ntoc_style: flow\ntoc_taxonomies: false\nsidebar_enabled: false",
     # Section identity: the shorthand three-digit hex is part of the contract,
@@ -286,6 +299,33 @@ INVALID_SITE_CASES = [
     ("ui:\n  roles:\n    guest:\n      icon: 'fa-solid fa-lock onload=alert(1)'", "params.ui.roles.guest.icon must be one Font Awesome class pair"),
     ("ui:\n  roles:\n    guest:\n      listed: maybe", "params.ui.roles.guest.listed must be true or false"),
     ("ui:\n  roles:\n    guest:\n      index: maybe", "params.ui.roles.guest.index must be true or false"),
+    ("repo: nope", "params.repo must be a map"),
+    ("repo:\n  extra: 1", 'params.repo has unknown key "extra"'),
+    ("repo:\n  url: 'javascript:alert(1)'", 'unsupported URL scheme "javascript"'),
+    ("repo:\n  url: 123", "params.repo.url must be a string"),
+    ("repo:\n  url: [a, b]", "params.repo.url must be a string"),
+    ("repo:\n  url: https://token@gitlab.com/acme/docs", "params.repo.url must not embed credentials"),
+    ("repo:\n  url: /local/repo", "params.repo.url must be an http:// or https:// repository URL"),
+    ("repo:\n  url: https://github.com/acme/docs?tab=readme", "params.repo.url must not contain a query string or fragment"),
+    ("repo:\n  url: https://git.corp.example/acme/docs", "cannot infer repository platform from host"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  platform: bitbucket", 'invalid params.repo.platform "bitbucket"'),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  project_url: https://git2.corp.example/acme/app", "cannot infer project repository platform from host"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  branch: 'bad branch'", 'invalid params.repo.branch "bad branch"'),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  branch: [a]", "params.repo.branch must be a string"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  subdir: '../escape'", 'invalid params.repo.subdir "../escape"'),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  subdir: [a]", "params.repo.subdir must be a string"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  path_base: '['", "params.repo.path_base has invalid regular expression"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  path_base:\n    from: [a]", "params.repo.path_base.from must be a non-empty regular expression string"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  label: 42", "params.repo.label must be a string"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    unknown: https://example.org/", 'params.repo.urls has unknown key "unknown"'),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: true", "params.repo.urls.edit must be a URL template string or false"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: '{repo}/edit/{bad}'", "params.repo.urls.edit may use only"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: '{repo}/-/edit/{branch'", "params.repo.urls.edit contains unmatched placeholder braces"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: 'https://user:pass@gitlab.com/acme/docs/-/edit/{branch}/{path}'", "params.repo.urls.edit must not embed credentials"),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: 'javascript:alert(1)'", 'unsupported edit scheme "javascript"'),
+    ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: '/relative/{path}'", "params.repo.urls.edit must be an http:// or https:// URL template"),
+    ("github_repo: 'javascript:alert(1)'", 'unsupported URL scheme "javascript"'),
+    ("github_repo: [a]", "params.github_repo must be a string"),
 ]
 
 INVALID_PAGE_CASES = [
@@ -300,6 +340,9 @@ INVALID_PAGE_CASES = [
     ("sidebar_width_min: nope", 'params.ui.sidebar_width_min "nope" is not a whole number'),
     ("sidebar_menu_foldable: definitely", "params.ui.sidebar_menu_foldable must be true or false"),
     ("rich_copy: definitely", "params.ui.rich_copy must be a boolean"),
+    ("repo: true", "front matter repo must be a map or false"),
+    ("repo:\n  platform: bitbucket", 'invalid front matter repo.platform "bitbucket"'),
+    ("repo:\n  urls:\n    create_child: '{repo}/new/{bad}'", "front matter repo.urls.create_child may use only"),
 ]
 
 
@@ -327,7 +370,7 @@ def check_schema_contract() -> list[str]:
     params = site['properties']['params']
     require(params['properties']['ui']['properties']['compare']['type'] == 'boolean',
             'translation comparison must remain one boolean site setting', errors)
-    for dotted in BOOLEAN_SHORTHAND_MAPS | {'print', 'ui.expo'}:
+    for dotted in BOOLEAN_SHORTHAND_MAPS | {'print', 'ui.expo', 'repo'}:
         node = params
         for part in dotted.split('.'):
             node = node['properties'][part]
@@ -337,6 +380,20 @@ def check_schema_contract() -> list[str]:
         expected = {'boolean', 'object'} if dotted in BOOLEAN_SHORTHAND_MAPS else {'object'}
         require(set(types) == expected,
                 f'schema misrepresents params.{dotted}: {types}', errors)
+    repo_schema = params['properties']['repo']['properties']
+    require(
+        set(repo_schema['platform'].get('enum', ()))
+        == {'auto', 'github', 'gitlab', 'gitea', 'forgejo', 'gitee', 'gitcode', 'custom'}
+        and repo_schema['project_platform'].get('enum') == repo_schema['platform'].get('enum'),
+        'schema misrepresents params.repo platform enums',
+        errors,
+    )
+    require(
+        {'edit', 'history', 'create_child', 'create_issue', 'create_project_issue', 'commit'}
+        == set(repo_schema['urls']['properties']),
+        'schema misrepresents params.repo.urls action keys',
+        errors,
+    )
     commands = params['properties']['ui']['properties']['command_palette']['properties']['commands']
     scope = commands['items']['properties']['roles']
     require(commands['type'] == 'array' and scope['type'] == 'array' and

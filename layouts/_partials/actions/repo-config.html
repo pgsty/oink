@@ -1,0 +1,29 @@
+{{- /* Resolve page-effective repository configuration by merging front matter /
+     cascade overrides over the cached site configuration. Pages without any
+     repository override reuse the cached site map directly. */ -}}
+{{- $page := . -}}
+{{- $siteCfg := partialCached "actions/repo-site-config.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- $hasRepo := isset $page.Params "repo" -}}
+{{- $hasGithubRepo := isset $page.Params "github_repo" -}}
+{{- $hasGithubProjectRepo := isset $page.Params "github_project_repo" -}}
+{{- $hasGithubBranch := isset $page.Params "github_branch" -}}
+{{- $hasGithubSubdir := isset $page.Params "github_subdir" -}}
+{{- $hasPathBaseLegacy := isset $page.Params "path_base_for_github_subdir" -}}
+{{- if not (or $hasRepo $hasGithubRepo $hasGithubProjectRepo $hasGithubBranch $hasGithubSubdir $hasPathBaseLegacy) -}}
+  {{- return $siteCfg -}}
+{{- end -}}
+{{- $inputs := dict
+  "hasRepo" $hasRepo
+  "repo" (index $page.Params "repo")
+  "hasGithubRepo" $hasGithubRepo
+  "githubRepo" (index $page.Params "github_repo")
+  "hasGithubProjectRepo" $hasGithubProjectRepo
+  "githubProjectRepo" (index $page.Params "github_project_repo")
+  "hasGithubBranch" $hasGithubBranch
+  "githubBranch" (index $page.Params "github_branch")
+  "hasGithubSubdir" $hasGithubSubdir
+  "githubSubdir" (index $page.Params "github_subdir")
+  "hasPathBaseLegacy" $hasPathBaseLegacy
+  "pathBaseLegacy" (index $page.Params "path_base_for_github_subdir")
+-}}
+{{- return (partial "actions/repo-resolve.html" (dict "base" $siteCfg "isPage" true "where" $page.Path "inputs" $inputs)) -}}

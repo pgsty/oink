@@ -336,6 +336,31 @@ CASES = [
         error="translation_notice must name an authoritative language code",
         reject=("td-page-meta__translation",),
     ),
+    Case(
+        "upstream-modified-gitlab-history",
+        params="repo:\n  url: https://gitlab.com/example/docs\n  branch: main\n",
+        front=FULL_PAGE,
+        expect=(
+            "https://gitlab.com/example/docs/-/commits/main/content/docs/page.md",
+            "change history",
+        ),
+    ),
+    Case(
+        "upstream-modified-gitea-history",
+        params="repo:\n  url: https://git.corp.example/example/docs\n  platform: gitea\n  branch: develop\n",
+        front=FULL_PAGE,
+        expect=(
+            "https://git.corp.example/example/docs/commits/branch/develop/content/docs/page.md",
+            "change history",
+        ),
+    ),
+    Case(
+        "upstream-modified-custom-no-history",
+        params="repo:\n  url: https://bitbucket.org/example/docs\n  platform: custom\n",
+        front=FULL_PAGE,
+        expect=("Adapted from", "minio/docs"),
+        reject=("change history",),
+    ),
 ]
 
 
@@ -451,12 +476,101 @@ def check_source() -> list[str]:
     return errors
 
 
+def check_git_commit_forges(hugo: str) -> list[str]:
+    """Commit provenance links must follow the resolved forge (GitLab /-/commit/,
+    custom templates) and drop unsafe repository URLs without leaking them."""
+    import os
+    import subprocess
+
+    errors: list[str] = []
+    cases = (
+        (
+            "gitlab",
+            "repo:\n  url: https://gitlab.com/example/docs\n",
+            "https://gitlab.com/example/docs/-/commit/",
+            None,
+        ),
+        (
+            "gitea",
+            "repo:\n  url: https://git.corp.example/example/docs\n  platform: gitea\n",
+            "https://git.corp.example/example/docs/commit/",
+            None,
+        ),
+        (
+            "custom-commit",
+            "repo:\n  url: https://bitbucket.org/example/docs\n  platform: custom\n  urls:\n    commit: '{repo}/commits/{hash}'\n",
+            "https://bitbucket.org/example/docs/commits/",
+            None,
+        ),
+        (
+            "commit-disabled",
+            "repo:\n  url: https://github.com/example/docs\n  urls:\n    commit: false\n",
+            None,
+            None,
+        ),
+        (
+            "unsafe-repo",
+            "github_repo: 'javascript:alert(1)'\n",
+            None,
+            'unsupported URL scheme "javascript"',
+        ),
+    )
+    git_env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "OINK Fixture",
+        "GIT_AUTHOR_EMAIL": "fixture@example.org",
+        "GIT_COMMITTER_NAME": "OINK Fixture",
+        "GIT_COMMITTER_EMAIL": "fixture@example.org",
+    }
+    for name, params, expected_prefix, expected_warn in cases:
+        with tempfile.TemporaryDirectory(prefix=f"oink-annotation-git-{name}-") as temp:
+            source = Path(temp)
+            (source / "content/docs").mkdir(parents=True)
+            indented = "\n".join(f"  {line}" if line else line for line in params.splitlines())
+            (source / "hugo.yaml").write_text(
+                "baseURL: https://example.org/\n"
+                "title: Git Forge Annotation\n"
+                f"theme: {ROOT.name}\n"
+                "enableGitInfo: true\n"
+                "disableKinds: [home, RSS, sitemap, taxonomy, term]\n"
+                f"params:\n{indented}\n",
+                encoding="utf-8",
+            )
+            (source / "content/docs/_index.md").write_text("---\ntitle: Docs\ntype: docs\n---\n", encoding="utf-8")
+            (source / "content/docs/page.md").write_text("---\ntitle: Page\ntype: docs\n---\n\nBody.\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=source, check=True, env=git_env)
+            subprocess.run(["git", "add", "."], cwd=source, check=True, env=git_env)
+            subprocess.run(["git", "commit", "-q", "-m", "Forge provenance"], cwd=source, check=True, env=git_env)
+            rev = subprocess.run(["git", "rev-parse", "HEAD"], cwd=source, check=True, capture_output=True, text=True).stdout.strip()
+            result = run_hugo_process(
+                [hugo, "--source", str(source), "--themesDir", str(ROOT.parent),
+                 "--destination", str(source / "public"), "--logLevel", "warn"],
+                capture_output=True, text=True, check=False,
+            )
+            log = result.stdout + result.stderr
+            if result.returncode != 0:
+                errors.append(f"git-{name}: build failed: {log[-400:]}")
+                continue
+            html = (source / "public/docs/page/index.html").read_text(encoding="utf-8")
+            block = annotation(html)
+            if expected_warn is not None and expected_warn not in log:
+                errors.append(f"git-{name}: missing warning {expected_warn!r}: {log[-400:]}")
+            if expected_prefix is not None:
+                expected_href = f'href="{expected_prefix}{rev}"'
+                if expected_href not in block:
+                    errors.append(f"git-{name}: annotation missing {expected_href!r}: {block}")
+            else:
+                if "<a " in block or "javascript:" in html:
+                    errors.append(f"git-{name}: unexpected commit link in annotation: {block}")
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--hugo", default="hugo")
     args = parser.parse_args()
 
-    errors = check_source()
+    errors = check_source() + check_git_commit_forges(args.hugo)
 
     def run(case: Case) -> tuple[Case, tuple[int, str, str]]:
 

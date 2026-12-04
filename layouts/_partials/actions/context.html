@@ -38,7 +38,7 @@
   {{- end -}}
 {{- end -}}
 
-{{- $urls := partial "actions/page-urls.html" $p -}}
+{{- $urls := partialCached "actions/page-urls.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink ($p.Store.Get "tdOutputFormat" | default "html") -}}
 {{- $markdownURL := $urls.markdown -}}
 {{- $editURL := $urls.edit -}}
 {{- $historyURL := $urls.history -}}
@@ -89,8 +89,16 @@
     ) -}}
   {{- end -}}
 {{- end -}}
-{{- $shellConfig := partialCached "shell/config.html" $p $p.Site.Language.Lang -}}
+{{- $shellConfig := partialCached "shell/config.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
 {{- $projectRepo := $shellConfig.projectRepo | default "" -}}
+{{- $repoTitle := $shellConfig.projectRepoLabel | default "GitHub" -}}
+{{- $repoIcon := $shellConfig.projectRepoIcon | default "fa-brands fa-github" -}}
+{{- $docsKeyword := $urls.docsKeyword | default "github" -}}
+{{- $projectKeyword := $urls.projectKeyword | default "github" -}}
+{{- $repoKeywords := slice $repoTitle "repository" "source" -}}
+{{- if and $shellConfig.projectRepoPlatform (ne $shellConfig.projectRepoPlatform "custom") (ne (lower $repoTitle) $shellConfig.projectRepoPlatform) -}}
+  {{- $repoKeywords = $repoKeywords | append $shellConfig.projectRepoPlatform -}}
+{{- end -}}
 {{- $pageOnly := dict "page" $pagePlacement "palette" true -}}
 {{- $assistantPlacements := dict
   "page" (and $pagePlacement $assistantLinks)
@@ -120,7 +128,6 @@
 {{- $languageTitle := T "ui_language_switch" -}}
 {{- $roleTitle := $roleIdx.menuName | plainify -}}
 {{- $versionTitle := $p.Site.Params.version_menu | default (T "ui_version") -}}
-{{- $githubTitle := "GitHub" -}}
 {{- /* Keep choice actions in navbar order: role, language, version, preset, theme.
        `copy_link` is Palette-only: the share bar renders its own button,
        so a page menu row would duplicate it on the one surface that
@@ -153,7 +160,7 @@
     "kind" "url" "available" (ne $historyURL "") "disabledReason" (cond (ne $historyURL "") "" (printf "%s: %s" $historyTitle $unavailable)) "url" $historyURL
     "target" "blank" "placements" $pageOnly "options" (slice))
   (dict "id" "edit_page" "title" $editTitle "description" $editTitle
-    "icon" "fa-solid fa-pencil" "keywords" (slice $editTitle "edit" "github")
+    "icon" "fa-solid fa-pencil" "keywords" (slice $editTitle "edit" $docsKeyword)
     "kind" "url" "available" (ne $editURL "") "disabledReason" (cond (ne $editURL "") "" (printf "%s: %s" $editTitle $unavailable)) "url" $editURL
     "target" "blank" "placements" $pageOnly "options" (slice))
   (dict "id" "create_child_page" "title" $childTitle "description" $childTitle
@@ -161,11 +168,11 @@
     "kind" "url" "available" (ne $childURL "") "disabledReason" (cond (ne $childURL "") "" (printf "%s: %s" $childTitle $unavailable)) "url" $childURL
     "target" "blank" "placements" $pageOnly "options" (slice))
   (dict "id" "create_issue" "title" $issueTitle "description" $issueTitle
-    "icon" "fa-solid fa-circle-question" "keywords" (slice $issueTitle "issue" "github")
+    "icon" "fa-solid fa-circle-question" "keywords" (slice $issueTitle "issue" $docsKeyword)
     "kind" "url" "available" (ne $issueURL "") "disabledReason" (cond (ne $issueURL "") "" (printf "%s: %s" $issueTitle $unavailable)) "url" $issueURL
     "target" "blank" "placements" $pageOnly "options" (slice))
   (dict "id" "create_project_issue" "title" $projectIssueTitle "description" $projectIssueTitle
-    "icon" "fa-solid fa-circle-exclamation" "keywords" (slice $projectIssueTitle "issue" "github" "project")
+    "icon" "fa-solid fa-circle-exclamation" "keywords" (slice $projectIssueTitle "issue" $projectKeyword "project")
     "kind" "url" "available" (ne $projectIssueURL "") "disabledReason" (cond (ne $projectIssueURL "") "" (printf "%s: %s" $projectIssueTitle $unavailable)) "url" $projectIssueURL
     "target" "blank" "placements" $pageOnly "options" (slice))
   (dict "id" "print_section" "title" $printSectionTitle "description" $printSectionTitle
@@ -201,9 +208,9 @@
       (dict "id" "auto" "title" (T "ui_theme_auto") "value" "auto" "available" true "disabledReason" "")
       (dict "id" "light" "title" (T "ui_theme_light") "value" "light" "available" true "disabledReason" "")
       (dict "id" "dark" "title" (T "ui_theme_dark") "value" "dark" "available" true "disabledReason" "")))
-  (dict "id" "open_github" "title" $githubTitle "description" $githubTitle
-    "icon" "fa-brands fa-github" "keywords" (slice "GitHub" "repository" "source")
-    "kind" "url" "available" (ne $projectRepo "") "disabledReason" (cond (ne $projectRepo "") "" (printf "%s: %s" $githubTitle $unavailable)) "url" $projectRepo
+  (dict "id" "open_github" "title" $repoTitle "description" $repoTitle
+    "icon" $repoIcon "keywords" $repoKeywords
+    "kind" "url" "available" (ne $projectRepo "") "disabledReason" (cond (ne $projectRepo "") "" (printf "%s: %s" $repoTitle $unavailable)) "url" $projectRepo
     "target" "blank" "placements" $paletteOnly "options" (slice))
   (dict "id" "browse_history" "title" $browseTitle "description" $browseTitle
     "icon" "fa-solid fa-clock-rotate-left" "keywords" (slice $browseTitle "history" "recent" "visited")

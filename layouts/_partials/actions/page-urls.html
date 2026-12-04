@@ -1,4 +1,7 @@
-{{- /* Resolve page-action destinations once for descriptors and HTML. */ -}}
+{{- /* Resolve page-action and commit-provenance destinations once for
+     descriptors, HTML, and page annotations. Supports GitHub, GitLab, Gitea,
+     Forgejo, Gitee, GitCode, and custom URL templates while validating every
+     emitted external URL through the shared content/url.html policy. */ -}}
 {{- $p := . -}}
 {{- $markdownURL := "" -}}
 {{- with $p.AlternativeOutputFormats.Get "markdown" }}{{ $markdownURL = .RelPermalink }}{{ end -}}
@@ -6,41 +9,201 @@
 {{- with $p.CurrentSection -}}
   {{- with .AlternativeOutputFormats.Get "print" }}{{ $printURL = .RelPermalink }}{{ end -}}
 {{- end -}}
-{{- $editURL := "" -}}
-{{- $historyURL := "" -}}
-{{- $childURL := "" -}}
-{{- $issueURL := "" -}}
-{{- $projectIssueURL := "" -}}
-{{- $repoPath := "" -}}
-{{- $repo := $p.Param "github_repo" -}}
-{{- $projectRepo := $p.Param "github_project_repo" | default $repo | default "" -}}
-{{- if and $p.File $repo -}}
-  {{- $sourcePath := partial "actions/source-path.html" (dict
-        "filename" $p.File.Filename "workingDir" hugo.WorkingDir
-        "pathBase" ($p.Param "path_base_for_github_subdir")) -}}
-  {{- $subdir := $p.Param "github_subdir" | default "" -}}
-  {{- $branch := $p.Param "github_branch" | default "main" -}}
-  {{- if $sourcePath -}}
-    {{- $repoPath = printf "%s/%s/%s" $branch $subdir $sourcePath | replaceRE "//+" "/" -}}
-    {{- $editURL = printf "%s/edit/%s" $repo $repoPath -}}
-    {{- /* Same derivation as the edit link, so a repository that supports one
-           supports the other. */ -}}
-    {{- $historyURL = printf "%s/commits/%s" $repo $repoPath -}}
-    {{- $stub := resources.Get "stubs/new-page-template.md" -}}
-    {{- $childQS := querify "value" $stub.Content "filename" "change-me.md" -}}
-    {{- $childURL = printf "%s/new/%s?%s" $repo (path.Dir $repoPath) $childQS -}}
+
+{{- $cfg := partial "actions/repo-config.html" $p -}}
+{{- $repo := $cfg.url -}}
+{{- $explicitProjectRepo := $cfg.projectUrl -}}
+{{- $projectRepo := $cfg.effectiveProjectUrl -}}
+{{- $platform := $cfg.platform -}}
+{{- $projectPlatform := $cfg.projectPlatform -}}
+{{- $branch := $cfg.branch -}}
+{{- $subdir := $cfg.subdir -}}
+{{- $urlsCfg := $cfg.urls -}}
+
+{{- $hasPathTemplate := false -}}
+{{- range slice "edit" "history" "create_child" -}}
+  {{- $v := index $urlsCfg . -}}
+  {{- if eq (printf "%T" $v) "string" -}}
+    {{- if ne $v "" }}{{ $hasPathTemplate = true }}{{ end -}}
   {{- end -}}
-  {{- $issueURL = printf "%s/issues/new?%s" $repo (querify "title" $p.Title) -}}
 {{- end -}}
-{{- /* A project issue is filed against the product, not against the page, so
-       it needs no source path and no `github_repo`. Nesting it with the
-       page-derived links meant a site that declared only a project repository
-       -- the common shape for a docs site whose code lives elsewhere -- lost
-       the one action it had configured. */ -}}
-{{- with $p.Param "github_project_repo" }}{{ $projectIssueURL = printf "%s/issues/new" . }}{{ end -}}
+
+{{- $sourcePath := "" -}}
+{{- $repoPath := "" -}}
+{{- $branchEsc := "" -}}
+{{- $filePathEsc := "" -}}
+{{- $dirEsc := "" -}}
+{{- $branchPathEsc := "" -}}
+{{- $branchDirEsc := "" -}}
+{{- if and $p.File $cfg.branchValid $cfg.subdirValid $cfg.pathBaseValid (or $repo $hasPathTemplate) -}}
+  {{- $sourcePath = partial "actions/source-path.html" (dict
+        "filename" $p.File.Filename "workingDir" hugo.WorkingDir
+        "pathBase" $cfg.pathBase) -}}
+  {{- if $sourcePath -}}
+    {{- $filePath := cond (ne $subdir "") (printf "%s/%s" $subdir $sourcePath) $sourcePath | replaceRE "//+" "/" -}}
+    {{- $repoPath = printf "%s/%s" $branch $filePath | replaceRE "//+" "/" -}}
+    {{- $branchSegs := slice -}}
+    {{- range split $branch "/" }}{{ if . }}{{ $branchSegs = $branchSegs | append (urls.PathEscape .) }}{{ end }}{{ end -}}
+    {{- $branchEsc = delimit $branchSegs "/" -}}
+    {{- $fileSegs := slice -}}
+    {{- range split $filePath "/" }}{{ if . }}{{ $fileSegs = $fileSegs | append (urls.PathEscape .) }}{{ end }}{{ end -}}
+    {{- $filePathEsc = delimit $fileSegs "/" -}}
+    {{- $dirRaw := path.Dir $filePath -}}
+    {{- if ne $dirRaw "." -}}
+      {{- $dirSegs := slice -}}
+      {{- range split $dirRaw "/" }}{{ if . }}{{ $dirSegs = $dirSegs | append (urls.PathEscape .) }}{{ end }}{{ end -}}
+      {{- $dirEsc = delimit $dirSegs "/" -}}
+    {{- end -}}
+    {{- $branchPathEsc = printf "%s/%s" $branchEsc $filePathEsc -}}
+    {{- $branchDirEsc = cond (ne $dirEsc "") (printf "%s/%s" $branchEsc $dirEsc) $branchEsc -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $commitHash := "" -}}
+{{- with $p.GitInfo -}}
+  {{- with .Hash -}}
+    {{- $trimmedHash := strings.TrimSpace . -}}
+    {{- if and $trimmedHash (not (findRE `[\x00-\x20\x7f/\\?#]` $trimmedHash)) -}}
+      {{- $commitHash = urls.PathEscape $trimmedHash -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $stubContent := "" -}}
+{{- with resources.Get "stubs/new-page-template.md" }}{{ $stubContent = .Content }}{{ end -}}
+
+{{- $rawCandidates := dict
+  "edit" ""
+  "history" ""
+  "create_child" ""
+  "create_issue" ""
+  "create_project_issue" ""
+  "commit" ""
+-}}
+
+{{- /* Build each action candidate from its explicit override (or false
+       opt-out) when configured, otherwise from the resolved platform profile. */ -}}
+{{- $values := dict
+  "{repo}" $repo
+  "{project_repo}" $explicitProjectRepo
+  "{branch}" $branchEsc
+  "{path}" $filePathEsc
+  "{dir}" $dirEsc
+  "{branch_path}" $branchPathEsc
+  "{branch_dir}" $branchDirEsc
+  "{title}" ($p.Title | urlquery)
+  "{filename}" ("change-me.md" | urlquery)
+  "{template}" ($stubContent | urlquery)
+  "{hash}" $commitHash
+-}}
+
+{{- range $action := slice "edit" "history" "create_child" "create_issue" "create_project_issue" "commit" -}}
+  {{- $override := index $urlsCfg $action -}}
+  {{- $overrideStr := "" -}}
+  {{- if eq (printf "%T" $override) "string" }}{{ $overrideStr = $override }}{{ end -}}
+  {{- $cand := "" -}}
+  {{- if and (eq (printf "%T" $override) "bool") (not $override) -}}
+    {{- /* Explicitly disabled or dropped due to invalid template config. */ -}}
+  {{- else if ne $overrideStr "" -}}
+    {{- $ready := true -}}
+    {{- if and (eq $action "create_issue") (not $p.File) }}{{ $ready = false }}{{ end -}}
+    {{- if and (strings.Contains $overrideStr "{repo}") (not $repo) }}{{ $ready = false }}{{ end -}}
+    {{- if and (strings.Contains $overrideStr "{project_repo}") (not $explicitProjectRepo) }}{{ $ready = false }}{{ end -}}
+    {{- if and (or (strings.Contains $overrideStr "{branch}") (strings.Contains $overrideStr "{branch_path}") (strings.Contains $overrideStr "{branch_dir}")) (or (not $cfg.branchValid) (not $branch)) }}{{ $ready = false }}{{ end -}}
+    {{- if and (or (strings.Contains $overrideStr "{path}") (strings.Contains $overrideStr "{dir}") (strings.Contains $overrideStr "{branch_path}") (strings.Contains $overrideStr "{branch_dir}")) (not $sourcePath) }}{{ $ready = false }}{{ end -}}
+    {{- if and (strings.Contains $overrideStr "{hash}") (not $commitHash) }}{{ $ready = false }}{{ end -}}
+    {{- if $ready -}}
+      {{- $cand = $overrideStr -}}
+      {{- range $ph, $val := $values -}}
+        {{- if strings.Contains $cand $ph }}{{ $cand = replace $cand $ph $val }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if eq $action "edit" -}}
+    {{- if and $repo $sourcePath -}}
+      {{- if in (slice "github" "gitee" "gitcode") $platform -}}
+        {{- $cand = printf "%s/edit/%s" $repo $branchPathEsc -}}
+      {{- else if eq $platform "gitlab" -}}
+        {{- $cand = printf "%s/-/edit/%s" $repo $branchPathEsc -}}
+      {{- else if in (slice "gitea" "forgejo") $platform -}}
+        {{- $cand = printf "%s/_edit/%s" $repo $branchPathEsc -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if eq $action "history" -}}
+    {{- if and $repo $sourcePath -}}
+      {{- if in (slice "github" "gitee" "gitcode") $platform -}}
+        {{- $cand = printf "%s/commits/%s" $repo $branchPathEsc -}}
+      {{- else if eq $platform "gitlab" -}}
+        {{- $cand = printf "%s/-/commits/%s" $repo $branchPathEsc -}}
+      {{- else if in (slice "gitea" "forgejo") $platform -}}
+        {{- $cand = printf "%s/commits/branch/%s" $repo $branchPathEsc -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if eq $action "create_child" -}}
+    {{- if and $repo $sourcePath -}}
+      {{- if eq $platform "github" -}}
+        {{- $childQS := querify "value" $stubContent "filename" "change-me.md" -}}
+        {{- $cand = printf "%s/new/%s?%s" $repo $branchDirEsc $childQS -}}
+      {{- else if in (slice "gitea" "forgejo") $platform -}}
+        {{- /* Gitea and Forgejo accept /_new/<branch>/<dir> with login redirect
+               and fork-to-edit, without prefill query parameters. */ -}}
+        {{- $cand = printf "%s/_new/%s" $repo $branchDirEsc -}}
+      {{- end -}}
+      {{- /* GitLab (/-/new/ returns 404 to anonymous/non-maintainer readers),
+             Gitee, GitCode, and custom omit create_child unless opted in via
+             params.repo.urls.create_child. */ -}}
+    {{- end -}}
+  {{- else if eq $action "create_issue" -}}
+    {{- if and $p.File $repo -}}
+      {{- if in (slice "github" "gitea" "forgejo" "gitcode") $platform -}}
+        {{- $cand = printf "%s/issues/new?%s" $repo (querify "title" $p.Title) -}}
+      {{- else if eq $platform "gitlab" -}}
+        {{- $cand = printf "%s/-/issues/new?%s" $repo (querify "issue[title]" $p.Title) -}}
+      {{- else if eq $platform "gitee" -}}
+        {{- $cand = printf "%s/issues/new?%s" $repo (querify "issue[title]" $p.Title) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if eq $action "create_project_issue" -}}
+    {{- /* A project issue is filed against the product, not against the page, so
+           it needs no source path and no content repository. */ -}}
+    {{- if $explicitProjectRepo -}}
+      {{- if in (slice "github" "gitea" "forgejo" "gitee" "gitcode") $projectPlatform -}}
+        {{- $cand = printf "%s/issues/new" $explicitProjectRepo -}}
+      {{- else if eq $projectPlatform "gitlab" -}}
+        {{- $cand = printf "%s/-/issues/new" $explicitProjectRepo -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if eq $action "commit" -}}
+    {{- if and $repo $commitHash -}}
+      {{- if in (slice "github" "gitea" "forgejo" "gitee" "gitcode") $platform -}}
+        {{- $cand = printf "%s/commit/%s" $repo $commitHash -}}
+      {{- else if eq $platform "gitlab" -}}
+        {{- $cand = printf "%s/-/commit/%s" $repo $commitHash -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- /* Enforce the shared URL security policy on every final external link. */ -}}
+  {{- if $cand -}}
+    {{- $checked := partial "content/url.html" (dict "label" "repository action" "parameter" $action "position" $p.Path "value" $cand "kind" "web") -}}
+    {{- if and $checked.valid $checked.external -}}
+      {{- $rawCandidates = merge $rawCandidates (dict $action $checked.href) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
 {{- return (dict
-  "markdown" $markdownURL "printSection" $printURL
-  "edit" $editURL "history" $historyURL "createChild" $childURL "createIssue" $issueURL
-  "createProjectIssue" $projectIssueURL "projectRepo" $projectRepo
+  "markdown" $markdownURL
+  "printSection" $printURL
+  "edit" (index $rawCandidates "edit")
+  "history" (index $rawCandidates "history")
+  "createChild" (index $rawCandidates "create_child")
+  "createIssue" (index $rawCandidates "create_issue")
+  "createProjectIssue" (index $rawCandidates "create_project_issue")
+  "commit" (index $rawCandidates "commit")
+  "projectRepo" $projectRepo
   "repoPath" $repoPath
+  "platform" $platform
+  "projectPlatform" $projectPlatform
+  "docsKeyword" $cfg.docsKeyword
+  "projectKeyword" $cfg.projectKeyword
 ) -}}

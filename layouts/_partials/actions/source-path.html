@@ -14,9 +14,17 @@
   {{- $pathBase = $pathBase.from -}}
 {{- end -}}
 {{- with $pathBase -}}
-  {{- if findRE . $sourcePath -}}
-    {{- $sourcePath = replaceRE . $pathRename $sourcePath -}}
-    {{- $mapped = true -}}
+  {{- $matched := try (findRE . $sourcePath) -}}
+  {{- if $matched.Err -}}
+    {{- $sourcePath = "" -}}{{- $mapped = false -}}
+  {{- else if $matched.Value -}}
+    {{- $replaced := try (replaceRE . $pathRename $sourcePath) -}}
+    {{- if $replaced.Err -}}
+      {{- $sourcePath = "" -}}{{- $mapped = false -}}
+    {{- else -}}
+      {{- $sourcePath = $replaced.Value -}}
+      {{- $mapped = true -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $sourcePath = strings.TrimSpace (replace $sourcePath `\` "/") -}}

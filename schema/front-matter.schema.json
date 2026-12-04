@@ -80,6 +80,18 @@
     "footer_style": {
       "description": "Front matter key read by the theme's templates."
     },
+    "github_branch": {
+      "description": "Branch used by the edit / history / new-page links derived from github_repo."
+    },
+    "github_project_repo": {
+      "description": "Front matter key read by the theme's templates."
+    },
+    "github_repo": {
+      "description": "Front matter key read by the theme's templates."
+    },
+    "github_subdir": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "hide_summary": {
       "description": "Front matter key read by the theme's templates."
     },
@@ -128,6 +140,18 @@
     "notoc": {
       "description": "Front matter key read by the theme's templates."
     },
+    "offline_search": {
+      "description": "Local search. Off by default; a site opts in."
+    },
+    "offline_search_index": {
+      "description": "Front matter key read by the theme's templates."
+    },
+    "offline_search_on_serve": {
+      "description": "`hugo server` builds the local index and search runtime too, so a preview behaves like the deployed site. Set false to skip it on very large sites."
+    },
+    "offline_search_summary_length": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "page_context_menu": {
       "description": "Front matter key read by the theme's templates."
     },
@@ -135,6 +159,9 @@
       "description": "Front matter key read by the theme's templates."
     },
     "pager": {
+      "description": "Front matter key read by the theme's templates."
+    },
+    "path_base_for_github_subdir": {
       "description": "Front matter key read by the theme's templates."
     },
     "reading_time": {
@@ -145,6 +172,9 @@
     },
     "release_url": {
       "description": "Front matter key read by the theme's templates."
+    },
+    "repo": {
+      "description": "Repository links for page actions, navbar, and last-modified commit provenance. Legacy github_repo / github_project_repo / github_branch / github_subdir / path_base_for_github_subdir keys remain supported and act as fallbacks when the matching field here is blank."
     },
     "rich_copy": {
       "description": "Typeset copy. A selection copied out of article prose leaves the page as clean rich text in the preset's print palette, instead of the browser's own markup, which carries the page canvas as a background on every block. Plain-text copies are unchanged. Set false to keep the browser's behavior; pages can also opt out via front matter or a section cascade."
@@ -219,9 +249,6 @@
       "description": "Front matter key read by the theme's templates."
     },
     "tags": {
-      "description": "Front matter key read by the theme's templates."
-    },
-    "taxonomy": {
       "description": "Front matter key read by the theme's templates."
     },
     "taxonomy_icons": {

@@ -66,6 +66,157 @@
           "type": "string",
           "default": "main"
         },
+        "repo": {
+          "description": "Repository links for page actions, navbar, and last-modified commit provenance. Legacy github_repo / github_project_repo / github_branch / github_subdir / path_base_for_github_subdir keys remain supported and act as fallbacks when the matching field here is blank.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "default": ""
+            },
+            "project_url": {
+              "type": "string",
+              "default": ""
+            },
+            "platform": {
+              "type": "string",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "github",
+                "gitlab",
+                "gitea",
+                "forgejo",
+                "gitee",
+                "gitcode",
+                "custom"
+              ]
+            },
+            "project_platform": {
+              "type": "string",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "github",
+                "gitlab",
+                "gitea",
+                "forgejo",
+                "gitee",
+                "gitcode",
+                "custom"
+              ]
+            },
+            "branch": {
+              "type": "string",
+              "default": ""
+            },
+            "subdir": {
+              "type": "string",
+              "default": ""
+            },
+            "path_base": {
+              "default": "",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            },
+            "label": {
+              "type": "string",
+              "default": ""
+            },
+            "urls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "edit": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "history": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_child": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_issue": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "create_project_issue": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "commit": {
+                  "default": "",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
         "page_width": {
           "type": "string",
           "default": "normal"

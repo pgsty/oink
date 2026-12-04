@@ -140,7 +140,8 @@ def render_markdown(report: dict) -> str:
         lines.append("| site | kind | reason | count |")
         lines.append("| --- | --- | --- | ---: |")
         for (name, kind, reason), count in sorted(residual_grouped.items(), key=lambda kv: (-kv[1], kv[0])):
-            lines.append(f"| {name} | {kind} | `{reason.replace('|', '\\|')}` | {count} |")
+            escaped_reason = reason.replace("|", "\\|")
+            lines.append(f"| {name} | {kind} | `{escaped_reason}` | {count} |")
     lines.append("")
     bad = [(n, p) for n, d in sites.items() for p in d["not_idempotent"]]
     if bad:

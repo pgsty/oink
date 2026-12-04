@@ -244,7 +244,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   imports disabled), deduplicates overlapping selections, and accepts symlinked
   site paths. Multi-site `report --sites` runs exit with status `2` when two
   distinct sites share the same directory name instead of overwriting an
-  earlier entry.
+  earlier entry. The migration CLI also runs on Python 3.11, preserving
+  escaped table separators in its Markdown reports.
 - Gallery and FileTree list migration converts only the marked list—including a
   child list separated from its parent by a blank line or preceded by a sibling
   list with a different bullet—while leaving ambiguous blocks and indented code

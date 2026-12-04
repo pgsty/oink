@@ -1277,8 +1277,8 @@ def check_update_headings(hugo: str) -> list[str]:
                 require(expected in html, f"update metadata mismatch for {label}", errors)
             require('id="bad-month" class="update"' in html and 'id="non-leap" class="update"' in html and 'id="num-date" class="update"' in html,
                     "invalid metadata dropped the update heading itself", errors)
-            require(html.count('class="td-update-meta"') == 6,
-                    f"expected 6 update metadata rows, found {html.count('class=\"td-update-meta\"')}", errors)
+            metadata_rows = html.count('class="td-update-meta"')
+            require(metadata_rows == 6, f"expected 6 update metadata rows, found {metadata_rows}", errors)
             require("<script>x</script>" not in html and "<strong>bold</strong>" not in html,
                     "update tags did not stay escaped plain text", errors)
         else:

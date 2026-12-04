@@ -13,9 +13,9 @@
   {{- with $found.resource }}
   {{- if reflect.IsImageResourceProcessable . }}
   {{- $image := .Fill "640x360 Center" }}
-  <img class="td-blog-card__image" src="{{ $image.RelPermalink }}" alt="" width="{{ $image.Width }}" height="{{ $image.Height }}" loading="lazy">
+  <img class="td-blog-card__image" src="{{ $image.RelPermalink }}{{ $found.suffix }}" alt="" width="{{ $image.Width }}" height="{{ $image.Height }}" loading="lazy">
   {{- else }}
-  <img class="td-blog-card__image" src="{{ .RelPermalink }}" alt="" loading="lazy">
+  <img class="td-blog-card__image" src="{{ .RelPermalink }}{{ $found.suffix }}" alt="" loading="lazy">
   {{- end }}
   {{- else }}
   {{- with $found.href }}

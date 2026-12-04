@@ -29,7 +29,7 @@
       {{- $id = "" -}}
     {{- end -}}
   {{- end -}}
-  {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+  {{- $format := partial "content/markup-format.html" .Page -}}
   {{- $label := "" -}}{{- if $num }}{{ $label = partial "book/label.html" (dict "kind" "eg" "num" $num) }}{{ end -}}
   {{- if eq $format "markdown" -}}
     {{- $prefix := cond $label (printf "**%s.** " $label) "" -}}

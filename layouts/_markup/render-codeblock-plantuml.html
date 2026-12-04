@@ -1,6 +1,6 @@
 {{- $page := .PageInner | default .Page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "position" .Position "kind" "plantuml") -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- if not (strings.TrimSpace .Inner) -}}
   {{- warnf "plantuml: the fence requires diagram source at %s; rendering nothing" .Position -}}
 {{- else -}}

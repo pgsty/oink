@@ -58,10 +58,12 @@
     {{- warnf "%s: %s %q failed for src %q at %s: %s; leaving the image unprocessed" $label $command $options $image.source $position $result.Err -}}
   {{- else -}}
     {{- $rendered := $result.Value -}}
+    {{- $renderedSrc := print $rendered.RelPermalink ($image.suffix | default "") -}}
     {{- $out = dict
-      "src" $rendered.RelPermalink
+      "src" $renderedSrc
       "fullSrc" $image.fullSrc
-      "markdownSrc" (partial "content/markdown-url.html" $rendered.RelPermalink)
+      "markdownSrc" (partial "content/markdown-url.html" $renderedSrc)
+      "suffix" ($image.suffix | default "")
       "source" $image.source
       "kind" $image.kind
       "mediaType" $rendered.MediaType.Type

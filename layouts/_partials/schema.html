@@ -4,12 +4,9 @@
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- if and (eq $outputFormat "html") (ne .Kind "404") (not $emptySite) -}}
-  {{- $pageURL := .Permalink -}}
-  {{- if .Store.Get "tdBlogPaginated" -}}
-    {{- $pageURL = .Paginator.URL | absURL -}}
-  {{- end -}}
+  {{- $pageURL := partial "seo/page-url.html" . -}}
   {{- $lang := partial "language-tag.html" . -}}
-  {{- $desc := trim (partial "page-description.html" . | htmlUnescape) "\n\r\t " -}}
+  {{- $desc := partial "page-description.html" . -}}
   {{- $image := "" -}}
   {{- with index (partial "_funcs/get-page-images.html" .) 0 -}}
     {{- $image = .Permalink -}}
@@ -52,7 +49,7 @@
     {{- end -}}
   {{- else if .IsPage -}}
     {{- $schemaType := "WebPage" -}}
-    {{- if ne .Layout "landing" -}}
+    {{- if ne (lower .Layout) "landing" -}}
       {{- if eq .Type "blog" -}}
         {{- $schemaType = "BlogPosting" -}}
       {{- else if in (slice "docs" "book" "swagger") .Type -}}
@@ -90,27 +87,8 @@
       {{- end -}}
     {{- end -}}
     {{- if eq (len $authorEntities) 0 -}}
-      {{- with .Params.author -}}
-        {{- if eq (printf "%T" .) "string" -}}
-          {{- $authorName := trim (. | markdownify | plainify | htmlUnescape) "\n\r\t " -}}
-          {{- if $authorName -}}
-            {{- $authorEntities = $authorEntities | append (dict "@type" "Person" "name" $authorName) -}}
-          {{- end -}}
-        {{- else if reflect.IsMap . -}}
-          {{- with index . "name" -}}
-            {{- $authorName := trim (printf "%v" . | plainify | htmlUnescape) "\n\r\t " -}}
-            {{- if $authorName -}}
-              {{- $authorEntities = $authorEntities | append (dict "@type" "Person" "name" $authorName) -}}
-            {{- end -}}
-          {{- end -}}
-        {{- else if reflect.IsSlice . -}}
-          {{- range . -}}
-            {{- $authorName := trim (printf "%v" . | markdownify | plainify | htmlUnescape) "\n\r\t " -}}
-            {{- if $authorName -}}
-              {{- $authorEntities = $authorEntities | append (dict "@type" "Person" "name" $authorName) -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
+      {{- range partial "authors-legacy.html" . -}}
+        {{- $authorEntities = $authorEntities | append (dict "@type" "Person" "name" .name) -}}
       {{- end -}}
     {{- end -}}
     {{- if gt (len $authorEntities) 0 -}}
@@ -120,7 +98,7 @@
       {{- $entity = merge $entity (dict "isPartOf" (dict "@type" "WebSite" "name" $siteTitle "url" $siteURL)) -}}
     {{- end -}}
   {{- else -}}
-    {{- $schemaType := cond (eq .Layout "landing") "WebPage" "CollectionPage" -}}
+    {{- $schemaType := cond (eq (lower .Layout) "landing") "WebPage" "CollectionPage" -}}
     {{- $entity = dict "@type" $schemaType "url" $pageURL "inLanguage" $lang -}}
     {{- with $title }}{{ $entity = merge $entity (dict "name" .) }}{{ end -}}
     {{- with $desc }}{{ $entity = merge $entity (dict "description" .) }}{{ end -}}
@@ -134,46 +112,15 @@
   {{- end -}}
 
   {{- $graph := slice $entity -}}
-  {{- $rendersBreadcrumbs := and (not .IsHome) (not (in (slice "landing" "search") .Layout)) (or (in (slice "docs" "book" "blog" "swagger" "expo") .Type) (in (slice "taxonomy" "term") .Kind)) -}}
-  {{- if and $rendersBreadcrumbs (partial "shell/breadcrumb-enabled.html" .) -}}
-    {{- $ancestors := slice -}}
-    {{- $cur := .Parent -}}
-    {{- range seq 1 32 -}}
-      {{- if or (not $cur) $cur.IsHome }}{{ break }}{{ end -}}
-      {{- $ancestors = $ancestors | append $cur -}}
-      {{- $cur = $cur.Parent -}}
+  {{- if .Store.Get "tdBreadcrumbs" -}}
+    {{- $items := slice -}}
+    {{- range partial "shell/breadcrumb-items.html" . -}}
+      {{- if not (and .name .html) }}{{ continue }}{{ end -}}
+      {{- $url := cond .active $pageURL .html.Permalink -}}
+      {{- $items = $items | append (dict "@type" "ListItem" "position" (add (len $items) 1) "name" .name "item" $url) -}}
     {{- end -}}
-    {{- $crumbs := slice -}}
-    {{- $count := len $ancestors -}}
-    {{- range $i, $_ := $ancestors -}}
-      {{- $node := index $ancestors (sub (sub $count 1) $i) -}}
-      {{- if ($node.Params.sidebar_divider | default false) }}{{ continue }}{{ end -}}
-      {{- $nodeHTML := partial "content/published-html.html" $node -}}
-      {{- if not $nodeHTML }}{{ continue }}{{ end -}}
-      {{- $crumbName := $node.LinkTitle -}}
-      {{- if eq $node.Kind "taxonomy" -}}
-        {{- $crumbName = partial "taxonomy-label.html" (dict "page" $node "key" $node.Data.Plural) -}}
-      {{- end -}}
-      {{- $crumbName = trim $crumbName "\n\r\t " -}}
-      {{- if $crumbName -}}
-        {{- $crumbs = $crumbs | append (dict "name" $crumbName "item" $nodeHTML.Permalink) -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $selfName := .LinkTitle -}}
-    {{- if eq .Kind "taxonomy" -}}
-      {{- $selfName = partial "taxonomy-label.html" (dict "page" . "key" .Data.Plural) -}}
-    {{- end -}}
-    {{- $selfName = trim $selfName "\n\r\t " -}}
-    {{- if not $selfName }}{{ $selfName = $title }}{{ end -}}
-    {{- if $selfName -}}
-      {{- $crumbs = $crumbs | append (dict "name" $selfName "item" $pageURL) -}}
-    {{- end -}}
-    {{- if ge (len $crumbs) 2 -}}
-      {{- $listItems := slice -}}
-      {{- range $pos, $c := $crumbs -}}
-        {{- $listItems = $listItems | append (dict "@type" "ListItem" "position" (add $pos 1) "name" $c.name "item" $c.item) -}}
-      {{- end -}}
-      {{- $graph = $graph | append (dict "@type" "BreadcrumbList" "itemListElement" $listItems) -}}
+    {{- if ge (len $items) 2 -}}
+      {{- $graph = $graph | append (dict "@type" "BreadcrumbList" "itemListElement" $items) -}}
     {{- end -}}
   {{- end -}}
 

@@ -334,10 +334,52 @@ async function testShareCopy() {
   assert.equal(status.textContent, 'Could not copy the link');
 }
 
+async function testVersionLinkCopy() {
+  const status = { textContent: '' };
+  const root = {
+    dataset: { tdTCopied: 'Markdown copied', tdTCopyError: 'Could not copy Markdown' },
+    querySelector(selector) {
+      return selector === '[data-td-page-context-status]' ? status : null;
+    },
+  };
+  const events = { run: [], timers: [] };
+  const verBtn = control('copy_version_link', root);
+  verBtn.dataset.tdUrl = 'https://example.org/v1.9/docs/install/';
+  verBtn.dataset.tdTCopied = 'Link copied';
+  verBtn.dataset.tdTCopyError = 'Could not copy the link';
+  const fakeWindow = {
+    OinkActions: {
+      get(id) {
+        return id === 'copy_version_link'
+          ? { id, kind: 'copy', available: true, url: 'https://example.org/v1.9/docs/install/' }
+          : null;
+      },
+      preloadMarkdown() { return Promise.resolve(); },
+      run(id, context) { events.run.push({ id, context }); return Promise.resolve(); },
+      resolveUrl() { return null; },
+    },
+    requestAnimationFrame(callback) { callback(); },
+    setTimeout(callback) { events.timers.push(callback); },
+  };
+  const fakeDocument = {
+    querySelectorAll() { return [verBtn]; },
+    querySelector() { return null; },
+  };
+  vm.runInNewContext(source, { window: fakeWindow, document: fakeDocument, Promise });
+
+  verBtn.listeners.get('click').handler();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(events.run[0].id, 'copy_version_link');
+  assert.equal(events.run[0].context.value.url, 'https://example.org/v1.9/docs/install/');
+  assert.equal(status.textContent, 'Link copied');
+}
+
 (async () => {
   await testBindings();
   await testTitleMenu();
   await testShareCopy();
+  await testVersionLinkCopy();
   console.log('page action DOM binding checks passed');
 })().catch((error) => {
   console.error(error);

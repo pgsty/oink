@@ -94,7 +94,7 @@
       {{- $href = printf $entry.template $url $title -}}
       {{- $featured := partialCached "featured-image-resolve.html" $page $page.Site.BaseURL $page.Language.Lang $page.RelPermalink -}}
       {{- $media := "" -}}
-      {{- with $featured.resource }}{{ $media = .Permalink }}{{ else }}{{ $media = $featured.permalink }}{{ end -}}
+      {{- with $featured.resource }}{{ $media = $featured.media.permalink }}{{ else }}{{ $media = $featured.permalink }}{{ end -}}
       {{- with $media }}{{ $href = printf "%s&media=%s" $href (replace (urlquery .) "+" "%20") }}{{ end -}}
     {{- end -}}
     {{- $items = $items | append (dict

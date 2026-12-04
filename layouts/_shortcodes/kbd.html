@@ -17,7 +17,7 @@
   {{- end -}}
   {{- $keys = $keys | append $key -}}
 {{- end -}}
-{{- $outputFormat := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $outputFormat := partial "content/markup-format.html" .Page -}}
 {{- if not $keys -}}
 {{- else if eq $outputFormat "markdown" -}}
   {{- $escaped := slice -}}

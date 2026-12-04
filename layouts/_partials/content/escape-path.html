@@ -1,0 +1,4 @@
+{{- /* Escape a decoded URL path as Go's URL.EscapedPath does, the form Hugo
+       gives a page permalink: keep "/", ";" and ",", escape "%", "#", "?",
+       spaces and non-ASCII characters. */ -}}
+{{- return replace (replace (replace (urls.PathEscape .) "%2F" "/") "%3B" ";") "%2C" "," -}}

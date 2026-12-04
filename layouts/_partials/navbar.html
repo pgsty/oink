@@ -5,7 +5,7 @@
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
        icon below md that opens the shell drawer (docs tree + relocated
        aside). */ -}}
-{{- $landingLayout := eq .Layout "landing" -}}
+{{- $landingLayout := eq (lower .Layout) "landing" -}}
 {{- $drawerMode := and (not $landingLayout) (partial "shell/chrome-enabled.html" .) (partial "shell/sidebar-enabled.html" .) -}}
 {{- /* All surfaces without a sidebar render the site drawer entry: these are
        the navbar-only surfaces with no sidebar drawer to fall back on. CSS

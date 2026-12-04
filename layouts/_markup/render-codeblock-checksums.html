@@ -6,7 +6,7 @@
        or a base would publish rows pointing at the wrong files, and stopping
        the build would take the whole site down over one fence. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "allowed" (slice "base" "algo" "group") "position" .Position "kind" "checksums") -}}
 {{- $ok := true -}}
 {{- $algo := index $policy.consumed "algo" | default "" -}}

@@ -1,0 +1,23 @@
+{{- /* Legacy strings are Markdown bylines. A structured author's name is plain text. */ -}}
+{{- $authors := slice -}}
+{{- with .Params.author -}}
+  {{- $entries := . -}}
+  {{- if not (reflect.IsSlice .) }}{{ $entries = slice . }}{{ end -}}
+  {{- range $entries -}}
+    {{- $label := "" -}}
+    {{- $name := "" -}}
+    {{- if eq (printf "%T" .) "string" -}}
+      {{- $label = . | markdownify -}}
+      {{- $name = $label | plainify | htmlUnescape -}}
+    {{- else if and (reflect.IsMap .) (eq (printf "%T" .name) "string") -}}
+      {{- $label = .name -}}
+      {{- $name = .name -}}
+    {{- else -}}
+      {{- warnf "author at %s must be a string or an object with a name; skipping entry" $.Path -}}
+    {{- end -}}
+    {{- with strings.TrimSpace $name -}}
+      {{- $authors = $authors | append (dict "name" . "label" $label) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $authors -}}

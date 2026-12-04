@@ -13,6 +13,7 @@
     'compare_versions',
     'copy_markdown',
     'copy_link',
+    'copy_version_link',
     'open_chatgpt',
     'open_claude',
     'view_markdown',
@@ -211,7 +212,7 @@
           .then(writeClipboard)
           .then(function () { return { action: action }; });
       }
-      if (id === 'copy_link') {
+      if (id === 'copy_link' || id === 'copy_version_link') {
         // The descriptor carries the page's canonical URL; a control may name
         // its own instead. Either way it goes through the same scheme check as
         // a navigation, so nothing but an http(s) URL reaches the clipboard.

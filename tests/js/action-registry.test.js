@@ -13,6 +13,7 @@ const builtinIds = [
   'compare_versions',
   'copy_markdown',
   'copy_link',
+  'copy_version_link',
   'open_chatgpt',
   'open_claude',
   'view_markdown',

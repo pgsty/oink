@@ -37,7 +37,7 @@
 ) -}}
 {{- $href := printf "#%s" $anchor -}}
 {{- if and $pageRef $targetPage }}{{ $href = printf "%s#%s" $targetPage.RelPermalink $anchor }}{{ end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- $inner := strings.TrimSpace (printf "%s" .InnerDeindent) -}}
 {{- $label := "" -}}
 {{- if $inner -}}

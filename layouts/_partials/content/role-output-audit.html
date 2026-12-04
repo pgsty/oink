@@ -5,17 +5,20 @@
 {{- $dir := print "/" .Role.Name -}}
 {{- if hugo.IsMultihost }}{{ $dir = print "/" .Language.Lang $dir }}{{ end -}}
 {{- $pages := partialCached "content/role-pages.html" . .Language.Lang .Version.Name .Role.Name -}}
+{{- $emitAliases := not .Current.Conf.GetConfig.DisableAliases -}}
 {{- range $page := $pages -}}
   {{- range $page.OutputFormats -}}
     {{- $url := path.Clean (urls.Parse .Permalink).Path -}}
     {{- if not (or (eq $url $prefix) (hasPrefix $url (print $prefix "/"))) -}}
       {{- warnf "[oink-role-path] %s (%s/%s/%s): %s output %q is outside %s/; use a role-relative url or output path" $page.File.Path $site.Role.Name $site.Version.Name $site.Language.Lang .Name $url $prefix -}}
     {{- end -}}
-  {{- end -}}
-  {{- range $page.Aliases -}}
-    {{- $alias := path.Clean (print "/" (strings.TrimPrefix "/" .)) -}}
-    {{- if not (or (eq $alias $dir) (hasPrefix $alias (print $dir "/"))) -}}
-      {{- warnf "[oink-role-path] %s (%s/%s/%s): alias %q is outside %s/" $page.File.Path $site.Role.Name $site.Version.Name $site.Language.Lang $alias $dir -}}
+    {{- if and $emitAliases $page.Params.aliases .Format.IsHTML .Format.Permalinkable -}}
+      {{- range partial "content/output-aliases.html" (dict "page" $page "output" .) -}}
+        {{- $alias := path.Clean (print "/" (strings.TrimPrefix "/" .)) -}}
+        {{- if not (or (eq $alias $dir) (hasPrefix $alias (print $dir "/"))) -}}
+          {{- warnf "[oink-role-path] %s (%s/%s/%s): alias %q is outside %s/" $page.File.Path $site.Role.Name $site.Version.Name $site.Language.Lang $alias $dir -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

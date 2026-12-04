@@ -14,7 +14,7 @@
        attribution. Markdown and LLMS keep the source callout; nothing here
        runs for them. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $label := "social callout" -}}
 {{- $position := .Position -}}
 {{- $platforms := dict

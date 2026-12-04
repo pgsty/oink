@@ -52,7 +52,7 @@
   {{- if $default }}{{ $default = index $valueDom $default }}{{ end -}}
 {{- end -}}
 {{- if not $default }}{{ $default = (index $tabs 0).value }}{{ end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
   {{- $chunks := slice -}}
   {{- range $tabs -}}

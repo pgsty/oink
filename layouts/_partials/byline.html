@@ -9,9 +9,9 @@
 		{{- end }}
 	</div>
 {{- else }}
-	{{- with $page.Params.author }}
+	{{- with partial "authors-legacy.html" $page }}
 	<div class="td-byline mb-4">
-		<b>{{ . | markdownify }}</b>
+		<b>{{ range $i, $author := . }}{{ if $i }}{{ T "ui_list_separator" }}{{ end }}{{ $author.label }}{{ end }}</b>
 	</div>
 	{{- end }}
 {{- end -}}

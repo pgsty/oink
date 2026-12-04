@@ -7,7 +7,7 @@
     {{- warnf "shortcode steps: variant must be compact at %s; using the default steps" .Position -}}
   {{- end -}}
 {{- end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
 {{ .Inner }}
 {{- else -}}

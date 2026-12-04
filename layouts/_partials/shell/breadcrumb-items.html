@@ -1,0 +1,10 @@
+{{- $items := slice -}}
+{{- range .Ancestors.Reverse | append . -}}
+  {{- if and .IsHome (ne . $) }}{{ continue }}{{ end -}}
+  {{- $name := .LinkTitle -}}
+  {{- if eq .Kind "taxonomy" }}{{ $name = partial "taxonomy-label.html" (dict "page" . "key" .Data.Plural) }}{{ end -}}
+  {{- $active := eq . $ -}}
+  {{- $html := and (or $active (not .Params.sidebar_divider)) (partial "content/published-html.html" .) -}}
+  {{- $items = $items | append (dict "name" (strings.TrimSpace $name) "html" $html "active" $active) -}}
+{{- end -}}
+{{- return $items -}}

@@ -1,0 +1,14 @@
+{{- /* A source page with a role, version or language prefix must own the
+       address it answers. An authored address can include the deployment
+       path, even when GetPage finds that complete spelling in the source. */ -}}
+{{- $site := .site -}}
+{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $path := strings.TrimPrefix "/" .path -}}
+{{- if index $index.dimensions (index (split $path "/") 0) }}{{ return true }}{{ end -}}
+{{- if and .withBase $index.basePath (hasPrefix .path (print $index.basePath "/")) -}}
+  {{- $path = strings.TrimPrefix (print $index.basePath "/") .path -}}
+  {{- $first := index (split $path "/") 0 -}}
+  {{- return (or (and (gt (len $index.roles.order) 1) (isset $index.roles.byName $first))
+                 (eq $index.rolePrefix (print "/" $first))) -}}
+{{- end -}}
+{{- return false -}}

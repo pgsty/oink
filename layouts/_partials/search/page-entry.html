@@ -2,22 +2,16 @@
 {{- $scope := .opts.scope -}}
 {{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
 {{- $fallback := not (isset . "content") -}}
-{{- $setFormat := and $fallback (ne $previousFormat "html") -}}
-{{- $restoreFormat := $setFormat -}}
 {{- $markup := $page.Markup -}}
 {{- if $fallback -}}
-  {{- /* Share the normal HTML render, including stateful shortcode IDs. When
-       the page is on another output, its default cache may already hold Print
-       or RSS markup even after the theme flag has been switched to HTML. */ -}}
   {{- $otherOutput := or ($page.AlternativeOutputFormats.Get "html") (ne $page.RelPermalink .html.RelPermalink) -}}
-  {{- if or $otherOutput (and $previousFormat (ne $previousFormat "html")) -}}
+  {{- if or (not .publishingHTML) $otherOutput (and $previousFormat (ne $previousFormat "html")) -}}
     {{- $markup = $page.Markup "td-search-html" -}}
+  {{- else if not $previousFormat -}}
+    {{- /* Initialize the ordinary HTML renderer, including a page outside
+         the selected segment. Its layout owns the flag until its next output. */ -}}
+    {{- $page.Store.Set "tdOutputFormat" "html" -}}
   {{- end -}}
-  {{- /* A live HTML worker can claim this very flag while we render its
-       content. Clearing it afterwards would hide its hero or disable scripts.
-       The next output sets its own format when it enters its layout. */ -}}
-  {{- if and .publishingHTML (not $otherOutput) }}{{ $restoreFormat = false }}{{ end -}}
-  {{- if $setFormat }}{{ $page.Store.Set "tdOutputFormat" "html" }}{{ end -}}
 {{- end -}}
 {{- $rendered := $markup.Render -}}
 {{- $summary := $page.Description | htmlUnescape | strings.TrimSpace -}}
@@ -42,10 +36,6 @@
 {{- if in (slice "summary" "content") $scope }}{{ $fields = merge $fields (dict "description" $summary) }}{{ end -}}
 {{- if eq $scope "content" }}{{ $fields = merge $fields (dict "body" $plain) }}{{ end -}}
 {{- $doc := merge (partial "search/metadata.html" $page) $fields -}}
-{{- if and $restoreFormat (eq ($page.Store.Get "tdOutputFormat") "html") -}}
-  {{- if ne $previousFormat nil }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
-{{- end -}}
-
 {{- /* encoding/json sorts string keys. Split the metadata at "body" once so
      either representation can be written without keeping a second full body.
      The required "ref" guarantees at least one key after "body". */ -}}

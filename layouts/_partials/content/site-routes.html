@@ -7,6 +7,7 @@
 {{- $base := urls.Parse .BaseURL -}}
 {{- $origin := print $base.Scheme "://" $base.Host $root -}}
 {{- $routes := newScratch -}}
+{{- $emitAliases := not .Current.Conf.GetConfig.DisableAliases -}}
 {{- if or $known .Pages -}}
   {{- $prefix := print $root "/" -}}
   {{- $baseDir := strings.TrimSuffix "/" $base.Path -}}
@@ -31,43 +32,38 @@
   {{- end -}}
   {{- range $page := .Pages -}}
     {{- if or (ne $page.Site.Home $home) (and $page.Params.build (not (partial "content/renders-page.html" $page))) }}{{ continue }}{{ end -}}
-    {{- $pageAliases := $page.Aliases -}}
+    {{- $pageShared := partial "content/version-shared.html" $page -}}
+    {{- $pageAliases := and $emitAliases $page.Params.aliases -}}
     {{- range $page.OutputFormats -}}
       {{- $address := .RelPermalink -}}
       {{- if hasPrefix $address $prefix -}}
         {{- $path := strings.TrimPrefix $root $address -}}
         {{- if strings.Contains $path "%" }}{{ $path = (urls.Parse $path).Path }}{{ end -}}
-        {{- $routes.SetInMap (cond (eq (lower .Format.Name) "html") "pages" "outputs") (strings.TrimSuffix "/" $path | default "/") . -}}
+        {{- $key := strings.TrimSuffix "/" $path | default "/" -}}
+        {{- $routes.SetInMap (cond (eq (lower .Format.Name) "html") "pages" "outputs") $key . -}}
+        {{- if $pageShared }}{{ $routes.SetInMap "shared" $key true }}{{ end -}}
       {{- end -}}
-      {{- if and $pageAliases $known .Format.IsHTML .Format.Permalinkable -}}
-        {{- $output := . -}}
-        {{- $aliases := $pageAliases -}}
-        {{- /* AlternativeOutputFormats omits the active format. Aliases
-               already gives its published paths. For another format the
-               same call still uses the active path and media suffix. */ -}}
-        {{- if or $output.Format.NotAlternative ($page.AlternativeOutputFormats.Get $output.Name) -}}
-          {{- $dir := path.Join "/" $hostDir (strings.TrimPrefix $baseDir (urls.Parse $output.Permalink).Path) -}}
-          {{- $suffix := $output.MediaType.FirstSuffix.FullSuffix -}}
-          {{- if eq (path.Base $dir) (print $output.Format.BaseName $suffix) }}{{ $dir = path.Dir $dir }}{{ end -}}
-          {{- $parent := path.Dir $dir -}}
-          {{- $formatRoot := path.Join "/" $published $output.Format.Path -}}
-          {{- $ugly := $.Current.Conf.IsUglyURLs $page.Section -}}
-          {{- $aliases = slice -}}
-          {{- range $page.Params.aliases -}}
-            {{- $alias := path.Join (cond (hasPrefix . "/") $formatRoot $parent) . -}}
-            {{- if and $ugly (not ($output.MediaType.HasSuffix (strings.TrimPrefix "." (path.Ext $alias)))) }}{{ $alias = print $alias $suffix }}{{ end -}}
-            {{- $aliases = $aliases | append $alias -}}
-          {{- end -}}
-        {{- end -}}
-        {{- range $aliases -}}
+      {{- /* A page that is not rendered has no output formats, so it
+             publishes no alias either; the home need not be rendered. */ -}}
+      {{- if and $pageAliases .Format.IsHTML .Format.Permalinkable -}}
+        {{- range partial "content/output-aliases.html" (dict "page" $page "output" .) -}}
           {{- if or (eq . $published) (hasPrefix . (print $published "/")) -}}
-            {{- $routes.SetInMap "aliases" (strings.TrimPrefix $published . | default "/") true -}}
+            {{- $aliasKey := strings.TrimPrefix $published . | default "/" -}}
+            {{- $routes.SetInMap "aliases" $aliasKey true -}}
+            {{- if $pageShared }}{{ $routes.SetInMap "aliasShared" $aliasKey true }}{{ end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- /* A page published at an address answers it before an alias there, so
+       only the page's own declaration decides whether the address is shared. */ -}}
+{{- $published := merge ($routes.Get "pages" | default dict) ($routes.Get "outputs" | default dict) -}}
+{{- range $key, $_ := $routes.Get "aliasShared" | default dict -}}
+  {{- if not (index $published $key) }}{{ $routes.SetInMap "shared" $key true }}{{ end -}}
+{{- end -}}
 {{- return (dict "known" $known "root" $root "origin" $origin "aliases" ($routes.Get "aliases" | default dict)
   "pages" ($routes.Get "pages" | default dict) "outputs" ($routes.Get "outputs" | default dict)
+  "shared" ($routes.Get "shared" | default dict)
   "sitemapIndex" ($routes.Get "sitemapIndex" | default dict)) -}}

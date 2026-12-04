@@ -1,6 +1,6 @@
 {{- /* Validate mutually exclusive table modes and attributes. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "allowed" (slice "id" "caption" "num" "tab" "group" "value" "meta") "position" .Position "kind" "table") -}}
 {{- $classes := $policy.classes -}}
 {{- $isFields := in $classes "fields" -}}

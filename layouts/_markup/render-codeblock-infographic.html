@@ -1,7 +1,7 @@
 {{- /* ```infographic {height="480px" full=true} — infographic DSL as a data
        fence. Replaces the infographic shortcode. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "allowed" (slice "height" "full") "position" .Position "kind" "infographic") -}}
 {{- $height := index $policy.consumed "height" | default "auto" -}}
 {{- if ne $height "auto" -}}

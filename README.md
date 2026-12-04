@@ -246,7 +246,7 @@ OINK began as a fork of [Docsy](https://github.com/google/docsy) and keeps its A
 | Hugo | Any edition, tested on `0.170+`. Only sites pinned to OINK 1.5.1 or older need Hugo Extended |
 | Go | Only for Hugo Module resolution; not needed with an offline archive or Git submodule |
 | Node.js | Not required to build or run an OINK site |
-| Locales | Native OINK interface text for 32 locales, including generic `zh`. Each catalog has 287 keys and follows the schema and placeholders in `i18n/en.yaml`, with language-specific CLDR plural forms |
+| Locales | Native OINK interface text for 32 locales, including generic `zh`. Each catalog has 288 keys and follows the schema and placeholders in `i18n/en.yaml`, with language-specific CLDR plural forms |
 
 ## Releases & license
 

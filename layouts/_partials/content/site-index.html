@@ -13,6 +13,10 @@
 {{- $role := "" -}}
 {{- if or (not .Role.IsDefault) .Current.Conf.DefaultContentRoleInSubdir }}{{ $role = print "/" .Role.Name }}{{ end -}}
 {{- $versionPrefix := or (gt (len $desc.versions) 1) (not .Version.IsDefault) .Current.Conf.DefaultContentVersionInSubdir -}}
+{{- $dimensions := $desc.languages -}}
+{{- if $versionPrefix }}{{ $dimensions = $dimensions | append $desc.versions }}{{ end -}}
+{{- if or $role (gt (len $roles.order) 1) }}{{ $dimensions = $dimensions | append $roles.order }}{{ end -}}
+{{- range $dimensions }}{{ $members.SetInMap "dimensions" . true }}{{ end -}}
 {{- /* Separately built manuals can share this host. Their configured URL
        owns its directory even though this build cannot look up its pages. */ -}}
 {{- $archives := slice -}}
@@ -26,5 +30,5 @@
 {{- $archivePattern := "" -}}
 {{- with $archives }}{{ $archivePattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
 {{- return (dict "all" $desc.sites "sites" $desc.siteMap "languages" ($members.Get "languages" | default dict) "versions" ($members.Get "versions" | default dict) "default" $desc.defaultVersion
-  "roles" $roles
+  "roles" $roles "dimensions" ($members.Get "dimensions" | default dict)
   "basePath" $basePath "archivePattern" $archivePattern "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

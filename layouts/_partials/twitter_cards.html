@@ -1,0 +1,28 @@
+{{- /* Adapted from Hugo’s embedded twitter_cards.html (Apache-2.0). */ -}}
+{{- $images := partial "_funcs/get-page-images" . }}
+{{- with index $images 0 }}
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:image" content="{{ .Permalink }}">
+{{- else }}
+	<meta name="twitter:card" content="summary">
+{{- end }}
+
+{{- with or .Title .Site.Title .Site.Params.title }}
+	<meta name="twitter:title" content="{{ . }}">
+{{- end }}
+
+{{- with partial "page-description.html" . }}
+	<meta name="twitter:description" content="{{ . }}">
+{{- end }}
+
+{{- with .Site.Params.social }}
+	{{- if reflect.IsMap . }}
+		{{- with .twitter }}
+			{{- $content := . }}
+			{{- if not (strings.HasPrefix . "@") }}
+				{{- $content = printf "@%v" . }}
+			{{- end }}
+			<meta name="twitter:site" content="{{ $content }}">
+		{{- end }}
+	{{- end }}
+{{- end }}

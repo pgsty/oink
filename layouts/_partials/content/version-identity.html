@@ -1,3 +1,13 @@
-{{- $index := partialCached "content/site-index.html" .Site .Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{- $native := gt (len $index.versions) 1 -}}
-{{- return (dict "native" $native "name" (cond $native .Site.Version.Name .Site.Params.version)) -}}
+{{- $roles := partialCached "content/role-index.html" .Site .Site.BaseURL .Language.Lang -}}
+{{- $role := index $roles.byName .Site.Role.Name -}}
+{{- $pagePrefix := "" -}}
+{{- if or $role.versioned (gt (len $roles.roles) 1) -}}
+  {{- $position := 0 -}}
+  {{- $defaultPosition := 0 -}}
+  {{- range $i, $version := $role.versions -}}
+    {{- if eq $version $.Site.Version.Name }}{{ $position = $i }}{{ end -}}
+    {{- if eq $version $role.defaultVersion }}{{ $defaultPosition = $i }}{{ end -}}
+  {{- end -}}
+  {{- $pagePrefix = printf "%d/%s/%s" (sub $position $defaultPosition) .Site.Role.Name .Language.Lang -}}
+{{- end -}}
+{{- return (dict "pagePrefix" $pagePrefix "native" $role.versioned "name" (cond $role.versioned .Site.Version.Name .Site.Params.version)) -}}

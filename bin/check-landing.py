@@ -440,6 +440,30 @@ def check_localized_fields(hugo: str) -> list[str]:
     return errors
 
 
+def check_layout_controls(hugo: str) -> list[str]:
+    errors = []
+    with tempfile.TemporaryDirectory(prefix="oink-landing-controls-") as temp:
+        site = Path(temp)
+        create_site(site, "")
+        config = (site / "hugo.yaml").read_text().replace("offline_search: false", "offline_search: true")
+        for layout in ("LANDING", "landing"):
+            for content_type in ("docs", "custom"):
+                name = f"{content_type}-{'upper' if layout.isupper() else 'lower'}"
+                write(site / f"content/{name}.md", f"---\ntitle: Landing\ntype: {content_type}\nlayout: {layout}\n---\n")
+        for enabled in (True, False):
+            write(site / "hugo.yaml", config.replace("  ui:", f"  ui:\n    landing_search: {str(enabled).lower()}"))
+            result = run(hugo, site)
+            if result.returncode:
+                return [f"Landing controls fixture failed: {result.stdout}{result.stderr}"]
+            for source in (site / "content").glob("*-*.md"):
+                html = (site / f"public/{source.stem}/index.html").read_text()
+                require(" data-td-landing-menu-toggle" in html and " data-td-shell-drawer-open" not in html,
+                        f"{source.stem}: wrong compact navbar drawer", errors)
+                require(('class="td-nav-search-box"' in html) == enabled,
+                        f"{source.stem}: did not honor landing_search={enabled}", errors)
+    return errors
+
+
 def check_link_boundaries(hugo: str) -> list[str]:
     errors: list[str] = []
     data = """sections:
@@ -933,6 +957,7 @@ def main() -> int:
         check_sources()
         + check_invalid(args.hugo)
         + check_localized_fields(args.hugo)
+        + check_layout_controls(args.hugo)
         + check_centered_hero(args.hugo)
         + check_link_boundaries(args.hugo)
         + check_preview_scopes(args.hugo)

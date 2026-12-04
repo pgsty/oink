@@ -1,0 +1,26 @@
+{{- /* Called for a rendered, permalinkable HTML output with aliases enabled.
+       Page.Aliases follows the active format. For a different output apply
+       Hugo's alias base directory and suffix to that output's own address. */ -}}
+{{- $page := .page -}}
+{{- $output := .output -}}
+{{- if not (or $output.Format.NotAlternative ($page.AlternativeOutputFormats.Get $output.Name)) -}}
+  {{- return $page.Aliases -}}
+{{- end -}}
+{{- $site := $page.Site -}}
+{{- $baseDir := strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path -}}
+{{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $dimensions := strings.TrimPrefix $baseDir $root -}}
+{{- if strings.Contains $dimensions "%" }}{{ $dimensions = (urls.Parse $dimensions).Path }}{{ end -}}
+{{- $hostDir := cond hugo.IsMultihost $site.Language.Lang "" -}}
+{{- $formatRoot := path.Join "/" $hostDir $dimensions $output.Format.Path -}}
+{{- $dir := path.Join "/" $hostDir (strings.TrimPrefix $baseDir (urls.Parse $output.Permalink).Path) -}}
+{{- $suffix := $output.MediaType.FirstSuffix.FullSuffix -}}
+{{- if eq (path.Base $dir) (print $output.Format.BaseName $suffix) }}{{ $dir = path.Dir $dir }}{{ end -}}
+{{- $ugly := $site.Current.Conf.IsUglyURLs $page.Section -}}
+{{- $aliases := slice -}}
+{{- range $page.Params.aliases -}}
+  {{- $alias := path.Join (cond (hasPrefix . "/") $formatRoot (path.Dir $dir)) . -}}
+  {{- if and $ugly (not ($output.MediaType.HasSuffix (strings.TrimPrefix "." (path.Ext $alias)))) }}{{ $alias = print $alias $suffix }}{{ end -}}
+  {{- $aliases = $aliases | append $alias -}}
+{{- end -}}
+{{- return $aliases -}}

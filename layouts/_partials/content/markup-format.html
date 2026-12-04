@@ -1,0 +1,4 @@
+{{- /* Markup scope belongs to this render. A search render from Print can
+       run alongside an aggregate that owns the page’s ordinary output flag. */ -}}
+{{- if eq hugo.Context.MarkupScope "td-search-html" }}{{ return "html" }}{{ end -}}
+{{- return (lower (.Store.Get "tdOutputFormat" | default "html")) -}}

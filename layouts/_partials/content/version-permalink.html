@@ -1,0 +1,45 @@
+{{- /* Compute the pinned version permalink for a versioned HTML page when
+       `params.ui.version_link` (or front matter `version_link`) is enabled.
+       Shared unversioned sections (`version_shared: true`), taxonomy/term/404
+       pages, single-version roles, and pages outside their site root return "". */ -}}
+{{- $p := . -}}
+{{- $raw := partial "ui-param.html" (dict "page" $p "key" "version_link" "default" false) -}}
+{{- $enabled := partial "validate.html" (dict
+    "value" $raw "kind" "bool" "fallback" false
+    "key" "params.ui.version_link" "where" (cond (isset $p.Params "version_link") $p.Path "")) -}}
+{{- $result := "" -}}
+{{- if and $enabled (in (slice "page" "section" "home") $p.Kind) -}}
+  {{- $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
+  {{- $roleDesc := index $roleIdx.byName $p.Site.Role.Name -}}
+  {{- if and $roleDesc.versioned (not (partial "content/version-shared.html" $p)) -}}
+    {{- with partial "content/published-html.html" $p -}}
+      {{- $html := . -}}
+      {{- $root := partialCached "content/site-root.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
+      {{- if or (eq $html.RelPermalink (print $root "/")) (hasPrefix $html.RelPermalink (print $root "/")) -}}
+        {{- if or (not $p.Site.Version.IsDefault) $p.Site.Current.Conf.DefaultContentVersionInSubdir -}}
+          {{- $result = $html.Permalink -}}
+        {{- else -}}
+          {{- /* Join decoded paths and escape once: a baseURL path such as
+                 /hand%23book/ must not turn into a fragment. */ -}}
+          {{- $base := urls.Parse $p.Site.BaseURL -}}
+          {{- $perm := urls.Parse $html.Permalink -}}
+          {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
+          {{- $subpath := strings.TrimPrefix $root $perm.Path -}}
+          {{- $versionedRoot := $basePath -}}
+          {{- if or (not $p.Site.Role.IsDefault) $p.Site.Current.Conf.DefaultContentRoleInSubdir -}}
+            {{- $versionedRoot = print $versionedRoot "/" $p.Site.Role.Name -}}
+          {{- end -}}
+          {{- $versionedRoot = print $versionedRoot "/" $p.Site.Version.Name -}}
+          {{- if not hugo.IsMultihost }}{{ $versionedRoot = print $versionedRoot $p.Site.LanguagePrefix }}{{ end -}}
+          {{- $escaped := partial "content/escape-path.html" (print $versionedRoot $subpath) -}}
+          {{- if $perm.Host -}}
+            {{- $result = printf "%s://%s%s" $perm.Scheme $perm.Host $escaped -}}
+          {{- else -}}
+            {{- $result = $escaped -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

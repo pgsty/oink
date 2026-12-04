@@ -1,7 +1,7 @@
 {{- partial "content/shortcode-params.html" (dict "shortcode" . "allowed" (slice "num" "id" "caption" "class")) -}}
 {{- $inner := strings.TrimSpace (printf "%s" .InnerDeindent) -}}
 {{- if not $inner }}{{ warnf "shortcode %q requires TeX content at %s; rendering nothing" .Name .Position }}{{ end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- $hasNum := false -}}
 {{- if .IsNamedParams }}{{ $hasNum = isset .Params "num" }}{{ end -}}
 {{- if not $hasNum -}}

@@ -2,7 +2,7 @@
        version_home redirects non-empty non-default version homes of versioned roles. */ -}}
 {{- $redirect := "" -}}
 {{- if .IsHome -}}
-  {{- partialCached "content/role-root-redirect.html" hugo.Sites.Default -}}
+  {{- partialCached "content/role-root-redirect.html" .Site .Site.Role.Name -}}
   {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
     {{- $redirect = partial "content/role-home.html" . -}}
   {{- else if .Site.Params.version_home -}}

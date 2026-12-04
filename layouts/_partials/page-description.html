@@ -1,3 +1,3 @@
-{{ with or .Description .Summary site.Params.description | plainify | htmlUnescape -}}
-  {{ trim . "\n\r\t " -}}
-{{ end -}}
+{{- with strings.TrimSpace .Description }}{{ return . }}{{ end -}}
+{{- with strings.TrimSpace (.Summary | plainify | htmlUnescape) }}{{ return . }}{{ end -}}
+{{- return (strings.TrimSpace (.Site.Params.description | default "")) -}}

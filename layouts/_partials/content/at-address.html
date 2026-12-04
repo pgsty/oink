@@ -1,0 +1,11 @@
+{{- /* Report whether a published output answers the rooted address a link
+       names: the logical path under baseURL's path, or the deployed path
+       itself. Trailing slashes and percent-encoding are not significant. */ -}}
+{{- $index := partialCached "content/site-index.html" .site .site.Language.Lang .site.Version.Name .site.Role.Name -}}
+{{- $actual := strings.TrimSuffix "/" (urls.Parse .href).Path | default "/" -}}
+{{- $literal := strings.TrimSuffix "/" .path | default "/" -}}
+{{- if and $index.basePath (or (eq $literal $index.basePath) (hasPrefix $literal (print $index.basePath "/"))) -}}
+  {{- return (eq $actual $literal) -}}
+{{- end -}}
+{{- $logical := strings.TrimSuffix "/" (print $index.basePath .path) | default "/" -}}
+{{- return (or (eq $actual $logical) (eq $actual $literal)) -}}

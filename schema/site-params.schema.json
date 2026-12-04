@@ -567,6 +567,11 @@
               "type": "boolean",
               "default": false
             },
+            "version_link": {
+              "description": "Expose a \"Copy <version> link\" action in page actions and the Command Palette on versioned HTML pages (excluding `version_shared: true` sections). Enable when the default version's `/<version>/...` URLs are served via temporary redirects or `defaultContentVersionInSubdir: true`.",
+              "type": "boolean",
+              "default": false
+            },
             "role_menu": {
               "description": "Space switcher title. A blank value uses the localized ui_role string.",
               "type": "string",
@@ -965,6 +970,9 @@
             }
           }
         },
+        "social": {
+          "description": "Read by the theme's templates; no declared default."
+        },
         "taxonomy": {
           "description": "Read by the theme's templates; no declared default.",
           "type": "object",
@@ -974,6 +982,9 @@
               "description": "Read by the theme's templates; no declared default."
             }
           }
+        },
+        "title": {
+          "description": "Read by the theme's templates; no declared default."
         },
         "upstream_modified": {
           "description": "Read by the theme's templates; no declared default."

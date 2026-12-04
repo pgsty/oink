@@ -8,6 +8,9 @@
     "annotation": {
       "description": "Page provenance / revision block at the end of a page. Front matter `annotation: false` turns it off for one page. Its upstream attribution line is driven by front matter (`upstream_link` plus `upstream_name`, `upstream_copyright`, `upstream_license`, `upstream_notice`); the theme declares no defaults for those because they are the site's own facts."
     },
+    "audio": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "author": {
       "description": "Front matter key read by the theme's templates."
     },
@@ -113,6 +116,9 @@
     "lastmod_commit": {
       "description": "Front matter key read by the theme's templates."
     },
+    "locale": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "manual_link": {
       "description": "Front matter key read by the theme's templates."
     },
@@ -143,14 +149,8 @@
     "notoc": {
       "description": "Front matter key read by the theme's templates."
     },
-    "offline_search": {
-      "description": "Local search. Off by default; a site opts in."
-    },
     "offline_search_index": {
       "description": "Front matter key read by the theme's templates."
-    },
-    "offline_search_on_serve": {
-      "description": "`hugo server` builds the local index and search runtime too, so a preview behaves like the deployed site. Set false to skip it on very large sites."
     },
     "offline_search_summary_length": {
       "description": "Front matter key read by the theme's templates."
@@ -478,10 +478,19 @@
     "version_home": {
       "description": "Redirect older native version homes to this logical page in their own version and language. An empty path keeps each home page."
     },
+    "version_link": {
+      "description": "Expose a \"Copy <version> link\" action in page actions and the Command Palette on versioned HTML pages (excluding `version_shared: true` sections). Enable when the default version's `/<version>/...` URLs are served via temporary redirects or `defaultContentVersionInSubdir: true`."
+    },
+    "version_shared": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "version_status": {
       "description": "Front matter key read by the theme's templates."
     },
     "versions": {
+      "description": "Front matter key read by the theme's templates."
+    },
+    "videos": {
       "description": "Front matter key read by the theme's templates."
     }
   }

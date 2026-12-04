@@ -1,0 +1,34 @@
+{{- /* RE2 cannot match recursive pairs. Count unescaped parentheses in a
+       bare destination up to the closing link delimiter or first whitespace.
+       Add the exact spelling to the matcher shared by discovery, definitions
+       and inline links. Longest first keeps a shorter URL from eating a prefix. */ -}}
+{{- $spellings := newScratch -}}
+{{- $rest := .body -}}
+{{- $word := print "^" .ws `((?:\\.|[^()\s\\<>])*\((?:\\.|[^\s\\])*)` -}}
+{{- range findRE `(?s).*?(?:\]\(|\]:)` $rest -}}
+  {{- $rest = strings.TrimPrefix . $rest -}}
+  {{- with findRESubmatch $word $rest 1 -}}
+    {{- $candidate := index . 0 1 -}}
+    {{- $tail := $candidate -}}
+    {{- $depth := 0 -}}
+    {{- $deep := false -}}
+    {{- range findRE `\\.|[^()\\]+|[()\\]` $candidate -}}
+      {{- if eq . "(" -}}
+        {{- $depth = add $depth 1 -}}
+        {{- if gt $depth 2 }}{{ $deep = true }}{{ end -}}
+      {{- else if eq . ")" -}}
+        {{- if not $depth }}{{ break }}{{ end -}}
+        {{- $depth = sub $depth 1 -}}
+      {{- end -}}
+      {{- $tail = strings.TrimPrefix . $tail -}}
+    {{- end -}}
+    {{- if and $deep (not $depth) -}}
+      {{- $raw := strings.TrimSuffix $tail $candidate -}}
+      {{- $literal := replaceRE `([\\.^$|?*+()\[\]{}])` `\$1` $raw -}}
+      {{- $spellings.Set $raw (dict "length" (len $raw) "literal" $literal) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $patterns := slice -}}
+{{- range sort $spellings.Values "length" "desc" }}{{ $patterns = $patterns | append .literal }}{{ end -}}
+{{- return (delimit $patterns "|") -}}

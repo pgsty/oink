@@ -34,7 +34,7 @@
   {{- end -}}
 {{- end -}}
 {{- if $printable -}}
-  {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+  {{- $format := partial "content/markup-format.html" .Page -}}
   {{- if eq $format "markdown" -}}
     {{- printf "%v" $value | safeHTML -}}
   {{- else -}}

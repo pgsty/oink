@@ -17,6 +17,7 @@
     {{- end -}}
   {{- end -}}
   {{- $byline = .Params.byline | default "" -}}
+  {{- $src = print $src $found.suffix -}}
 {{- end -}}
 {{- /* One mode renders per article, above the fold, and it is the page's
      largest paint: never lazy, and fetched ahead of the other images. */ -}}

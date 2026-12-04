@@ -122,7 +122,7 @@
 {{- if $ok -}}
   {{- $entries := partial "release/assets-parse.html" (dict "content" $inner "position" .Position "base" $base "algo" $algo) -}}
   {{- if $entries -}}
-    {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+    {{- $format := partial "content/markup-format.html" .Page -}}
     {{- if eq $format "markdown" -}}
       {{- partial "release/assets-markdown.html" (dict "entries" $entries "grouped" $grouped) | safeHTML -}}
     {{- else -}}

@@ -51,6 +51,25 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
         "path", "circle", "rect", "line", "polyline", "polygon", "ellipse", "use", "stop"}
 
 
+class Head(HTMLParser):
+    """Read link relations regardless of attribute order or output media type."""
+    def __init__(self, text: str):
+        super().__init__()
+        self.canonicals = []
+        self.meta = {}
+        self.refresh = False
+        self.feed(text.partition("</head>")[0])
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "link" and "canonical" in (attrs.get("rel") or "").split():
+            self.canonicals.append(attrs.get("href"))
+        if tag == "meta" and "content" in attrs:
+            self.meta[attrs.get("property") or attrs.get("name")] = attrs["content"]
+        if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            self.refresh = True
+
+
 class Structure(HTMLParser):
     def __init__(self, rel: str):
         super().__init__(convert_charrefs=True)
@@ -270,10 +289,13 @@ def check_social_cards(public: Path) -> list[str]:
         text = page.read_text(encoding="utf-8", errors="replace")
         if LEGACY_MICRODATA.search(text):
             errors.append(f"{name}: legacy HTML microdata (itemscope/itemprop) survived")
-        is_redirect = "<body" not in text and 'http-equiv="refresh"' in text.replace("'", '"')
+        head = Head(text)
+        is_redirect = head.refresh
         is_redoc = bool(re.fullmatch(r"js/chunks/redoc-frame\.[0-9a-f]{64}\.html", name))
         is_print = "/_print/" in f"/{name}"
         is_404 = name.endswith("404.html")
+        if not (is_redirect or is_redoc) and len(head.canonicals) != (0 if is_404 else 1):
+            errors.append(f"{name}: unexpected canonical links {head.canonicals}")
         ld_blocks = JSON_LD_SCRIPT.findall(text)
         if is_redirect or is_redoc or is_print or is_404:
             if ld_blocks:
@@ -798,7 +820,6 @@ cascade:
 def check_seo_boundaries(hugo: str) -> list[str]:
     """Pin pagination, x-default, noindex single-source-of-truth, and JSON-LD escaping."""
     errors: list[str] = []
-    canonical = re.compile(r'<link rel="canonical" href="([^"]+)">')
     alternate = re.compile(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">')
     robots_re = re.compile(r'<meta name="robots" content="([^"]+)">')
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9", "x": "http://www.w3.org/1999/xhtml"}
@@ -825,6 +846,7 @@ languages:
     weight: 2
     locale: zh-CN
 params:
+  description: Site fallback
   ui:
     blog_index_size: 1
 """)
@@ -842,13 +864,38 @@ params:
         write("content/docs/half-hidden.zh.md", "---\ntitle: 隐藏中文\nnoindex: true\n---\nExcluded in Chinese.\n")
         write("content/docs/escape.md",
               "---\ntitle: 'Quote </script> & <T>'\n"
-              "description: 'Safe `> [!NOTE]` & \"quoted\" text'\n"
+              "description: 'Safe <T> `> [!NOTE]` & \"quoted\" text'\n"
               "author: [Alice, Bob]\n---\nBody.\n")
-        write("content/docs/landing-child.md", "---\ntitle: Nested Landing\nlayout: landing\n---\nLanding body.\n")
+        write("content/docs/spaces.md", '---\ntitle: Spaces\ndescription: "   "\n---\nFallback paragraph.\n')
+        write("content/docs/images.md", "---\ntitle: Images\n---\n![one](/a.svg)\n\n![two](/a.svg)\n")
+        landing_paths = []
+        for kind, source in (("page", ".md"), ("section", "/_index.md")):
+            for layout in ("landing", "LANDING"):
+                route = f"docs/{kind}-landing-{'upper' if layout.isupper() else 'lower'}"
+                write(f"content/{route}{source}", f"---\ntitle: Nested Landing\nlayout: {layout}\n---\nLanding body.\n")
+                landing_paths.append(route)
         write("content/private/_index.md", "---\ntitle: Private\ntype: docs\ncascade:\n  type: docs\n  noindex: true\n---\n")
         write("content/private/secret.md", "---\ntitle: Secret\n---\nCascaded noindex.\n")
         write("content/private/public-note.md", "---\ntitle: Public Note\nnoindex: false\n---\nExplicit opt-in.\n")
         write("content/docs/bad-flag.md", "---\ntitle: Bad Flag\nnoindex: maybe\n---\nInvalid boolean.\n")
+
+        write("content/invalid/_index.md", "---\ntitle: Invalid\ncascade: {noindex: maybe}\n---\n")
+        for name in ("a", "b"):
+            write(f"content/invalid/{name}.md", f"---\ntitle: {name}\n---\n")
+        write("content/invalid/empty.md", "---\ntitle: Empty\nnoindex: ''\n---\n")
+        for name, formats in (("print-only", "print"), ("print-first", "print, markdown"),
+                              ("markdown-only", "markdown")):
+            write(f"content/docs/{name}.md", f"---\ntitle: {name}\noutputs: [{formats}]\n---\n")
+        for name, byline in (("person", "{name: 'Bob <T> & Co.'}"),
+                             ("team", "['[Alice](https://example.org/alice)', {name: 'Bob <T> & Co.'}]")):
+            write(f"content/blog/{name}.md", f"---\ntitle: {name}\nauthor: {byline}\n---\n")
+        depth = 33
+        parent = "docs"
+        for i in range(depth):
+            parent += "/sub"
+            divider = "sidebar_divider: true\n" if i == 1 else ""
+            write(f"content/{parent}/_index.md", f"---\ntitle: Level {i}\noutputs: [HTML]\n{divider}---\n")
+        write(f"content/{parent}/find.md", "---\ntitle: Find\nlayout: search\noutputs: [HTML]\n---\n")
 
         result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                                    "--destination", str(site / "public"), "--logLevel", "warn"],
@@ -856,16 +903,19 @@ params:
         log = result.stdout + result.stderr
         if result.returncode != 0:
             return [f"SEO boundary fixture failed: {log}"]
-        if 'params.ui.noindex must be true or false; got "maybe"' not in log or "/docs/bad-flag" not in log:
-            errors.append(f"invalid front matter noindex did not warn with the page path: {log[-400:]}")
+        for value in ("maybe", ""):
+            message = f'noindex must be true or false; got "{value}"'
+            if log.count(message) != 1:
+                errors.append(f"expected one diagnostic for {value!r}, got {log.count(message)}")
         public = site / "public"
         for prefix in ("", "zh/"):
             for mode in ("list", "cards", "table-toggle"):
                 relative = f"{prefix}{mode}/page/2/"
                 html = (public / relative / "index.html").read_text()
                 expected = f"https://example.org/manual/{relative}"
-                if canonical.findall(html) != [expected]:
-                    errors.append(f"{relative}: canonical is not this paginator URL")
+                head = Head(html)
+                if head.canonicals != [expected] or head.meta.get("og:url") != expected:
+                    errors.append(f"{relative}: canonical or og:url differs from the paginator URL")
                 if alternate.findall(html):
                     errors.append(f"{relative}: pagination guessed translation boundaries")
             if (public / prefix / "table/page/2/index.html").exists():
@@ -897,6 +947,35 @@ params:
             if xhtml_links != expected_alternates:
                 errors.append(f"en/sitemap.xml xhtml:link alternates drifted: {xhtml_links}")
 
+        base = "https://example.org/manual/"
+        for name in ("print-only", "print-first"):
+            print_url = f"_print/docs/{name}/"
+            page = (public / print_url / "index.html").read_text()
+            if Head(page).canonicals != [base + print_url] or base + print_url in en_urls:
+                errors.append(f"{name}: Print must point to itself and stay out of the sitemap")
+        for name in ("markdown-only", "print-first"):
+            url = base + f"docs/{name}/index.md"
+            if url not in en_urls:
+                errors.append(f"{name}: missing published Markdown URL {url}")
+        for name in ("person", "team"):
+            html = (public / "blog" / name / "index.html").read_text()
+            author = json.loads(JSON_LD_SCRIPT.search(html)[1])["@graph"][0]["author"]
+            names = [p["name"] for p in author] if isinstance(author, list) else [author["name"]]
+            wanted = ["Bob <T> & Co."] if name == "person" else ["Alice", "Bob <T> & Co."]
+            byline = re.search(r'<div class="td-byline mb-4">(.*?)</div>', html, re.S)
+            if (names != wanted or not byline or "Bob &lt;T&gt; &amp; Co." not in byline[1]
+                    or (name == "team" and 'href="https://example.org/alice"' not in byline[1])):
+                errors.append(f"blog/{name}: structured and visible author bylines disagree")
+        deep = (public / parent / "find/index.html").read_text()
+        crumbs = json.loads(JSON_LD_SCRIPT.search(deep)[1])["@graph"][-1].get("itemListElement", [])
+        names = ["Docs"] + [f"Level {i}" for i in range(depth)] + ["Find"]
+        visible = re.search(r'<ol class="breadcrumb">(.*?)</ol>', deep, re.S)
+        labels = re.findall(r'>\s*(Docs|Level \d+|Find)\s*<', visible[1]) if visible else []
+        if labels != names:
+            errors.append(f"nested search: visible breadcrumb labels {labels}")
+        if [item["name"] for item in crumbs] != [n for n in names if n != "Level 1"]:
+            errors.append("nested search: JSON-LD omitted a linked ancestor or included a sidebar divider")
+
         # Single source of truth for page/cascade noindex across robots, sitemap, and hreflang:
         zh_hidden = (public / "zh/docs/half-hidden/index.html").read_text()
         en_visible = (public / "docs/half-hidden/index.html").read_text()
@@ -916,16 +995,16 @@ params:
 
         secret_html = (public / "private/secret/index.html").read_text()
         optin_html = (public / "private/public-note/index.html").read_text()
-        bad_html = (public / "docs/bad-flag/index.html").read_text()
         if robots_re.findall(secret_html) != ["noindex, follow"] or "https://example.org/manual/private/secret/" in en_urls:
             errors.append("cascaded noindex did not exclude private/secret from robots and sitemap")
         if robots_re.findall(optin_html) != ["index, follow"] or "https://example.org/manual/private/public-note/" not in en_urls:
             errors.append("front matter noindex: false did not opt private/public-note back into indexing")
-        if robots_re.findall(bad_html) != ["index, follow"]:
-            errors.append("invalid noindex did not fall back to index, follow")
+        for path in ("docs/bad-flag", "invalid/a", "invalid/b", "invalid/empty"):
+            if robots_re.findall((public / path / "index.html").read_text()) != ["index, follow"]:
+                errors.append(f"{path}: invalid noindex did not fall back to index, follow")
         if robots_re.findall((public / "404.html").read_text()) != ["noindex, nofollow"]:
             errors.append("404.html did not emit noindex, nofollow")
-        if canonical.findall((public / "404.html").read_text()):
+        if Head((public / "404.html").read_text()).canonicals:
             errors.append("404.html emitted a canonical URL")
 
         # JSON-LD script-breakout escaping and non-interactive output isolation:
@@ -939,14 +1018,27 @@ params:
             crumbs = parsed_ld["@graph"][1]
             if (article.get("@type") != "TechArticle"
                     or article.get("headline") != "Quote </script> & <T>"
-                    or article.get("description") != 'Safe `> [!NOTE]` & "quoted" text'
+                    or article.get("description") != 'Safe <T> `> [!NOTE]` & "quoted" text'
                     or article.get("author") != [{"@type": "Person", "name": "Alice"}, {"@type": "Person", "name": "Bob"}]):
                 errors.append(f"docs/escape: JSON-LD distorted escaped text or author list: {article}")
             if crumbs.get("@type") != "BreadcrumbList" or len(crumbs.get("itemListElement", [])) != 2:
                 errors.append(f"docs/escape: missing 2-item BreadcrumbList: {crumbs}")
-        landing_ld = JSON_LD_SCRIPT.findall((public / "docs/landing-child/index.html").read_text())
-        if len(landing_ld) != 1 or json.loads(landing_ld[0]).get("@graph", [{}])[0].get("@type") != "WebPage" or len(json.loads(landing_ld[0]).get("@graph", [])) != 1:
-            errors.append(f"docs/landing-child: layout: landing emitted unexpected @graph or invisible BreadcrumbList: {landing_ld}")
+        for name, expected in (("escape", 'Safe <T> `> [!NOTE]` & "quoted" text'),
+                               ("spaces", "Fallback paragraph."), ("images", "Site fallback")):
+            html = (public / f"docs/{name}/index.html").read_text()
+            meta = Head(html).meta
+            article = json.loads(JSON_LD_SCRIPT.search(html)[1])["@graph"][0]
+            descriptions = [meta.get(key) for key in ("description", "og:description", "twitter:description")]
+            if descriptions + [article.get("description")] != [expected] * 4:
+                errors.append(f"docs/{name}: metadata descriptions do not all match {expected!r}")
+            if name == "escape" and any(meta.get(key) != article["headline"] for key in ("og:title", "twitter:title")):
+                errors.append("docs/escape: social titles lost literal characters")
+        for route in landing_paths:
+            html = (public / route / "index.html").read_text()
+            scripts = JSON_LD_SCRIPT.findall(html)
+            types = [entry.get("@type") for script in scripts for entry in json.loads(script)["@graph"]]
+            if types != ["WebPage"] or "landing-page" not in html:
+                errors.append(f"{route}: expected Landing stylesheet and a single WebPage, got {types}")
         for non_interactive in ("_print/docs/escape/index.html", "docs/escape/index.md", "docs/index.xml", "llms.txt"):
             if "application/ld+json" in (public / non_interactive).read_text():
                 errors.append(f"{non_interactive}: non-interactive output polluted by JSON-LD")
@@ -967,10 +1059,16 @@ languages:
   en: {{weight: 1, locale: en-US}}
   fr: {{weight: 2, locale: fr-FR}}
   de: {{weight: 3, locale: de-DE}}
+  it: {{weight: 4, locale: it-IT, disableKinds: [sitemap]}}
 """)
+        write("content/docs/all.it.md", "---\ntitle: Tutti\n---\n")
         for lang in ("en", "fr", "de"):
             write(f"content/docs/_index.{lang}.md", "---\ntitle: Docs\n---\n")
             write(f"content/docs/all.{lang}.md", "---\ntitle: All\n---\n")
+            for name, setting in (("unlisted", "build: {list: never}"), ("local", "build: {list: local}"),
+                                  ("disabled", "sitemap: {disable: true}")):
+                fm = setting if lang == "en" else ""
+                write(f"content/docs/{name}.{lang}.md", f"---\ntitle: {name}\n{fm}\n---\n")
         for lang in ("fr", "de"):
             write(f"content/docs/eu-only.{lang}.md", "---\ntitle: EU Only\n---\n")
         result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
@@ -983,6 +1081,27 @@ languages:
             alts = dict(alternate.findall((public / f"{lang}/docs/all/index.html").read_text()))
             if alts.get("x-default") != "https://example.org/manual/en/docs/all/":
                 errors.append(f"{lang}/docs/all: x-default under defaultContentLanguageInSubdir was {alts.get('x-default')!r}")
+            rows = {node.findtext("s:loc", namespaces=ns): node
+                    for node in ElementTree.parse(public / lang / "sitemap.xml").findall("s:url", ns)}
+            all_row = rows[f"https://example.org/manual/{lang}/docs/all/"]
+            if "it-IT" not in alts or any(n.get("hreflang") == "it-IT" for n in all_row.findall("x:link", ns)):
+                errors.append(f"{lang}/docs/all: a language with disableKinds: [sitemap] belongs only in the head cluster")
+            for name in ("unlisted", "local", "disabled"):
+                route = f"docs/{name}/"
+                en = f"https://example.org/manual/en/{route}"
+                html = (public / lang / route / "index.html").read_text()
+                if dict(alternate.findall(html)).get("x-default") != en:
+                    errors.append(f"{lang}/{name}: sitemap exclusion incorrectly changed the head cluster")
+                row = rows.get(f"https://example.org/manual/{lang}/{route}")
+                if lang == "en":
+                    if row is not None:
+                        errors.append(f"{lang}/{name}: globally unlisted page appeared in sitemap")
+                    continue
+                fr = f"https://example.org/manual/fr/{route}"
+                de = f"https://example.org/manual/de/{route}"
+                links = {n.get("hreflang"): n.get("href") for n in row.findall("x:link", ns)} if row is not None else {}
+                if links != {"fr-FR": fr, "de-DE": de, "x-default": fr}:
+                    errors.append(f"{lang}/{name}: sitemap linked outside its reciprocal cluster: {links}")
         for lang in ("fr", "de"):
             alts = dict(alternate.findall((public / f"{lang}/docs/eu-only/index.html").read_text()))
             if alts.get("x-default") != "https://example.org/manual/fr/docs/eu-only/" or "en-US" in alts:

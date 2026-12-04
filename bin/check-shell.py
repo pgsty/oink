@@ -564,10 +564,6 @@ def check_sources() -> list[str]:
     require('{{- partial "byline.html" (dict "page" .) }}' in article
             and "td-byline" not in article,
             "the blog article head no longer routes its byline through one renderer", errors)
-    require('{{- with $page.Params.author }}' in byline
-            and '<b>{{ . | markdownify }}</b>' in byline
-            and '<div class="td-byline mb-4">' in byline,
-            "the 0.4 author string branch is no longer reproduced verbatim", errors)
     # The article head is title, description, one line of facts, then the
     # people: the date lives in the info line, so the byline carries none.
     info = (ROOT / "layouts/_partials/article-info.html").read_text()

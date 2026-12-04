@@ -50,7 +50,7 @@
 {{- if not $found -}}
   {{- warnf "shortcode %q: file %q was not found (page resources, assets, or content/) at %s; including nothing" .Name $file .Position -}}
 {{- else if $code -}}
-  {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+  {{- $format := partial "content/markup-format.html" .Page -}}
   {{- if eq $format "markdown" -}}
     {{- printf "```%s\n%s\n```" $lang (strings.TrimRight "\n" $content) | safeHTML -}}
   {{- else -}}
@@ -59,7 +59,7 @@
     {{- partial "code/render.html" (dict "config" $config "highlighted" $highlighted) -}}
   {{- end -}}
 {{- else -}}
-  {{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+  {{- $format := partial "content/markup-format.html" .Page -}}
   {{- if eq $format "markdown" -}}
     {{- $content | safeHTML -}}
   {{- else -}}

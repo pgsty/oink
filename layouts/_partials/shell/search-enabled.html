@@ -1,11 +1,11 @@
-{{- $isLanding := eq .Layout "landing" -}}
+{{- $isLanding := eq (lower .Layout) "landing" -}}
 {{- $landingSearch := true -}}
 {{- if isset .Site.Params.ui "landing_search" }}{{ $landingSearch = .Site.Params.ui.landing_search }}{{ end -}}
 {{- if and $isLanding (ne (printf "%T" $landingSearch) "bool") -}}
   {{- warnf "params.ui.landing_search must be a boolean; using true" -}}
   {{- $landingSearch = true -}}
 {{- end -}}
-{{- $surface := or .IsHome (partial "shell/chrome-enabled.html" .) (and $isLanding $landingSearch) -}}
+{{- $surface := or .IsHome (cond $isLanding $landingSearch (partial "shell/chrome-enabled.html" .)) -}}
 {{- $format := lower (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- $serveSearch := true -}}
 {{- if isset .Site.Params "offline_search_on_serve" -}}

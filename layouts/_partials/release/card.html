@@ -3,7 +3,7 @@
 {{- /* meta.html has already warned; rendering a card from empty facts
        would emit links like https://github.com//releases/tag/. */ -}}
 {{- if $meta.valid -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- /* Four links, all derivable from the URL alone: the release, both source
      archives, and the repository. Checksum files live in the assets table
      below a note, and comparisons live on GitHub. */ -}}

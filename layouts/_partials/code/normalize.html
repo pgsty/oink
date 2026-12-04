@@ -5,8 +5,8 @@
 {{- $code := strings.TrimRight "\r\n" (.code | default "") -}}
 {{- $language := .language | default "" -}}
 {{- $languageKey := lower $language -}}
-{{- $outputFormat := $page.Store.Get "tdOutputFormat" | default "html" -}}
-{{- $interactive := eq (lower $outputFormat) "html" -}}
+{{- $outputFormat := partial "content/markup-format.html" $page -}}
+{{- $interactive := eq $outputFormat "html" -}}
 {{- $ownerKey := printf "%v" (.key | default $position) -}}
 
 {{- $hasFilename := isset $attrs "filename" -}}

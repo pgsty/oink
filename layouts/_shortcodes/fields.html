@@ -41,7 +41,7 @@
 {{- if eq (len $entries) 0 -}}
   {{- warnf "shortcode %q requires at least one field child at %s; rendering nothing" .Name .Position -}}
 {{- else -}}
-{{- $outputFormat := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $outputFormat := partial "content/markup-format.html" .Page -}}
 
 {{- if eq $outputFormat "markdown" -}}
   {{- $chunks := slice -}}

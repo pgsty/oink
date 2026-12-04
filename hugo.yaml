@@ -223,6 +223,12 @@ params:
     # `noindex: false` opts one page back in beneath a cascade.
     noindex: false
 
+    # Expose a "Copy <version> link" action in page actions and the Command
+    # Palette on versioned HTML pages (excluding `version_shared: true`
+    # sections). Enable when the default version's `/<version>/...` URLs are
+    # served via temporary redirects or `defaultContentVersionInSubdir: true`.
+    version_link: false
+
     # Space switcher title. A blank value uses the localized ui_role string.
     role_menu: ''
     shell_types: [docs, book, blog, swagger, expo]

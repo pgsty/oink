@@ -5,7 +5,7 @@
        names an entry of `window.OinkEchartsThemes`, which the runtime
        registers before the chart draws. Replaces the echarts shortcode. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "allowed" (slice "height" "theme" "full") "position" .Position "kind" "echarts") -}}
 {{- $height := partial "validate.html" (dict
     "value" (index $policy.consumed "height") "kind" "length"

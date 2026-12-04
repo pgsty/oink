@@ -17,7 +17,7 @@
   {{- $ok = $validated.valid -}}
 {{- end -}}
 {{- if $ok -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
 [{{ partial "content/markdown-escape.html" (T "ui_openapi_spec") }}]({{ $validated.markdown }})
 {{- else if eq $format "rss" -}}

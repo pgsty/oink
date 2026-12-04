@@ -1,0 +1,24 @@
+{{- /* Report whether a page output or alias of this build answers a rooted,
+       decoded address on the caller's host. The site whose root is the
+       longest prefix of the address owns it. Static files are not in any
+       site's routes, so a mounted download is never claimed. */ -}}
+{{- $address := .address -}}
+{{- $host := lower (urls.Parse .site.BaseURL).Host -}}
+{{- $owner := false -}}
+{{- $ownerRoot := "" -}}
+{{- $roles := partialCached "content/role-index.html" .site .site.BaseURL .site.Language.Lang -}}
+{{- range $role := $roles.roles -}}
+  {{- range $role.allSites -}}
+    {{- if ne (lower (urls.Parse .BaseURL).Host) $host }}{{ continue }}{{ end -}}
+    {{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+    {{- if and (or (eq $address $root) (hasPrefix $address (print $root "/"))) (or (not $owner) (gt (len $root) (len $ownerRoot))) -}}
+      {{- $owner = . -}}
+      {{- $ownerRoot = $root -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $owner -}}
+  {{- $route := strings.TrimPrefix $ownerRoot $address | default "/" -}}
+  {{- with partial "content/site-route.html" (dict "site" . "path" $route "named" true) }}{{ return true }}{{ end -}}
+{{- end -}}
+{{- return false -}}

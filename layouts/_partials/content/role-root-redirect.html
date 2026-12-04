@@ -1,24 +1,89 @@
-{{- /* Hugo owns the default site's redirects. For each other role whose
-       homes live below its prefix, publish a single bare-role entry. */ -}}
-{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
-{{- range $roles.roles -}}
-  {{- if .isDefault }}{{ continue }}{{ end -}}
-  {{- $role := . -}}
-  {{- $target := .entry -}}
-  {{- if .empty }}{{ $target = (index $roles.byName $roles.defaultRole).entry }}{{ end -}}
-  {{- if not $target }}{{ continue }}{{ end -}}
-  {{- $covered := false -}}
-  {{- range .allSites -}}
-    {{- $root := print (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) "/" $role.name "/" -}}
-    {{- with partial "content/published-html.html" .Home -}}
-      {{- if eq (urls.Parse .Permalink).Path $root }}{{ $covered = true }}{{ break }}{{ end -}}
+{{- /* Hugo owns the default site's redirects. For a non-default role whose
+       homes live below its prefix, publish a bare-role entry for any host
+       output tree that lacks a native HTML home at /<role>/. Hugo renders
+       native Page homes over published resources, so existing host homes
+       remain intact while uncovered hosts receive a redirect. */ -}}
+{{- if not .Role.IsDefault -}}
+  {{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+  {{- $role := index $roles.byName .Role.Name -}}
+  {{- if $role -}}
+    {{- $fallback := $role.entry -}}
+    {{- if $role.empty }}{{ $fallback = (index $roles.byName $roles.defaultRole).entry }}{{ end -}}
+    {{- if $fallback -}}
+      {{- $trees := slice -}}
+      {{- if hugo.IsMultihost -}}
+        {{- range $lang := $roles.languageNames -}}
+          {{- with where $role.allSites "Language.Lang" $lang -}}
+            {{- $trees = $trees | append (dict "lang" $lang "sites" .) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $trees = slice (dict "lang" $role.defaultLanguage "sites" $role.allSites) -}}
+      {{- end -}}
+
+      {{- $coveredCount := 0 -}}
+      {{- $uncovered := slice -}}
+      {{- $hostTargets := dict -}}
+      {{- range $tree := $trees -}}
+        {{- $sampleSite := index $tree.sites 0 -}}
+        {{- $base := urls.Parse $sampleSite.BaseURL -}}
+        {{- $origin := printf "%s://%s" $base.Scheme $base.Host -}}
+        {{- $roleRoot := printf "%s/%s/" (strings.TrimSuffix "/" $base.Path) $role.name -}}
+        {{- /* The script compares location.pathname, which is percent-encoded. */ -}}
+        {{- $roleKey := partial "content/escape-path.html" $roleRoot -}}
+        {{- $covered := false -}}
+        {{- range $s := $tree.sites -}}
+          {{- with partial "content/published-html.html" $s.Home -}}
+            {{- $homeURL := urls.Parse .Permalink -}}
+            {{- if and (eq (lower $homeURL.Scheme) (lower $base.Scheme)) (eq (lower $homeURL.Host) (lower $base.Host)) (eq $homeURL.Path $roleRoot) -}}
+              {{- $covered = true -}}
+              {{- break -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if $covered -}}
+          {{- $coveredCount = add $coveredCount 1 -}}
+        {{- else -}}
+          {{- $treeTarget := $fallback -}}
+          {{- if not $role.empty -}}
+            {{- with index $role.entryByLanguage $tree.lang }}{{ $treeTarget = . }}{{ end -}}
+          {{- else -}}
+            {{- with index (index $roles.byName $roles.defaultRole).entryByLanguage $tree.lang }}{{ $treeTarget = . }}{{ end -}}
+          {{- end -}}
+          {{- /* Hugo copies a published resource into every host's tree, so a
+                 multihost entry must name its target absolutely. */ -}}
+          {{- $treeHref := $treeTarget.Permalink -}}
+          {{- if not hugo.IsMultihost }}{{ $treeHref = partial "content/target-href.html" (dict "from" $sampleSite.BaseURL "target" $treeTarget) }}{{ end -}}
+          {{- $uncovered = $uncovered | append (dict "lang" $tree.lang "site" $sampleSite "target" $treeTarget "href" $treeHref) -}}
+          {{- $hostTargets = merge $hostTargets (dict (print $origin $roleKey) $treeTarget.Permalink) -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- if and (gt (len $uncovered) 0) (eq $coveredCount 0) -}}
+        {{- $primary := index $uncovered 0 -}}
+        {{- /* Each site of the role may publish this file; label it from the
+               primary host so that every copy has the same bytes. */ -}}
+        {{- $primaryRoles := partialCached "content/role-index.html" $primary.site $primary.site.BaseURL $primary.site.Language.Lang -}}
+        {{- $label := (index $primaryRoles.byName $role.name).label | default $role.label -}}
+        {{- $distinctTargets := slice -}}
+        {{- range $uncovered -}}
+          {{- if not (in $distinctTargets .target.Permalink) }}{{ $distinctTargets = $distinctTargets | append .target.Permalink }}{{ end -}}
+        {{- end -}}
+        {{- $html := partial "content/redirect-document.html" (dict
+          "page" $primary.site.Home
+          "target" $primary.target
+          "href" $primary.href
+          "hostTargets" (cond (gt (len $distinctTargets) 1) $hostTargets dict)
+          "title" $label
+          "noindex" (or $role.empty (not $role.index))
+        ) -}}
+        {{- $res := resources.FromString (printf "%s/index.html" $role.name) $html -}}
+        {{- $res.Publish -}}
+      {{- else if and (gt (len $uncovered) 0) (gt $coveredCount 0) -}}
+        {{- $missingLangs := slice -}}
+        {{- range $uncovered }}{{ $missingLangs = $missingLangs | append .lang }}{{ end -}}
+        {{- warnf "[oink-role-entry] role %q has no HTML home on multihost language(s) [%s] while another host publishes /%s/; scope cascade build.render to kind '{page,section,taxonomy,term}' so each host renders its own home redirect" $role.name (delimit $missingLangs ", ") $role.name -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- if $covered }}{{ continue }}{{ end -}}
-  {{- $href := $target.RelPermalink -}}
-  {{- if hugo.IsMultihost }}{{ $href = $target.Permalink }}{{ end -}}
-  {{- $sample := index .allSites 0 -}}
-  {{- $html := partial "content/redirect-document.html" (dict "page" $sample.Home "target" $target "href" $href "title" .label "noindex" (or .empty (not .index))) -}}
-  {{- $res := resources.FromString (printf "%s/index.html" .name) $html -}}
-  {{- $res.Publish -}}
 {{- end -}}

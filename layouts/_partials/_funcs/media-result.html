@@ -1,7 +1,8 @@
 {{- /* Normalize one selected media source into the shared media-result shape.
 
      Input: `dict "resource" <resource|falsy> "href" <string> "permalink"
-     <string, optional>`. The caller has already decided WHICH source wins --
+     <string, optional> "suffix" <string, optional>`. `suffix` is the
+     authored ?query#fragment that a resource's URLs keep. The caller has already decided WHICH source wins --
      content resolution in `content/image-resolve.html`, representative
      ranking in `featured-image-resolve.html` -- and this partial only answers
      what every consumer then asks: where is it, how big is it, can Hugo
@@ -26,6 +27,7 @@
 {{- $resource := .resource -}}
 {{- $href := .href | default "" -}}
 {{- $permalink := .permalink | default "" -}}
+{{- $suffix := .suffix | default "" -}}
 {{- $result := dict
     "src" $href
     "permalink" $permalink
@@ -55,8 +57,8 @@
     {{- end -}}
   {{- end -}}
   {{- $result = dict
-      "src" .RelPermalink
-      "permalink" .Permalink
+      "src" (print .RelPermalink $suffix)
+      "permalink" (print .Permalink $suffix)
       "width" $width
       "height" $height
       "mediaType" .MediaType.Type

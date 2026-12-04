@@ -2,8 +2,16 @@
        candidate spelling once and leave the body intact if none change. */ -}}
 {{- $body := .body -}}
 {{- if not (or (strings.Contains $body "](") (strings.Contains $body "]:")) }}{{ return $body }}{{ end -}}
-{{- $destination := `(?:<((?:\\.|[^<>\n\\])+)>|((?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\]|\([^()]*\))*\))+))` -}}
 {{- $optWs := `[ \t]*(?:\r?\n[ \t>]*)?` -}}
+{{- $bare := `(?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\]|\((?:\\.|[^()\s\\])*\))*\))+` -}}
+{{- /* Most links need only the small, shared regexp. Discover deeper balanced
+       spellings only on pages with enough parentheses in the same word. */ -}}
+{{- if findRE `\(\S*\(\S*\(` $body 1 -}}
+  {{- with partial "content/markdown-nested-destinations.html" (dict "body" $body "ws" $optWs) -}}
+    {{- $bare = print . "|" $bare -}}
+  {{- end -}}
+{{- end -}}
+{{- $destination := print `(?:<((?:\\.|[^<>\n\\])+)>|(` $bare `))` -}}
 {{- $urls := newScratch -}}
 {{- $changed := false -}}
 {{- $missing := false -}}

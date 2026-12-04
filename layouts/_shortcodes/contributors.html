@@ -14,7 +14,7 @@
 {{- if and $class (not (findRE `^[A-Za-z0-9_ -]+$` $class)) }}{{ warnf "shortcode %q: class contains unsafe characters at %s; dropping the class" .Name .Position }}{{ $class = "" }}{{ end -}}
 {{- $items := partial "contributors/items.html" (dict "data" $data "key" $key) -}}
 {{- if $items -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
   {{- range $items }}
     {{- $label := printf "@%s" .github | partial "content/markdown-escape.html" -}}

@@ -1,5 +1,7 @@
 {{- with partial "content/home-redirect.html" . -}}{{ . }}{{- else -}}
 {{- .Page.Store.Set "tdOutputFormat" "html" -}}
+{{- $crumbs := partial "shell/breadcrumb-enabled.html" . -}}
+{{- .Store.Set "tdBreadcrumbs" $crumbs -}}
 <!doctype html>
 <html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
   <head>{{ partial "head.html" . }}</head>
@@ -27,7 +29,6 @@
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
             {{ partial "version-banner.html" . }}
-            {{ $crumbs := partial "shell/breadcrumb-enabled.html" . -}}
             {{ $actionsHTML := partial "actions/title-menu.html" . -}}
             {{ partial "shell/article-topline.html" (dict "page" . "crumbs" $crumbs "actions" $actionsHTML) }}
             {{ block "main" . }}{{ end }}

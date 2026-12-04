@@ -1,5 +1,5 @@
 {{- $page := .page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $tab := strings.TrimSpace (.tab | default "") -}}
 {{- if not $tab }}{{ warnf "tab: label must not be empty at %s; using the block kind as its label" .position }}{{ $tab = (.kind | default "tab") }}{{ end -}}
 {{- $group := strings.TrimSpace (.group | default "") -}}

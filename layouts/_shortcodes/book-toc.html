@@ -18,7 +18,7 @@
   {{- if ne (printf "%T" $value) "bool" }}{{ warnf "shortcode %q: drafts must be boolean at %s; keeping the default" .Name .Position }}{{ else }}{{ $includeDraft = $value }}{{ end -}}
 {{- end -}}
 {{- $root := partial "shell/sidebar-root.html" .Page -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- $aggregate := and (eq $format "print") (.Page.Store.Get "tdBookAggregate") -}}
 {{- if eq $format "rss" -}}
 {{- else if eq $format "markdown" -}}

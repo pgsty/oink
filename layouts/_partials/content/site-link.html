@@ -61,7 +61,11 @@
       {{- return (dict "href" $href "state" "external" "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
     {{- end -}}
   {{- end -}}
+  {{- /* A leading version, language or role names that dimension. A source page
+         at the same logical path answers only at the address written. */ -}}
+  {{- $dimensional := and (hasPrefix $path "/") (partial "content/dimension-path.html" (dict "site" $page.Site "path" $path "withBase" true)) -}}
   {{- with $page.GetPage $path -}}
+    {{- $foreign := false -}}
     {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
       {{- $target := . -}}
       {{- if $named -}}
@@ -70,12 +74,15 @@
         {{- $target = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
       {{- end -}}
       {{- with $target.RelPermalink -}}
-        {{- $href := . -}}
-        {{- if $suffix }}{{ $href = print . $suffix }}{{ end -}}
-        {{- return (dict "href" $href "state" "page") -}}
+        {{- if or (not $dimensional) (partial "content/at-address.html" (dict "site" $page.Site "href" . "path" $path)) -}}
+          {{- $href := . -}}
+          {{- if $suffix }}{{ $href = print . $suffix }}{{ end -}}
+          {{- return (dict "href" $href "state" "page") -}}
+        {{- end -}}
+        {{- $foreign = true -}}
       {{- end -}}
     {{- end -}}
-    {{- $unpublished = true -}}
+    {{- if not $foreign }}{{ $unpublished = true }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- /* Hugo expands angle-delimited shortcodes such as relref after the
@@ -106,7 +113,7 @@
   {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
   {{- return (dict "href" $href "state" $result.state "marker" $result.marker) -}}
 {{- end -}}
-{{- if and $result.file (not $unpublished) (path.Ext $path) -}}
+{{- if and $result.file (not $unpublished) -}}
   {{- $ext := lower (path.Ext $path) -}}
   {{- if and (in (slice ".md" ".markdown") $ext) (not .root) (not (hasPrefix $raw "/")) -}}
     {{- return partial "content/missing-link.html" . -}}
@@ -116,7 +123,27 @@
     {{- $href = print "/" (strings.TrimPrefix "/" $href) -}}
     {{- if not $result.deployed }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
   {{- end -}}
-  {{- $pageFile := in (slice ".md" ".markdown" ".html" ".htm" ".xml") $ext -}}
+  {{- $directory := or (not $ext) (hasSuffix $path "/") -}}
+  {{- if $directory -}}
+    {{- /* Look in the mounted static tree for this host. A relative URL is
+           relative to the published page, even when its source has a slug. */ -}}
+    {{- $address := ((urls.Parse $page.Permalink).ResolveReference (urls.Parse $href)).Path -}}
+    {{- $base := strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path -}}
+    {{- if not (hasPrefix $address (print $base "/")) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- $fs := $site.Current.PathSpec.BaseFs.StaticFs $site.Language.Lang -}}
+    {{- $index := try ($fs.Stat (path.Join (strings.TrimPrefix $base $address) "index.html")) -}}
+    {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+  {{- end -}}
+  {{- /* An address that a page, output or alias of another edition or role
+         publishes was declined above, as an unshared chapter is; it is not a
+         static file. */ -}}
+  {{- if or .root (hasPrefix $raw "/") -}}
+    {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+    {{- if partial "content/published-address.html" (dict "site" $site "address" (print $index.basePath $path)) -}}
+      {{- return partial "content/missing-link.html" . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $pageFile := or $directory (in (slice ".md" ".markdown" ".html" ".htm" ".xml") $ext) -}}
   {{- return (dict "href" (print $href $suffix) "state" "file" "marker" (cond (and $pageFile (not $site.Version.IsDefault)) "file" "")) -}}
 {{- end -}}
 {{- return partial "content/missing-link.html" . -}}

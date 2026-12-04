@@ -838,7 +838,9 @@
           result.theme ||
           result.preset ||
           (result.action &&
-            (result.action.id === 'copy_markdown' || result.action.id === 'copy_link'))
+            (result.action.id === 'copy_markdown' ||
+              result.action.id === 'copy_link' ||
+              result.action.id === 'copy_version_link'))
         );
         if (completedInPlace) {
           var restoreInput = root.contains(document.activeElement);

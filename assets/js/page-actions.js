@@ -16,8 +16,11 @@
 
   function showCopied(button, root) {
     // Every copy control sits inside a context root that carries the confirmed
-    // wording, but the flip must survive a control that does not.
-    var copied = (root && root.dataset.tdTCopied) || '';
+    // wording, and a menu item may override it for link vs Markdown copies.
+    var copied =
+      (button && button.dataset && button.dataset.tdTCopied) ||
+      (root && root.dataset.tdTCopied) ||
+      '';
     var label = button.querySelector('[data-td-page-copy-label]');
     button.classList.add('td-is-copied');
     if (label && !label.dataset.original) label.dataset.original = label.textContent;
@@ -66,10 +69,11 @@
             announce(root, (root && root.dataset.tdTCopyError) || 'Copy failed');
           });
       });
-    } else if (id === 'copy_link') {
-      // The share bar's own control. `data-td-url` names the link explicitly;
-      // without it the registry falls back to the page's canonical URL, so a
-      // control that omits the attribute still copies rather than throwing.
+    } else if (id === 'copy_link' || id === 'copy_version_link') {
+      // The share bar's copy control and the title menu's pinned-version copy
+      // control. `data-td-url` names the link explicitly; without it the
+      // registry falls back to the descriptor's URL, so a control that omits
+      // the attribute still copies rather than throwing.
       control.addEventListener('click', function () {
         var url = control.dataset.tdUrl || '';
         window.OinkActions.run(id, {
@@ -78,7 +82,12 @@
         })
           .then(function () { showCopied(control, root); })
           .catch(function () {
-            announce(root, (root && root.dataset.tdTCopyError) || 'Copy failed');
+            announce(
+              root,
+              (control.dataset && control.dataset.tdTCopyError) ||
+                (root && root.dataset.tdTCopyError) ||
+                'Copy failed',
+            );
           });
       });
       // The address is selectable text until its copy action is bound.

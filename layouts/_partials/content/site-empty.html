@@ -1,4 +1,6 @@
-{{- /* The default role may build its home entirely from Landing data. */ -}}
-{{- if .Role.IsDefault }}{{ return false }}{{ end -}}
+{{- /* The default role may build its home entirely from Landing data, so a
+       published home keeps it. Without one, such as a version whose build
+       cascade stops rendering everything, it is empty like any other role. */ -}}
+{{- if and .Role.IsDefault (gt (len .Home.OutputFormats) 0) }}{{ return false }}{{ end -}}
 {{- $pages := partialCached "content/role-pages.html" . .Language.Lang .Version.Name .Role.Name -}}
 {{- return (eq (len $pages) 0) -}}

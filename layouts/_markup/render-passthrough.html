@@ -18,7 +18,7 @@
       {{- $id = "" -}}
     {{- end -}}
     {{- $label := partial "book/label.html" (dict "kind" "eq" "num" $num) -}}
-    {{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+    {{- $format := partial "content/markup-format.html" $page -}}
     {{- if in (slice "markdown" "rss") $format -}}
       {{- printf "<p><strong>%s.</strong>%s</p>" $label (cond (ne $caption "") (printf " %s" (htmlEscape $caption)) "") | safeHTML -}}
       {{- partial "scripts/math.html" . -}}

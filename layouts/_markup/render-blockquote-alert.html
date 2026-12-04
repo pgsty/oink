@@ -1,5 +1,5 @@
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $type := lower (.AlertType | default "") -}}
 {{- $sign := .AlertSign | default "" -}}
 {{- /* A quoted social post is a card, not a callout box; the type owns its

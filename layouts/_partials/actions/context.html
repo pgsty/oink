@@ -232,6 +232,13 @@
     "kind" "invoke" "available" true "disabledReason" "" "url" ""
     "target" "self" "placements" $paletteOnly "options" (slice)) -}}
 {{- end -}}
+{{- with partial "content/version-permalink.html" $p -}}
+  {{- $copyVerTitle := T "ui_copy_version_link" (dict "Version" $p.Site.Version.Name) -}}
+  {{- $actions = $actions | append (dict "id" "copy_version_link" "title" $copyVerTitle "description" $copyVerTitle
+    "icon" "fa-solid fa-link" "keywords" (slice $copyVerTitle (T "ui_copy_link") $p.Site.Version.Name "version" "link" "url" "permalink")
+    "kind" "copy" "available" true "disabledReason" "" "url" .
+    "target" "self" "placements" $pageOnly "options" (slice)) -}}
+{{- end -}}
 {{- $byID := dict -}}
 {{- range $actions }}{{ $byID = merge $byID (dict .id .) }}{{ end -}}
 {{- return (dict

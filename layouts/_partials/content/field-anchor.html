@@ -1,7 +1,7 @@
 {{- $page := .page -}}
 {{- $blockScope := $page.Store.Get "tdRenderBlockScope" | default "" -}}
 {{- $identity := cond (ne $blockScope "") (printf "%s:%v" $blockScope .identity) (printf "%v" .identity) -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- /* Normalize identifier punctuation before adding collision suffixes. */ -}}
 {{- $slug := strings.Trim (replaceRE `[^\p{L}\p{N}_]+` "-" (lower (printf "%v" .name))) "-" -}}
 {{- if not $slug }}{{ $slug = "entry" }}{{ end -}}

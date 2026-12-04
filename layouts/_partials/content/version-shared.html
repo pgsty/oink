@@ -1,0 +1,37 @@
+{{- /* A page or section in the default version opts into implicit cross-version
+       link fallback with `version_shared: true` on itself or an enclosing
+       section (`_index.md` or cascade). The page's own value, as Hugo merges
+       its front matter with the nearest cascade, wins; an unset page inherits
+       the nearest ancestor's. Home counts only for itself, so only named
+       sections or pages opt their descendants in. If a translated node omitted
+       the key, inherit from its default-language translation. */ -}}
+{{- $shared := false -}}
+{{- range $i, $curr := slice . | append .Ancestors -}}
+  {{- if and $curr.IsHome (gt $i 0) }}{{ break }}{{ end -}}
+  {{- if isset $curr.Params "version_shared" -}}
+    {{- $shared = partial "validate.html" (dict
+      "value" $curr.Params.version_shared
+      "kind" "bool"
+      "fallback" false
+      "key" "version_shared"
+      "where" $curr.Path
+    ) -}}
+    {{- break -}}
+  {{- end -}}
+  {{- $peerDecided := false -}}
+  {{- range $peer := $curr.Translations -}}
+    {{- if and $peer.Language.IsDefault (isset $peer.Params "version_shared") -}}
+      {{- $shared = partial "validate.html" (dict
+        "value" $peer.Params.version_shared
+        "kind" "bool"
+        "fallback" false
+        "key" "version_shared"
+        "where" $peer.Path
+      ) -}}
+      {{- $peerDecided = true -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $peerDecided }}{{ break }}{{ end -}}
+{{- end -}}
+{{- return $shared -}}

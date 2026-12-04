@@ -1,8 +1,16 @@
 {{- if hugo.IsProduction -}}
 User-agent: *
 Allow: /
-
-Sitemap: {{ "sitemap.xml" | absURL }}
+{{- with partialCached "seo/site-sitemaps.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+  {{- $index := $.Site.GetPage "/_sitemapindex" -}}
+  {{- with and $index (partial "content/renders-page.html" $index) ($index.OutputFormats.Get "sitemapindex") }}
+Sitemap: {{ .Permalink }}
+  {{- else -}}
+    {{- range . }}
+Sitemap: {{ .url }}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- else -}}
 User-agent: *
 Disallow: /

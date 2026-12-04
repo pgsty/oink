@@ -14,7 +14,7 @@
   {{- $href = $raw -}}
   {{- if not $scheme -}}
     {{- if and .page (in (slice "link" "web") $kind) -}}
-      {{- $markdownBody := and (eq $kind "link") (eq (.page.Store.Get "tdOutputFormat") "markdown") -}}
+      {{- $markdownBody := and (eq $kind "link") (eq (partial "content/markup-format.html" .page) "markdown") -}}
       {{- $link := partial "content/configured-link.html" (dict "page" .page "value" $raw "root" .root "quiet" $markdownBody "where" .where "shown" .shown "position" $position) -}}
       {{- $href = $link.href -}}
       {{- if $markdownBody -}}

@@ -5,7 +5,7 @@
 
 {{- $found := partialCached "featured-image-resolve.html" . .Site.BaseURL .Language.Lang .RelPermalink }}
 {{- with $found.resource }}
-{{- $imgs = $imgs | append (dict "Image" . "RelPermalink" .RelPermalink "Permalink" .Permalink) }}
+{{- $imgs = $imgs | append (dict "Image" . "RelPermalink" $found.media.src "Permalink" $found.media.permalink) }}
 {{- else }}
 {{- if $found.href }}
 {{- $imgs = $imgs | append (dict "RelPermalink" $found.href "Permalink" $found.permalink) }}
@@ -24,8 +24,14 @@
   {{- if $validated.external }}
     {{- $imgs = $imgs | append (dict "RelPermalink" $validated.href "Permalink" $validated.raw) }}
   {{- else }}
-    {{- with or ($resources.GetMatch $validated.raw) (resources.GetMatch $validated.raw) -}}
-      {{- $imgs = $imgs | append (dict "Image" . "RelPermalink" .RelPermalink "Permalink" .Permalink) }}
+    {{- $suffix := "" -}}
+    {{- if strings.ContainsAny $validated.raw "?#" -}}
+      {{- $parsed := urls.Parse $validated.raw -}}
+      {{- with $parsed.RawQuery }}{{ $suffix = printf "?%s" . }}{{ end -}}
+      {{- with $parsed.EscapedFragment }}{{ $suffix = printf "%s#%s" $suffix . }}{{ end -}}
+    {{- end -}}
+    {{- with or ($resources.GetMatch $validated.path) (resources.GetMatch $validated.path) -}}
+      {{- $imgs = $imgs | append (dict "Image" . "RelPermalink" (print .RelPermalink $suffix) "Permalink" (print .Permalink $suffix)) }}
     {{- else }}
       {{- $imgs = $imgs | append (dict "RelPermalink" $validated.href "Permalink" (strings.TrimPrefix "/" $validated.raw | absURL)) }}
     {{- end }}

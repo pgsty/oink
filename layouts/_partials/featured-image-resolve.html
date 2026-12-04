@@ -2,6 +2,7 @@
 {{- $path := "" -}}
 {{- $href := "" -}}
 {{- $permalink := "" -}}
+{{- $suffix := "" -}}
 {{- $images := .Resources.ByType "image" -}}
 
 {{- $own := partial "images-param.html" .Params.images -}}
@@ -31,7 +32,14 @@
       {{- $href = $validated.href -}}
       {{- $permalink = $validated.raw -}}
     {{- else -}}
-      {{- with or ($images.GetMatch $validated.raw) (resources.GetMatch $validated.raw) -}}
+      {{- /* As in content images, a local resource keeps the authored query
+             and fragment on every URL derived from it. */ -}}
+      {{- if strings.ContainsAny $validated.raw "?#" -}}
+        {{- $parsed := urls.Parse $validated.raw -}}
+        {{- with $parsed.RawQuery }}{{ $suffix = printf "?%s" . }}{{ end -}}
+        {{- with $parsed.EscapedFragment }}{{ $suffix = printf "%s#%s" $suffix . }}{{ end -}}
+      {{- end -}}
+      {{- with or ($images.GetMatch $validated.path) (resources.GetMatch $validated.path) -}}
         {{- $resource = . -}}
       {{- else -}}
         {{- $href = $validated.href -}}
@@ -44,5 +52,6 @@
 {{- /* The ranking above decides WHICH source represents the page; the shared
      media-result contract answers everything after that, in the same shape
      the content and Landing resolvers use. */ -}}
-{{- return (dict "resource" $resource "href" $href "permalink" $permalink
-    "media" (partial "_funcs/media-result.html" (dict "resource" $resource "href" $href "permalink" $permalink))) -}}
+{{- if not $resource }}{{ $suffix = "" }}{{ end -}}
+{{- return (dict "resource" $resource "href" $href "permalink" $permalink "suffix" $suffix
+    "media" (partial "_funcs/media-result.html" (dict "resource" $resource "href" $href "permalink" $permalink "suffix" $suffix))) -}}

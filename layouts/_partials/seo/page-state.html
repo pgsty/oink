@@ -29,7 +29,7 @@
         "code" $tag
         "locale" (replace $tag "-" "_")
         "permalink" .html.Permalink
-        "sitemapDisable" (.page.Sitemap.Disable | default false)
+        "page" .page
       ) -}}
     {{- end -}}
   {{- end -}}

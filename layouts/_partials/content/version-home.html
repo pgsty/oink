@@ -4,9 +4,7 @@
 {{- if eq (printf "%T" $value) "string" }}{{ $target = .Site.GetPage $value }}{{ end -}}
 {{- with and $target (not $target.IsHome) (partial "content/published-html.html" $target) -}}
   {{- $html := . -}}
-  {{- $policy := partialCached "seo/page-indexable.html" $ $.Site.BaseURL $.Site.Version.Name $.Site.Role.Name $.Language.Lang $.RelPermalink $.Path -}}
-  {{- $roles := partialCached "content/role-index.html" $.Site $.Site.BaseURL $.Language.Lang -}}
-  {{- partial "content/redirect-document.html" (dict "page" $ "target" $html "href" $html.RelPermalink "title" $target.LinkTitle "noindex" (or (not (index $roles.byName $.Site.Role.Name).index) $policy.noindex)) -}}
+  {{- partial "content/redirect-document.html" (dict "page" $ "target" $html "href" $html.RelPermalink "title" $target.LinkTitle "noindex" true) -}}
 {{- else -}}
   {{- warnf "params.version_home %q must name an HTML page other than the home in %s/%s; rendering the home page" $value .Site.Version.Name .Language.Lang -}}
 {{- end -}}

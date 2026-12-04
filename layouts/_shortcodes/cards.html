@@ -7,7 +7,7 @@
     {{- warnf "shortcode cards: variant must be list at %s; using the default grid" .Position -}}
   {{- end -}}
 {{- end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
 {{ .Inner }}
 {{- else -}}

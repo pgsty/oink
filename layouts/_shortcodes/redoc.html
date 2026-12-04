@@ -20,7 +20,7 @@
 {{- if not $validated.external -}}
   {{- $url = urls.JoinPath .Page.Site.BaseURL (strings.TrimPrefix "/" $validated.raw) -}}
 {{- end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
 [{{ partial "content/markdown-escape.html" (T "ui_openapi_spec") }}]({{ partial "content/markdown-url.html" $url }})
 {{- else if eq $format "rss" -}}

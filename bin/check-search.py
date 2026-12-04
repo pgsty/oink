@@ -347,8 +347,12 @@ def validate_overrides_and_defer(workspace: Path) -> None:
         '<dIv>甲😀</diV><!-- gap --><DIV><span id="block" data-td-search-entry="Block">乙</span></DIV>',
         encoding="utf-8",
     )
+    (tight_sc.parent / "scope-probe.html").write_text(
+        '{{ if eq hugo.Context.MarkupScope "td-search-html" }}'
+        '<span data-search-caller="{{ .Page.Store.Get "tdOutputFormat" }}">scope-{{ .Page.Store.Get "tdOutputFormat" }}</span>'
+        '{{ end }}', encoding="utf-8")
     (meta_site / "content/docs/bypass.md").write_text(
-        '---\ntitle: "Bypass Page"\nlayout: bypass\noutputs: [HTML, Print, Markdown]\n---\n\n## Direct Heading\n\nbypass_needle_token\n\n{{< tight-heading >}}\n'
+        '---\ntitle: "Bypass Page"\nlayout: bypass\noutputs: [HTML, Print, Markdown]\n---\n\n## Direct Heading\n\nbypass_needle_token\n\n{{< scope-probe >}} {{< tight-heading >}}\n'
         '{{< fields >}}\n{{< field name="work_mem" id="work-mem" >}}\nMemory.\n{{< /field >}}\n{{< /fields >}}\n',
         encoding="utf-8",
     )
@@ -371,6 +375,7 @@ def validate_overrides_and_defer(workspace: Path) -> None:
     print_entry = by_suffix(json.loads((meta_output / "search-from-print.json").read_bytes()), "/docs/bypass/")
     print_ids = [entry["id"] for entry in print_entry["sections"]]
     require("work-mem" in print_ids, f"search from Print lost the HTML field anchor: {print_ids}")
+    require("scope-print" in print_entry["body"], "indexing from Print overwrote the caller’s page format")
     require("Restored print" in (meta_output / "en/_print/docs/bypass/index.html").read_text(),
             "search from Print leaked its HTML flag")
 

@@ -36,7 +36,7 @@
     {{- $src = strings.TrimPrefix "/" $validated.raw | relURL -}}
   {{- end -}}
 {{- end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
 [{{ partial "content/markdown-escape.html" (printf "%v" $title) }}]({{ partial "content/markdown-url.html" $src }})
 {{- else if eq $format "rss" -}}

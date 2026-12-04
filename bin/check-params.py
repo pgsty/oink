@@ -120,6 +120,7 @@ PAGE_OVERRIDES = {
     "theme_color": "ui.theme_color",
     "theme_color_dark": "ui.theme_color_dark",
     "noindex": "ui.noindex",
+    "version_link": "ui.version_link",
 }
 
 # Old page keys that must never be read again.
@@ -332,12 +333,14 @@ INVALID_SITE_CASES = [
     ("repo:\n  url: https://gitlab.com/acme/docs\n  urls:\n    edit: '/relative/{path}'", "params.repo.urls.edit must be an http:// or https:// URL with a hostname"),
     ("github_repo: 'javascript:alert(1)'", 'unsupported URL scheme "javascript"'),
     ("github_repo: [a]", "params.github_repo must be a string"),
-    ("ui:\n  noindex: definitely", "params.ui.noindex must be true or false"),
+    ("ui:\n  noindex: definitely", "noindex must be true or false"),
+    ("ui:\n  version_link: definitely", "params.ui.version_link must be true or false"),
 ]
 
 INVALID_PAGE_CASES = [
     ("comments: definitely", "front matter comments must be a boolean"),
-    ("noindex: definitely", "params.ui.noindex must be true or false"),
+    ("noindex: definitely", "noindex must be true or false"),
+    ("version_link: definitely", "params.ui.version_link must be true or false"),
     ("share: [wechat]", 'invalid params.ui.share entry "wechat"'),
     # A CSS-injection attempt is dropped whole, never repaired.
     ("theme_color: 'red;}body{background:red'", "is not a #rgb or #rrggbb hex color"),

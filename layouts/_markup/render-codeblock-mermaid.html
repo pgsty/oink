@@ -16,7 +16,7 @@
      `infographic` on the static branch and shows the source instead. */ -}}
 {{- $page := .Page -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "position" .Position "kind" "mermaid") -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $source := strings.TrimSpace .Inner -}}
 {{- if not $source }}{{ warnf "mermaid: the fence requires diagram source at %s; rendering nothing" .Position }}{{ end -}}
 {{- if or (not $source) (in (slice "markdown" "rss" "print") $format) -}}

@@ -10,6 +10,11 @@
   {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- $local = not (and $archives.pattern (findRE $archives.pattern $destination 1)) -}}
 {{- end -}}
+{{- /* A leading version, language or role (/v1/both/) names that dimension even
+       when this site has a source page at the same logical path. */ -}}
+{{- if and $local (hasPrefix $destination "/") (partial "content/dimension-path.html" (dict "site" $site "path" $destination "withBase" true)) -}}
+  {{- $local = false -}}
+{{- end -}}
 {{- if $local -}}
   {{- with $page.GetPage $destination -}}
     {{- $localHref = .RelPermalink -}}

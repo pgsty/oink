@@ -1,0 +1,16 @@
+{{- /* A language may disable its sitemap while still publishing HTML translations. */ -}}
+{{- $map := .GetPage "/_sitemap" -}}
+{{- if not (and $map (eq $map.Site.Home .Home) ($map.OutputFormats.Get "sitemap")
+      (partial "content/renders-page.html" $map) (not (partial "seo/page-indexable.html" $map).hardBlock)) -}}
+  {{- return (dict "pages" slice "urls" dict) -}}
+{{- end -}}
+{{- $pages := partial "content/with-local-terms.html" $map -}}
+{{- $pages = where (where $pages "Site.Home" .Home) "Sitemap.Disable" "ne" true -}}
+{{- $outputs := newScratch -}}
+{{- range $page := $pages -}}
+  {{- if not (partial "content/renders-page.html" $page) }}{{ continue }}{{ end -}}
+  {{- with or ($page.OutputFormats.Get "html") ($page.OutputFormats.Get "markdown") -}}
+    {{- $outputs.Set $page.Path .Permalink -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "pages" $pages "urls" $outputs.Values) -}}

@@ -16,8 +16,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   - Native non-default versions consolidate `<link rel="canonical">` to the
     same-role, same-language, same-origin indexable HTML counterpart in
     `role.defaultVersion` (falling back to the newest intermediate indexable
-    version when removed from the default release, or keeping self-canonical
-    when no newer release carries the page — never falling back to home), and
+    version when the default counterpart is absent or ineligible, or keeping
+    its own URL when no newer eligible counterpart exists), and
     omit non-self-canonical pages from `sitemap.xml` and `hreflang`.
   - `params.ui.noindex` (and front matter / `cascade` `noindex`) emits
     `noindex, follow` in production HTML, preserves self-canonical URLs, and
@@ -27,7 +27,19 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
     `hreflang="x-default"` in both `<head>` and `sitemap.xml`, preferring the
     role's default language (including `/en/…` under
     `defaultContentLanguageInSubdir: true`) or the first available translation
-    in Hugo language order.
+    in Hugo language order. Each XML alternate must have its own sitemap row.
+    Sites with Markdown and no interactive HTML can advertise the Markdown URL.
+    Sitemap discovery uses the published role, version and language maps and
+    respects custom filenames, disabled maps and language-specific hosts.
+  - Non-production sitemaps are empty. Older-home redirects and Print emit
+    `noindex, nofollow`. Print points to its edition’s interactive HTML when
+    available, or to itself. Blog archive page 1 follows the edition canonical
+    policy. Later pages keep their own URL and omit hreflang. Open Graph and
+    JSON-LD identify the actual page even on paginated archives.
+  - HTML, social cards and JSON-LD share the first nonblank description from
+    explicit plain text, a summary with markup removed, or the site description.
+    Author bylines accept names, objects with a string `name`, and lists mixing
+    the two. Invalid entries produce a warning and the other authors still render.
   - `layouts/_partials/schema.html` replaces legacy `itemscope`/`itemprop`
     microdata with a single `<script type="application/ld+json">` `@graph`
     (`WebSite`, `TechArticle`, `BlogPosting`, `ProfilePage`, `CollectionPage`,
@@ -150,12 +162,14 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   gallery. Landing layout names follow Hugo's case-insensitive lookup. A
   standalone Print layout calling `head-css.html` omits Expo and Duo View.
   Landing content links retain their printed underline, and site-owned Landing
-  shells keep their print link styling. A Duo View translation with a stable-only
-  menu inherits the host's palette.
+  shells keep their print link styling. Site rules can still override Landing
+  heading links at equal specificity. A site-wide `.lead` rule preserves the
+  Expo introduction's width. Open Duo View panes follow the host's preset
+  when a reader changes it in another tab.
   All 52 Bootstrap layers stay in core. Site-owned shells continue to request
   `chrome`, `landing`, `search` and `compare` by name. On Hugo 0.171.0 a
-  default Paper reading page with Duo View off loads 528,859 B of theme CSS
-  (78,969 B gzip), down from 655,253 B (99,583 B gzip), with the same request count.
+  default Paper reading page with Duo View off loads 528,835 B of theme CSS
+  (78,964 B gzip), down from 655,253 B (99,583 B gzip), with the same request count.
 
 - Per-page Markdown and section `llms-full.txt` reuse the rendered document
   within the same site, language, version and role.
@@ -169,6 +183,16 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   fully visible, and editable images keep their original links.
 
 ### Fixed
+
+- Explicit audience-space links open the article published at the requested
+  address, including under a deployment subpath. Static directory indexes and
+  enabled Hugo aliases satisfy body links in strict builds. Markdown and
+  LLMS exports resolve source filenames with nested parentheses to their slugs.
+- A local-search index requested by a Print layout reads HTML field anchors
+  while the page and its enclosing section continue to render as Print.
+- Landing pages and sections recognize the layout name regardless of case
+  in structured data, the compact navbar and local search. A non-home Landing
+  page of type `docs` honors `landing_search: false`.
 
 - Language and version menus return to the corresponding home when a peer
   publishes only Markdown or uses `build.render: link`. Only published HTML

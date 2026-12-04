@@ -38,7 +38,7 @@
     "page" .Page "name" .Name "parameter" "link" "position" .Position "value" (.Get "link")
   ) -}}
 {{- end -}}
-{{- $outputFormat := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $outputFormat := partial "content/markup-format.html" .Page -}}
 {{- if not $badgeText -}}
 {{- else if eq $outputFormat "markdown" -}}
   {{- $markdownText := partial "content/markdown-escape.html" $badgeText -}}

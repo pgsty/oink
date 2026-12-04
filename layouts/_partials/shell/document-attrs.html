@@ -11,5 +11,13 @@
     (partial "language-tag.html" $page)
     (partial "typography-preset.html" $page.Site)
     $preset.preset $preset.preset -}}
+{{- /* Identify native counterparts across custom slugs. Rank 0 is the role's
+       default edition. The HTML URL distinguishes the page from Print and pagination. */ -}}
+{{- with (partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name).pagePrefix -}}
+  {{- $key := print . $page.Path -}}
+  {{- $html := "" -}}
+  {{- with $page.OutputFormats.Get "html" }}{{ $html = .RelPermalink }}{{ end -}}
+  {{- $attrs = printf `%s data-td-version-page="%s" data-td-version-html="%s"` $attrs (htmlEscape $key) (htmlEscape $html) -}}
+{{- end -}}
 {{- if and $themeInit $darkMode.enable }}{{ $attrs = printf "%s data-td-theme-init" $attrs }}{{ end -}}
 {{- return ($attrs | safeHTMLAttr) -}}

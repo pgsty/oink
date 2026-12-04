@@ -1,0 +1,5 @@
+{{- /* A later blog index page shares the section's Permalink. */ -}}
+{{- if and (eq (lower (.Store.Get "tdOutputFormat" | default "html")) "html") (.Store.Get "tdBlogPaginated") -}}
+  {{- return (.Paginator.URL | absURL) -}}
+{{- end -}}
+{{- return .Permalink -}}

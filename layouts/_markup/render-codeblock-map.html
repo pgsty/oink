@@ -6,7 +6,7 @@
        Nothing is fetched at build time; tiles load in the reader's browser
        only on sites that configured a tile service. */ -}}
 {{- $page := .PageInner | default .Page -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $position := .Position -}}
 {{- $policy := partial "content/attributes.html" (dict
   "attributes" .Attributes "allowed" (slice "id" "caption" "route" "zoom" "height" "tab" "group" "value")

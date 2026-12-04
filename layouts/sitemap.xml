@@ -1,16 +1,13 @@
-{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
-{{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
-{{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  {{- if and $roleDesc.index (not $emptySite) (ne .Site.Language.Lang "xx") -}}
-  {{- range where (partial "content/with-local-terms.html" .) "Sitemap.Disable" "ne" true }}
-    {{- if not (and (eq .Site.Home $.Site.Home) .Permalink (partial "content/renders-page.html" .)) }}{{ continue }}{{ end }}
+  {{- $inventory := partialCached "seo/sitemap-pages.html" .Site .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang -}}
+  {{- range $inventory.pages }}
+    {{- $url := index $inventory.urls .Path }}
+    {{- if not $url }}{{ continue }}{{ end }}
     {{- $seo := partialCached "seo/page-state.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang .RelPermalink .Path }}
     {{- if not (and $seo.indexable $seo.canonicalSelf) }}{{ continue }}{{ end }}
-    {{- $html := .OutputFormats.Get "html" }}
     <url>
-      <loc>{{ (or $html .).Permalink }}</loc>
+      <loc>{{ $url }}</loc>
       {{- if not .Lastmod.IsZero }}
       <lastmod>{{ .Lastmod.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
       {{- end }}
@@ -20,7 +17,12 @@
       {{- if ge .Sitemap.Priority 0.0 }}
       <priority>{{ .Sitemap.Priority }}</priority>
       {{- end }}
-      {{- $alts := where $seo.alternates "sitemapDisable" false }}
+      {{- $alts := slice }}
+      {{- range $seo.alternates }}
+        {{- $site := .page.Site }}
+        {{- $other := partialCached "seo/sitemap-pages.html" $site $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang }}
+        {{- if index $other.urls .page.Path }}{{ $alts = $alts | append . }}{{ end }}
+      {{- end }}
       {{- if gt (len $alts) 1 }}
         {{- range $alts }}
       <xhtml:link rel="alternate" hreflang="{{ .code }}" href="{{ .permalink }}"/>
@@ -33,6 +35,5 @@
       <xhtml:link rel="alternate" hreflang="x-default" href="{{ $xDefault }}"/>
       {{- end }}
     </url>
-  {{- end }}
   {{- end }}
 </urlset>

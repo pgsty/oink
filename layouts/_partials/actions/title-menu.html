@@ -106,6 +106,12 @@
       <i class="{{ $byID.copy_markdown.icon }}" aria-hidden="true"></i><span>{{ T "ui_copy_markdown" }}</span>
     </button></li>
     {{- end }}
+    {{- with index $byID "copy_version_link" }}
+    <li><button type="button" class="td-page-actions__item" data-td-action="copy_version_link" data-td-url="{{ .url }}"
+      data-td-t-copied="{{ T "ui_copy_link_success" }}" data-td-t-copy-error="{{ T "ui_copy_link_error" }}">
+      <i class="{{ .icon }}" aria-hidden="true"></i><span data-td-page-copy-label>{{ .title }}</span>
+    </button></li>
+    {{- end }}
     {{- if $assistantLinks }}
     <li><a class="td-page-actions__item" data-td-action="open_chatgpt" data-td-page-open-in="chatgpt"
       href="{{ $byID.open_chatgpt.url | safeURL }}" target="_blank" rel="noopener noreferrer">

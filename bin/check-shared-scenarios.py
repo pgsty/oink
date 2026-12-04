@@ -147,7 +147,7 @@ def check_example(public: Path) -> list[str]:
     if robots.exists():
         source = robots.read_text(encoding="utf-8")
         require("User-agent: *\nAllow: /" in source, "production robots.txt is not permissive", errors)
-        require("Sitemap: https://example.org/sitemap.xml" in source, "robots.txt lost sitemap URL", errors)
+        require("Sitemap:" not in source, "robots.txt advertises a sitemap disabled by the fixture", errors)
         require("Disallow: /" not in source, "production robots.txt contains development policy", errors)
     return errors
 

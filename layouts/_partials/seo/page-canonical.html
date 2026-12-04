@@ -12,32 +12,32 @@
 {{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- if and $html $policy.indexable $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
-  {{- $selfHost := lower (urls.Parse $html.Permalink).Host -}}
-  {{- $peersByVer := dict -}}
-  {{- range $peer := $page.Rotate "version" -}}
-    {{- if or (ne $peer.Site.Role.Name $site.Role.Name) (ne $peer.Site.Language.Lang $site.Language.Lang) }}{{ continue }}{{ end -}}
+  {{- $origin := urls.Parse $html.Permalink -}}
+  {{- /* A prerelease can try the default, then stops. Older releases may try the intervening editions. */ -}}
+  {{- $seenDefault := false -}}
+  {{- $seenCurrent := false -}}
+  {{- range $version := $roleDesc.versions -}}
+    {{- if eq $version $site.Version.Name }}{{ $seenCurrent = true }}{{ end -}}
+    {{- if eq $version $roleDesc.defaultVersion -}}
+      {{- $seenDefault = true -}}
+    {{- else if not $seenDefault -}}
+      {{- continue -}}
+    {{- else if $seenCurrent -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $peerSite := index $roleDesc.siteMap (printf "%s|%s" $version $site.Language.Lang) -}}
+    {{- if not $peerSite }}{{ continue }}{{ end -}}
+    {{- $peer := $peerSite.GetPage $page.Path -}}
+    {{- if not (and $peer (eq $peer.Site.Home $peerSite.Home) (eq $peer.Path $page.Path)) }}{{ continue }}{{ end -}}
     {{- $peerHTML := partial "content/published-html.html" $peer -}}
     {{- if not $peerHTML }}{{ continue }}{{ end -}}
-    {{- if ne (lower (urls.Parse $peerHTML.Permalink).Host) $selfHost }}{{ continue }}{{ end -}}
-    {{- $peerPolicy := partialCached "seo/page-indexable.html" $peer $peer.Site.BaseURL $peer.Site.Version.Name $peer.Site.Role.Name $peer.Site.Language.Lang $peer.RelPermalink $peer.Path -}}
-    {{- if not $peerPolicy.indexable }}{{ continue }}{{ end -}}
-    {{- $peersByVer = merge $peersByVer (dict $peer.Site.Version.Name $peerHTML) -}}
-  {{- end -}}
-  {{- with index $peersByVer $roleDesc.defaultVersion -}}
-    {{- $canonical = .Permalink -}}
-    {{- $self = false -}}
-  {{- else -}}
-    {{- $reachedDefault := false -}}
-    {{- range $ver := $roleDesc.versions -}}
-      {{- if eq $ver $roleDesc.defaultVersion }}{{ $reachedDefault = true }}{{ end -}}
-      {{- if eq $ver $site.Version.Name }}{{ break }}{{ end -}}
-      {{- if $reachedDefault -}}
-        {{- with index $peersByVer $ver -}}
-          {{- $canonical = .Permalink -}}
-          {{- $self = false -}}
-          {{- break -}}
-        {{- end -}}
-      {{- end -}}
+    {{- $url := urls.Parse $peerHTML.Permalink -}}
+    {{- if or (ne $url.Scheme $origin.Scheme) (ne (lower $url.Host) (lower $origin.Host)) }}{{ continue }}{{ end -}}
+    {{- $peerPolicy := partialCached "seo/page-indexable.html" $peer $peerSite.BaseURL $version $peerSite.Role.Name $peerSite.Language.Lang $peer.RelPermalink $peer.Path -}}
+    {{- if $peerPolicy.indexable -}}
+      {{- $canonical = $peerHTML.Permalink -}}
+      {{- $self = eq $canonical $html.Permalink -}}
+      {{- break -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

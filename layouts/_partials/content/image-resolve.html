@@ -13,8 +13,14 @@
 ) -}}
 {{- $source := $validated.raw -}}
 {{- $scheme := $validated.scheme -}}
+{{- $suffix := "" -}}
+{{- if and $source (not $scheme) (strings.ContainsAny $source "?#") -}}
+  {{- $parsed := urls.Parse $source -}}
+  {{- with $parsed.RawQuery }}{{ $suffix = printf "?%s" . }}{{ end -}}
+  {{- with $parsed.EscapedFragment }}{{ $suffix = printf "%s#%s" $suffix . }}{{ end -}}
+{{- end -}}
 
-{{- $found := partial "content/resource-lookup.html" (dict "page" $page "source" $source "scheme" $scheme) -}}
+{{- $found := partial "content/resource-lookup.html" (dict "page" $page "source" $validated.path "scheme" $scheme) -}}
 {{- $kind := $found.kind -}}
 {{- $resource := $found.resource -}}
 
@@ -40,8 +46,8 @@
          processability -- comes from the shared media-result contract, the
          same shape the representative and Landing resolvers speak. */ -}}
     {{- $media := partial "_funcs/media-result.html" (dict "resource" $resource) -}}
-    {{- $src = $media.src -}}
-    {{- $fullSrc = $media.src -}}
+    {{- $src = print $media.src $suffix -}}
+    {{- $fullSrc = print $media.src $suffix -}}
     {{- $mediaType = $media.mediaType -}}
     {{- $processable = $media.processable -}}
     {{- $width = $media.width -}}
@@ -101,6 +107,7 @@
   "src" $src
   "fullSrc" $fullSrc
   "markdownSrc" (partial "content/markdown-url.html" $src)
+  "suffix" $suffix
   "source" $source
   "kind" $kind
   "mediaType" $mediaType

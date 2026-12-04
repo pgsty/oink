@@ -111,11 +111,11 @@
 </script>
 {{ end -}}
 
-{{ range .AlternativeOutputFormats -}}
+{{ range where .AlternativeOutputFormats "Rel" "ne" "canonical" -}}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
 {{ end -}}
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
-{{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" hugo.Sites.Default }}{{ end -}}
+{{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" .Site .Site.Role.Name }}{{ end -}}
 {{- if and (eq $outputFormat "html") (eq .Type "blog") .IsSection -}}
   {{- $index := partial "shell/blog-index-state.html" . -}}
   {{- with $index.pager -}}

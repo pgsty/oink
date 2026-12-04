@@ -45,7 +45,7 @@
     {{- if eq $name "width" }}{{ $width = $value }}{{ else }}{{ $height = $value }}{{ end -}}
   {{- end -}}
 {{- end -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- $label := "" -}}{{- if $num }}{{ $label = partial "book/label.html" (dict "kind" "fig" "num" $num) }}{{ end -}}
 {{- /* Resolve `src` through the same image path as Markdown images. */ -}}
 {{- $image := false -}}

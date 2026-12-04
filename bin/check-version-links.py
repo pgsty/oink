@@ -30,7 +30,7 @@ FIXTURE = ROOT / "tests/versions"
 VERSIONS = ("v4.2", "v4.1", "v3.2")
 BASE = "https://versions.example.org/"
 VOID = set("area base br col embed hr img input link meta param source track wbr".split())
-FIXTURE_MISSING = {"/nowhere/", "/v3.2/docs/vault/", "/tracker/"}
+FIXTURE_MISSING = {"/nowhere/", "/v3.2/docs/vault/", "/tracker/", "/docs/next/"}
 MACHINE_FILES = {"llms.txt", "llms-full.txt", "navigation.json", "index.xml", "book.json"}
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 MARKDOWN = {".md", ".markdown"}
@@ -48,6 +48,14 @@ class PageLinks(HTMLParser):
         self.tags = []
         self.outputs = []
         self.theme_page = False
+        self.version_page = ""
+        self.version_html = None
+        self.is_404 = False
+        self.canonicals = []
+        self.version_peers = set()
+        self.is_print = False
+        self.robots = ""
+        self.refresh = ""
         self.in_manifest = False
         self.manifest = ""
         self.manifest_line = 0
@@ -58,26 +66,41 @@ class PageLinks(HTMLParser):
             self.tags.append((tag, attrs))
         if tag == "html" and "data-td-preset" in attrs:
             self.theme_page = True
+            self.version_page = attrs.get("data-td-version-page", "")
+            if "data-td-version-html" in attrs:
+                self.version_html = attrs["data-td-version-html"] or ""
+        if tag == "meta" and attrs.get("name") == "robots":
+            self.robots = attrs.get("content", "")
         if tag == "script" and attrs.get("id") == "td-action-manifest":
             self.in_manifest = True
             self.manifest_line = self.getpos()[0]
-        menu = bool(self.stack and self.stack[-1][1]) or bool(
-            {"td-version-menu", "td-nav-version-menu", "td-role-menu", "td-nav-role-menu"}.intersection(
-                (attrs.get("class") or "").split()
-            )
-        )
+        classes = (attrs.get("class") or "").split()
+        menu = self.stack[-1][1] if self.stack else None
+        if {"td-version-menu", "td-nav-version-menu"}.intersection(classes):
+            menu = "version"
+        elif {"td-role-menu", "td-nav-role-menu"}.intersection(classes):
+            menu = "role"
+        if tag == "body":
+            self.is_print = "td-print-view" in classes
+            self.is_404 = "td-404" in classes
         if tag not in VOID:
             self.stack.append((tag, menu))
         href = attrs.get("href")
+        canonical = tag == "link" and self.theme_page and "canonical" in (attrs.get("rel") or "").split()
+        if canonical:
+            self.canonicals.append(href or "")
         if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
             match = re.search(r"\burl\s*=\s*(.+)", attrs.get("content") or "", re.I)
             href = match[1].strip(" '\"") if match else None
+            self.refresh = href
+        if href and tag == "a" and menu == "version" and "data-td-version-home" not in attrs:
+            self.version_peers.add(href)
         if href and tag in {"a", "area", "link", "meta"}:
             state = attrs.get("data-td-link")
             if tag == "link" and attrs.get("rel") == "alternate" and attrs.get("type"):
                 self.outputs.append(href)
                 state = "output"
-            elif tag == "link" and self.theme_page and attrs.get("rel") == "canonical":
+            elif canonical:
                 state = "canonical"
             elif tag == "link" and self.theme_page and attrs.get("rel") == "alternate":
                 state = "output"
@@ -162,13 +185,17 @@ def manifest_links(raw: str):
     """These destinations are constructed from Hugo pages and output formats.
     Custom commands, quick links and version choices can point at independent services."""
     data = json.loads(raw)
-    yield data.get("home", "")
+    yield data.get("home", ""), "manifest"
     for action in data.get("actions", []):
         if action.get("available"):
             if action["id"] in {"copy_link", "copy_markdown", "view_markdown", "print_section"}:
-                yield action["url"]
-            if action["id"] == "switch_language":
-                yield from (option["url"] for option in action["options"] if option.get("available"))
+                yield action["url"], "manifest"
+            elif action["id"] == "copy_version_link":
+                yield action["url"], "version_link"
+            elif action["id"] == "switch_language":
+                for option in action["options"]:
+                    if option.get("available"):
+                        yield option["url"], "manifest"
 
 
 def redirect_rules(public: Path):
@@ -297,6 +324,13 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
     deployment = unquote(origin.path).rstrip("/") + "/"
     files = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
     advertised = set()
+    page_keys = {}
+    indexable_targets = set()
+    # Best eligible published HTML for each (role, language, logical path), in Hugo order.
+    best_editions = {}
+    native_canonicals = []
+    cross_canonicals = []
+    output_pairs = set()
     shared = []
     redirects = redirect_rules(public)
 
@@ -341,6 +375,37 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
             else:
                 return False
         return False
+
+    def pinned_page(url):
+        """Follow a pinned version link through this artifact's redirect
+        rules. It must stay on the deployment's scheme, host, port and path
+        and end at a published file. Returns (file, problem)."""
+        target = urlsplit(url)
+        if target.scheme != origin.scheme or target.netloc.lower() != origin.netloc.lower():
+            return None, "leaves"
+        path = unquote(target.path)
+        seen = set()
+        while len(seen) < 20:
+            if not (path.startswith(deployment) or path == deployment.rstrip("/")):
+                return None, "leaves"
+            disk = disk_path(path)
+            if disk in files:
+                return disk, None
+            if path in seen:
+                break
+            seen.add(path)
+            for source, rule in redirects:
+                if source.endswith("/*") and path.startswith(source[:-1]):
+                    rule = rule.replace(":splat", quote(path[len(source) - 1:]))
+                elif source != path:
+                    continue
+                path = local_path(base, rule)
+                if path is None:
+                    return None, "leaves"
+                break
+            else:
+                return None, "missing"
+        return None, "missing"
 
     # An advertised page that lost its HTML file is distinguishable from
     # an unmarked root-relative service, even in a single-version build.
@@ -404,24 +469,47 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
         # apparent static file is a published alternate with a custom name.
         parsed.feed(html if selected else re.split(r"</head\s*>|<body\b", html, maxsplit=1, flags=re.I)[0])
         if parsed.theme_page:
+            expected_count = 0 if parsed.is_404 else 1
+            if selected and (len(parsed.canonicals) != expected_count or "" in parsed.canonicals):
+                errors.append(f"{source}: expected {expected_count} canonical URLs, got {parsed.canonicals}")
             advertised.add(source)
+            page_keys[source] = parsed.version_page
+            canon_path = local_path(current, parsed.canonicals[0]) if len(parsed.canonicals) == 1 else None
+            canonical = disk_path(canon_path) if canon_path else None
+            indexable = not parsed.refresh and "noindex" not in parsed.robots.lower()
+            if indexable and canonical == source:
+                indexable_targets.add(source)
+            if parsed.version_html is not None and not parsed.refresh and not parsed.is_404:
+                rank, _, group = parsed.version_page.partition("/")
+                if not re.fullmatch(r"-?\d+", rank) or not group:
+                    errors.append(f"{source}: invalid native edition key {parsed.version_page!r}")
+                    continue
+                rank = int(rank)
+                primary = disk_path(unquote(urlsplit(parsed.version_html).path)) if parsed.version_html else None
+                if indexable and source == primary and rank >= 0:
+                    if group not in best_editions or rank < best_editions[group][0]:
+                        best_editions[group] = (rank, source)
+                if selected and canonical:
+                    native_canonicals.append((source, canonical, rank, group, primary, indexable, parsed.is_print))
         for href in parsed.outputs:
             path = local_path(current, href)
             if path is not None:
-                advertised.add(disk_path(path))
+                target_disk = disk_path(path)
+                advertised.add(target_disk)
+                output_pairs.add((source, target_disk))
         if not selected:
             continue
         counts[directory] = counts.get(directory, 0) + 1
         if parsed.manifest_line:
             try:
-                for href in manifest_links(parsed.manifest):
+                for href, mstate in manifest_links(parsed.manifest):
                     if href:
-                        parsed.links.append((parsed.manifest_line, href, "manifest", False))
+                        parsed.links.append((parsed.manifest_line, href, mstate, False))
             except (AttributeError, KeyError, TypeError, ValueError) as error:
                 errors.append(f"{source}:{parsed.manifest_line}: invalid td-action-manifest: {error}")
         for line, href, state, menu in parsed.links:
             where = f"{source}:{line}:"
-            if state == "manifest":
+            if state in {"manifest", "version_link"}:
                 where += " td-action-manifest:"
             if state == "missing":
                 if urlsplit(href).path not in allowed_missing:
@@ -429,10 +517,39 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 continue
             if menu or state in {"latest", "version", "role"} or (state == "external" and urlsplit(href).netloc):
                 continue
-            owned = state in {"canonical", "output", "manifest"}
+            if state == "version_link":
+                # A pinned link is the page itself in its edition: it must reach
+                # this very page, never another host, prefix or page. Print
+                # pins the interactive page its canonical names.
+                served, problem = pinned_page(urljoin(current, href))
+                page = source
+                if parsed.is_print and len(parsed.canonicals) == 1:
+                    canonical_path = local_path(current, parsed.canonicals[0])
+                    page = (disk_path(canonical_path) if canonical_path else None) or source
+                if problem == "missing":
+                    errors.append(f"{where} missing local page {href}")
+                elif problem:
+                    errors.append(f"{where} version link {href} leaves {base}")
+                elif served != page:
+                    errors.append(f"{where} version link {href} opens {served}, not {page}")
+                continue
+            owned = state in {"canonical", "output", "manifest", "version_link"}
             # The default site can publish no marker for an explicitly
             # host-qualified URL, including a service under its deployment.
             path = local_path(current, href)
+            if state == "canonical":
+                if parsed.refresh:
+                    if urljoin(current, href) != urljoin(current, parsed.refresh):
+                        errors.append(f"{where} canonical {href} disagrees with redirect {parsed.refresh}")
+                    # The refresh link itself is checked below as a destination.
+                    continue
+                target = urlsplit(href)
+                if target.scheme not in {"http", "https"} or not target.netloc or target.query or target.fragment:
+                    errors.append(f"{where} expected an absolute canonical URL without query or fragment: {href}")
+                    continue
+                if path is None or target.scheme != origin.scheme or disk_path(path) is None:
+                    errors.append(f"{where} canonical {href} leaves {base}")
+                    continue
             if path is None:
                 continue
             if archives and not version and not owned and any(
@@ -452,31 +569,78 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
             page = not suffix or suffix in HTML or (disk or "").endswith("/index.html")
             if disk is not None:
                 if state == "file" or markdown or machine:
-                    if path.removeprefix(deployment) not in files:
+                    file_target = disk if state == "file" and not suffix else path.removeprefix(deployment)
+                    if file_target not in files:
                         kind = "Markdown file" if markdown else "machine output" if machine else "file"
                         errors.append(f"{where} missing {kind} {href}")
                         continue
                 elif disk not in files and (owned or (inside and page and (version or disk in advertised))):
-                    if not owned and hosted_alias(path):
+                    if (not owned or state == "version_link") and hosted_alias(path):
                         continue
                     errors.append(f"{where} missing local page {href}")
                     continue
+            if state == "canonical" and disk != source:
+                if parsed.version_html is not None:
+                    continue
+                peers = {local_path(current, link) for link in parsed.version_peers}
+                cross_canonicals.append((source, disk, parsed.version_page, path in peers,
+                                         parsed.is_print, "noindex" in parsed.robots.lower(),
+                                         f"{where} invalid version canonical {href}"))
+                continue
             if inside:
                 continue
-            if state == "canonical":
-                role_prefix = version.split("/", 1)[0] + "/" if "/" in version else ""
-                if disk in files and disk.startswith(role_prefix):
-                    continue
             if not version and not owned:
                 continue
             leak = f"{where} {href} leaves {prefix}"
-            if disk in files and path[len(deployment):] == disk and not owned and not machine and (
-                    state == "file" or ((markdown or suffix in HTML) and item.stem != "index")):
+            if disk in files and not owned and not machine and (
+                    state == "file" or (path[len(deployment):] == disk and (markdown or suffix in HTML)
+                                        and item.stem != "index")):
                 shared.append((disk, leak))
             elif owned or machine or markdown or page:
                 errors.append(leak)
             elif disk in files:
                 shared.append((disk, leak))
+
+    for source, canonical, rank, group, primary, indexable, is_print in native_canonicals:
+        expected = source
+        if is_print:
+            expected = primary or source
+        elif source == primary and indexable:
+            best = best_editions.get(group)
+            if best and (rank >= 0 or best[0] == 0):
+                expected = best[1]
+        elif (primary, source) in output_pairs:
+            # A custom alternate HTML format is outside the interactive page contract.
+            continue
+        if canonical != expected:
+            errors.append(f"{source}: invalid version canonical {canonical}, expected {expected}")
+
+    # Older artifacts identify a peer by the version menu or an edition-relative
+    # route. Strip only a discovered edition, preserving the role and language.
+    all_editions = set(edition_dirs(public, None, sitemap_dirs)) if versions else directories
+    def unversioned_route(filename):
+        parts = filename.split("/")
+        edition = next((p for p in ("/".join(parts[:2]), parts[0]) if p in all_editions), "")
+        if not edition:
+            return filename
+        role = edition.rpartition("/")[0]
+        return (role + "/" if role else "") + filename.removeprefix(edition + "/")
+
+    for source, target, key, menu_peer, is_print, noindex, message in cross_canonicals:
+        target_key = page_keys.get(target)
+        if is_print:
+            # Redirect stubs have no alternate output links, but a native
+            # edition's Print and HTML share the entire page key.
+            valid = (target, source) in output_pairs or (key and key == target_key)
+        else:
+            if key or target_key:
+                counterpart = (key and target_key and key != target_key
+                               and key.partition("/")[2] == target_key.partition("/")[2])
+            else:
+                counterpart = menu_peer or unversioned_route(source) == unversioned_route(target)
+            valid = not noindex and target in indexable_targets and counterpart
+        if not valid:
+            errors.append(message)
 
     errors.extend(message for disk, message in shared if disk in advertised)
     errors.extend(scan_exports(public, files, lambda f: not versions or scope(f), scope, local_path, disk_path, base))
@@ -589,6 +753,35 @@ def check_scanner(temp: Path) -> None:
     expect(None, 11, archive + role + [f"v1/escape.html:1: {root}v2/en/docs/feed.xml leaves {prefix}",
                                        "v2/en/index.html:6: unresolved site link dead/"])
 
+    public = temp / "scanner-canonicals"
+    def page(route, target, key="", extra="", robots="index, follow"):
+        marker = f' data-td-version-page="{key}"' if key else ""
+        write(route + "index.html", f'<html data-td-preset="paper"{marker}><head>'
+              f'<link rel="canonical" href="{base}{target}"><meta name="robots" content="{robots}">'
+              f'</head><body>{extra}</body></html>')
+
+    page("edition-guide/", "edition-guide/", "v3/public/en/docs/guide")
+    page("v2/old-slug/", "edition-guide/", "v2/public/en/docs/guide")
+    page("private/v1/fr/unrelated/", "private/v1/fr/unrelated/", "v1/private/fr/docs/unrelated")
+    page("v2/en/guide/", "private/v1/fr/unrelated/")  # previous artifacts have no identity marker
+    page("wrong-default/", "edition-guide/", "v3/public/en/docs/other")  # both routes at the root
+    page("hidden/", "hidden/", "v3/public/en/docs/guide", robots="noindex, follow")
+    page("v2/to-hidden/", "hidden/", "v2/public/en/docs/guide")
+    page("legacy-slug/", "legacy-slug/")
+    page("v2/legacy/", "legacy-slug/", extra=f'<nav class="td-version-menu"><a href="{base}legacy-slug/">v3</a></nav>')
+    page("v2/home-fallback/", "legacy-slug/", extra=f'<nav class="td-version-menu"><a data-td-version-home href="{base}legacy-slug/">v3</a></nav>')
+    page("spec/topics/", "topics/")
+    page("topics/", "topics/")
+    _, selected_issues = scan(public, ["spec"], base)
+    if len(selected_issues) != 1 or "invalid version canonical" not in selected_issues[0]:
+        raise ValueError(f"a selected role was mistaken for a version: {selected_issues}")
+    write("404.html", f'<html data-td-preset><link rel="canonical" href="{base}404.html"><body class="td-404">')
+    write("guide404.html", '<html data-td-preset><link rel="canonical" href="">')
+    _, issues = scan(public, None, base)
+    bad = {"404.html", "guide404.html", "spec/topics/index.html", "v2/en/guide/index.html", "wrong-default/index.html", "v2/to-hidden/index.html", "v2/home-fallback/index.html"}
+    if len(issues) != len(bad) or {i.split(":")[0] for i in issues} != bad:
+        raise ValueError(f"version canonical scanner: unexpected diagnostics {issues}")
+
 
 def check_scanner_exports(temp: Path) -> None:
     public = temp / "scanner-exports"
@@ -678,10 +871,10 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
             # Published routes that are not page paths, and Markdown that
             # only a list-aware reading tells apart from indented code.
             "alias": zh + "/docs/setup/", "print": zh + "/_print/docs/",
-            # An alias keeps its address in the site that publishes it. The
-            # version's own alias comes before a page of the default version.
+            # An alias keeps its address in the site that publishes it. An
+            # unshared manual chapter absent from an older edition stays missing.
             "alias-version": deployment + "/v3.2/zh/docs/setup/", "alias-latest": latest + "/docs/safe/",
-            "alias-over-latest": (zh if version == "v3.2" else latest) + "/docs/next/",
+            "alias-over-latest": ("/docs/next/" if version == "v4.1" else zh + "/docs/next/"),
             "url-relative": zh + "/docs/install/", "markdown-output": zh + "/docs/install/index.md",
             "markdown-english": en + "/docs/install/index.md",
             "markdown-version": deployment + "/v3.2/zh/docs/install/index.md",
@@ -692,9 +885,8 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         for label, url in expected.items():
             anchor = re.search(r'<a href="([^"]*)"([^>]*)>' + label + r'</a>', source)
             expect(anchor and anchor[1] == url, f"{folder} HTML {label}: expected {url}")
-            marker = ("missing" if label in {"missing", "explicit-miss"} else
+            marker = ("missing" if label in {"missing", "explicit-miss"} or (label == "alias-over-latest" and version == "v4.1") else
                       "latest" if label in {"fallback", "alias-latest"} and root else
-                      "latest" if label == "alias-over-latest" and version == "v4.1" else
                       "version" if label in {"other", "both", "reversed", "markdown-version", "alias-version"}
                       and version != "v3.2" else "")
             expect((re.findall(r'data-td-link="([^"]*)"', anchor[2]) == ([marker] if marker else [])),
@@ -881,10 +1073,10 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
     expect(langs[1]["url"] == deployment + "/v4.1/zh/", "missing translation left its version")
 
 
-def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False) -> str:
+def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False, environment="production") -> str:
     result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                                "--destination", str(site / "public"), "--cacheDir", str(temp / "cache"),
-                               "--noBuildLock"], capture_output=True, text=True)
+                               "--noBuildLock", "--environment", environment], capture_output=True, text=True)
     log = result.stdout + result.stderr
     if bool(result.returncode) != expect_error:
         raise ValueError(f"{site.name}: unexpected Hugo exit {result.returncode}\n{log}")
@@ -961,10 +1153,19 @@ def check_plain(temp: Path, hugo: str) -> None:
     docs.mkdir(parents=True)
     (site / "hugo.yaml").write_text(
         "baseURL: https://plain.example.org/\ntheme: oink\n"
-        "outputs: {section: [HTML, markdown, print], page: [HTML, markdown]}\n"
+        "outputs: {section: [HTML, markdown, print, LLMSFULL], page: [HTML, markdown]}\n"
         "params:\n  footer_center_info: '[Center](/no-center/)'\n"
         "  ui:\n    command_palette:\n      commands: [{id: bare, title: Bare, url: docs/index.md}]\n")
     (docs / "_index.md").write_text("---\ntitle: Docs\n---\n")
+    nested = "a(b(c(d))).md"
+    deeper = "文(a()(b(c(d(e))))).md"
+    for filename, slug in ((nested, "nested-target"), (deeper, "deep-target")):
+        (docs / filename).write_text(f"---\ntitle: Destination\nslug: {slug}\n---\n")
+    (docs / "parentheses.md").write_text(
+        "---\ntitle: Parentheses\n---\n"
+        f"[three]({nested})[deeper]({deeper}) [escaped](a\\(b\\(c\\(d\\)\\)\\).md)\n\n"
+        f'[defined][ref]\n\n[ref]: {nested} "title"\n\n`[code]({nested})`\n\n'
+        f"```md\n[fenced]({nested})\n```\n")
     (docs / "guide.md").write_text("---\ntitle: Guide\naliases: [/docs/old-guide/]\n---\n")
     # The alias of one page and the slug of another claim the same address,
     # and a slug moves a page away from the address its file name suggests.
@@ -999,6 +1200,18 @@ def check_plain(temp: Path, hugo: str) -> None:
     for address, title in (("docs/landing", "Owner"), ("docs/path", "Destination")):
         if f"<title>{title}" not in (site / "public" / address / "index.html").read_text(encoding="utf-8"):
             raise ValueError(f"plain site: {address} should publish {title}")
+    html = (site / "public/docs/parentheses/index.html").read_text()
+    for label, slug in (("three", "nested-target"), ("deeper", "deep-target"),
+                        ("escaped", "nested-target"), ("defined", "nested-target")):
+        if not re.search(rf'<a href="/docs/{slug}/"(?: title="title")?>{label}</a>', html):
+            raise ValueError(f"parentheses: HTML target for {label}")
+    for output in ("docs/parentheses/index.md", "docs/llms-full.txt"):
+        exported = (site / "public" / output).read_text()
+        for expected in ("[three](/docs/nested-target/)[deeper](/docs/deep-target/)",
+                         "[escaped](/docs/nested-target/)", '[ref]: /docs/nested-target/ "title"',
+                         f"`[code]({nested})`", f"```md\n[fenced]({nested})\n```"):
+            if expected not in exported:
+                raise ValueError(f"{output}: expected {expected}")
     commands = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["commands"]
     if [command["url"] for command in commands] != ["/docs/"]:
         raise ValueError(f"plain site: a configured path without a leading slash is a page: {commands}")
@@ -1008,6 +1221,59 @@ def check_plain(temp: Path, hugo: str) -> None:
     _, errors = scan(site / "public", None, "https://plain.example.org/")
     if not any("docs/links/index.html" in e and "unresolved site link /docs/nope/" in e for e in errors):
         raise ValueError("plain site: the published HTML must identify the missing body link")
+
+
+def check_static_directories(temp: Path, hugo: str) -> None:
+    for aliases in (True, False):
+        site = temp / f"static-aliases-{aliases}"
+        docs = site / "content/docs"
+        docs.mkdir(parents=True)
+        (site / "hugo.yaml").write_text(f"""baseURL: https://example.org/sub/
+theme: oink
+disableAliases: {str(not aliases).lower()}
+params: {{links: {{missing: error}}}}
+outputs: {{page: [HTML, markdown]}}
+module:
+  mounts:
+    - {{source: static, target: static}}
+    - {{source: downloads, target: static/mounted}}
+""")
+        for file in ("static/tools/index.html", "downloads/extra/index.html", "downloads/empty/other.txt"):
+            path = site / file
+            path.parent.mkdir(parents=True)
+            path.write_text("Static fixture")
+        (docs / "guide.md").write_text("---\ntitle: Guide\naliases: [/retired/]\n---\n")
+        links = {
+            "directory": ("/tools/", "/sub/tools/"),
+            "file": ("/tools/index.html", "/sub/tools/index.html"),
+            "mounted": ("/mounted/extra/?q=1#part", "/sub/mounted/extra/?q=1#part"),
+            "deployed": ("/sub/mounted/extra/", "/sub/mounted/extra/"),
+            "relative": ("../../tools/", "../../tools/"),
+        }
+        if aliases:
+            links["alias"] = ("/retired/", "/sub/retired/")
+        reader = docs / "read.md"
+        reader.write_text("---\ntitle: Read\n---\n" + "\n\n".join(
+            f"[{name}]({value})" for name, (value, _) in links.items()))
+        build_site(site, temp, hugo)
+        public = site / "public"
+        if (public / "retired/index.html").is_file() != aliases:
+            raise ValueError(f"{site.name}: unexpected alias artifact")
+        for file in ("tools/index.html", "mounted/extra/index.html"):
+            if (public / file).read_text() != "Static fixture":
+                raise ValueError(f"{site.name}: wrong static file at {file}")
+        html = (public / "docs/read/index.html").read_text()
+        markdown = (public / "docs/read/index.md").read_text()
+        for label, (_, href) in links.items():
+            if f'<a href="{href}">{label}</a>' not in html or f"[{label}]({href})" not in markdown:
+                raise ValueError(f"{site.name}: {label} did not resolve to {href}")
+
+        missing = ["/mounted/empty/"] if aliases else ["/retired/", "/mounted/empty/"]
+        reader.write_text(reader.read_text() + "\n\n" + " ".join(f"[missing]({url})" for url in missing))
+        log = build_site(site, temp, hugo, expect_error=True)
+        for url in missing:
+            if f'unresolved site link "{url}" in docs/read.md' not in log:
+                raise ValueError(f"{site.name}: missing strict diagnostic for {url}")
 
 
 def check_independent_archive(temp: Path, hugo: str) -> None:
@@ -1539,7 +1805,7 @@ module:
     leaf.mkdir()
     (leaf / "index.md").write_text("---\ntitle: Old bundle\n---\n[Parent file](../twin.md)\n")
     for path in ("latest/docs/twin.md", "latest/twin.md"):
-        (site / path).write_text(f"---\ntitle: {path}\n---\n")
+        (site / path).write_text(f"---\ntitle: {path}\nversion_shared: true\n---\n")
     (site / "latest/docs/borrowed.md").write_text(
         "---\ntitle: Borrowed guide\nversion_status: archived\naliases: [/docs/borrowed-alias/]\n---\nUnique borrowed text.\n")
     (site / "latest/shelf").mkdir()
@@ -1564,8 +1830,8 @@ module:
         (site / f"archive/docs/{name}.md").write_text(f"---\ntitle: {name}\n{policy}\n---\n")
     (site / "archive/docs/private").mkdir()
     (site / "archive/docs/private/_index.md").write_text("---\ntitle: Private\nbuild: {list: never}\n---\n")
-    for name in ("hidden", "never"):
-        (site / f"latest/docs/{name}.md").write_text(f"---\ntitle: Current {name}\n---\n")
+    (site / "latest/docs/hidden.md").write_text("---\ntitle: Current hidden\nversion_shared: true\n---\n")
+    (site / "latest/docs/never.md").write_text("---\ntitle: Current never\n---\n")
     for name, status in (("archived", "version_status: archived"), ("ordinary", "")):
         (site / f"archive/docs/{name}.zh.md").write_text(f"---\ntitle: {name}\n{status}\n---\n")
     log = build_site(site, temp, hugo)
@@ -1573,7 +1839,7 @@ module:
         edition = f"/manual/{role}v1/en/"
         latest = f"/manual/{role}v2/en/"
         expected = {
-            "link": (latest + "docs/hidden/", "latest"), "never": (latest + "docs/never/?q=1#here", "latest"),
+            "link": (latest + "docs/hidden/", "latest"), "never": (inputs["never"], "missing"),
             "selected": (latest + "docs/hidden/", "latest"), "explicit": (inputs["explicit"], "missing"),
             "absent": (inputs["absent"], "missing"), "relative": (inputs["relative"], "missing"),
             "raw": (edition + "docs/raw/index.md", ""), "index": (edition + "llms.txt", ""),
@@ -1827,6 +2093,11 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
             raise ValueError(f"{variant}: spec search index missing on disk: {spec_idx_src}")
         if list(public.glob("offline-search-index*spec*")):
             raise ValueError(f"{variant}: spec search index leaked to publication root")
+        expected_maps = {f"https://spaces.example.org/manual/{prefix}{lang}/sitemap.xml"
+                         for prefix in ("", "v4.1/", "v3.6/", "enterprise/") for lang in ("en", "zh")}
+        indexed_maps = ElementTree.parse(public / "sitemap.xml").findall("{*}sitemap/{*}loc")
+        if {node.text for node in indexed_maps} != expected_maps:
+            raise ValueError(f"{variant}: the index must list all public editions and only populated, indexable roles")
         for _, _, locs in sitemap_documents(public / "spec"):
             if locs:
                 raise ValueError(f"{variant}: index:false role spec emitted non-empty sitemap URLs: {locs[:3]}")
@@ -1941,6 +2212,19 @@ def check_space_boundaries(temp: Path, hugo: str) -> None:
     if role_path_errors(build_site(site, temp, hugo)) or not (private / "chapter/index.html").exists():
         raise ValueError("a role-relative route should pass the release audit")
 
+    # A role-path diagnostic must describe an alias Hugo actually writes.
+    chapter = site / "protected/docs/chapter.md"
+    for disabled, outputs, name, published in ((True, "HTML", "disabled", False),
+                                              (False, "markdown", "markdown-only", False),
+                                              (False, "HTML", "enabled", True)):
+        config["disableAliases"] = disabled
+        (site / "hugo.json").write_text(json.dumps(config))
+        chapter.write_text(f"---\ntitle: Chapter\noutputs: [{outputs}]\naliases: [../../{name}/]\n---\n")
+        log = build_site(site, temp, hugo)
+        if bool(role_path_errors(log)) != published or (public / name / "index.html").is_file() != published:
+            raise ValueError(f"{name}: the role alias diagnostic must match the artifact\n{log}")
+    chapter.write_text("---\ntitle: Moved chapter\nurl: chapter/\n---\n")
+
     # When the hidden space occupies the root, its URL scope overlaps every
     # listed role. Neither audience should read the legacy mixed history.
     config["defaultContentRole"] = "vaultspace"
@@ -2042,6 +2326,55 @@ def check_standalone_sitemaps(temp: Path, hugo: str) -> None:
             raise ValueError("\n".join(errors))
 
 
+def check_sitemap_discovery(temp: Path, hugo: str) -> None:
+    base = "https://maps.example.org/manual/"
+    config = {
+        "theme": "oink", "baseURL": base, "enableRobotsTXT": True, "sitemap": {"filename": "atlas.xml"},
+        "defaultContentVersion": "stable", "defaultContentVersionInSubdir": True,
+        "versions": {"old": {"weight": 3}, "stable": {"weight": 2}, "next": {"weight": 1}},
+        "module": {"mounts": [{"source": "shared", "target": "content",
+                               "sites": {"matrix": {"versions": ["old", "stable", "next"]}}}]},
+    }
+    for languages, multihost, expected_count in (
+        (("en", "fr", "it"), False, 6), (("en", "fr"), True, 3), (("en",), False, 3), (("it",), False, 0),
+    ):
+        site = temp / ("sitemap-discovery-" + "-".join(languages))
+        content = site / "shared"
+        content.mkdir(parents=True)
+        for lang in languages:
+            (content / f"_index.{lang}.md").write_text("---\ntitle: Home\n---\n")
+        config["languages"] = {lang: {"weight": i + 1} for i, lang in enumerate(languages)}
+        config["defaultContentLanguage"] = languages[0]
+        if "it" in languages:
+            config["languages"]["it"]["disableKinds"] = ["sitemap"]
+        if multihost:
+            for lang in languages:
+                config["languages"][lang]["baseURL"] = f"https://{lang}.example.org/{lang}-manual/"
+        (site / "hugo.json").write_text(json.dumps(config))
+        build_site(site, temp, hugo)
+        public = site / "public"
+        for lang in (languages if multihost else [languages[0]]):
+            root = public / lang if multihost else public
+            host = config["languages"][lang].get("baseURL", base)
+            documents = list(sitemap_documents(root))
+            children = {urljoin(host, path.relative_to(root).as_posix()) for path, index, _ in documents if not index}
+            if len(children) != expected_count:
+                raise ValueError(f"{lang}: expected {expected_count} published maps, got {children}")
+            entry = children
+            for path, index, locations in documents:
+                if index:
+                    if set(locations) != children or len(locations) != len(children):
+                        raise ValueError(f"{path}: index does not match the published maps: {locations}")
+                    entry = {urljoin(host, path.relative_to(root).as_posix())} if children else set()
+            robots = list(root.rglob("robots.txt"))
+            if not robots or (len(languages) == 3 and entry == children):
+                raise ValueError(f"{root}: missing robots.txt or multilingual sitemap index")
+            for path in robots:
+                locations = re.findall(r"^Sitemap: (.+)$", path.read_text(), re.M)
+                if set(locations) != entry or len(locations) != len(entry):
+                    raise ValueError(f"{path}: sitemap discovery {locations}, expected {entry}")
+
+
 def check_output_lookup(temp: Path, hugo: str) -> None:
     site = temp / "output-lookup"
     for layer in ("shared", "latest", "archive"):
@@ -2083,7 +2416,7 @@ module:
         leaf.mkdir()
         (leaf / "index.md").write_text(f"---\ntitle: Bundle\nrefs: {refs}\n---\n")
     for path in ("topics/twin.md", "twin.md", "topics/single.md"):
-        (site / "latest" / path).write_text(f"---\ntitle: {path}\n---\n")
+        (site / "latest" / path).write_text(f"---\ntitle: {path}\nversion_shared: true\n---\n")
 
     build_site(site, temp, hugo)
     public = site / "public"
@@ -2115,6 +2448,7 @@ def check_prefixed_output(temp: Path, hugo: str) -> None:
     published under a path of its own, only that address is the output."""
     check_output_lookup(temp, hugo)
     check_standalone_sitemaps(temp, hugo)
+    check_sitemap_discovery(temp, hugo)
     site = temp / "prefixed"
     docs = site / "content/docs"
     docs.mkdir(parents=True)
@@ -2212,13 +2546,22 @@ def check_multihost(public: Path, hosts: dict[str, str]) -> None:
 def check_version_canonical_fallbacks(temp: Path, hugo: str) -> None:
     """Verify prerelease, intermediate-edition fallback, and version cascade noindex."""
     site = temp / "canonical-fallbacks"
-    for layer in ("all", "rc-only", "v3-v2", "v1-noindex"):
+    for layer in ("all", "rc-only", "v4", "v3-v2", "v2", "v1-noindex"):
         (site / layer / "docs").mkdir(parents=True)
     (site / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
 title: Canonical fallbacks
 theme: oink
 defaultContentLanguage: en
 defaultContentVersion: v4
+languages:
+  en: {weight: 1}
+  fr: {weight: 2}
+params:
+  version_home: /docs
+  ui: {blog_index_size: 1}
+outputs:
+  home: [HTML, print]
+  page: [HTML, print]
 versions:
   v5rc: {weight: 1}
   v4: {weight: 2}
@@ -2231,6 +2574,8 @@ cascade:
 module:
   mounts:
     - {source: all, target: content, sites: {matrix: {versions: [v5rc, v4, v3, v2, v1]}}}
+    - {source: v4, target: content, sites: {matrix: {versions: [v4]}}}
+    - {source: v2, target: content, sites: {matrix: {versions: [v2]}}}
     - {source: rc-only, target: content, sites: {matrix: {versions: [v5rc]}}}
     - {source: v3-v2, target: content, sites: {matrix: {versions: [v3, v2]}}}
     - {source: v1-noindex, target: content, sites: {matrix: {versions: [v1]}}}
@@ -2239,11 +2584,25 @@ module:
     (site / "rc-only/docs/upcoming.md").write_text("---\ntitle: Upcoming\n---\n")
     (site / "v3-v2/docs/createlang.md").write_text("---\ntitle: Removed in v4\n---\n")
     (site / "v1-noindex/docs/ancient.md").write_text("---\ntitle: Ancient\n---\n")
+    (site / "all/docs/shared.fr.md").write_text("---\ntitle: Partagé\n---\n")
+    for layer in ("v2", "rc-only"):
+        (site / layer / "docs/rc-or-old.md").write_text("---\ntitle: Discontinuous\n---\n")
+    for layer, slug in (("v4", "new-slug"), ("v3-v2", "old-slug")):
+        (site / layer / "docs/renamed.md").write_text(f"---\ntitle: Renamed\nslug: {slug}\n---\n")
+        hidden = str(layer == "v4").lower()
+        (site / layer / "docs/restricted.md").write_text(f"---\ntitle: Restricted\nnoindex: {hidden}\n---\n")
+    (site / "all/blog").mkdir()
+    for name in ("_index", "a", "b"):
+        for lang in ("en", "fr"):
+            (site / f"all/blog/{name}.{lang}.md").write_text(f"---\ntitle: {name}\n---\n")
     build_site(site, temp, hugo)
     public = site / "public"
-    canonical_re = re.compile(r'<link rel="canonical" href="([^"]+)">')
-    robots_re = re.compile(r'<meta name="robots" content="([^"]+)">')
     expected_canonicals = {
+        "v2/docs/rc-or-old/index.html": "https://example.org/manual/v2/docs/rc-or-old/",
+        "v5rc/docs/rc-or-old/index.html": "https://example.org/manual/v5rc/docs/rc-or-old/",
+        "v2/docs/restricted/index.html": "https://example.org/manual/v3/docs/restricted/",
+        "v3/docs/old-slug/index.html": "https://example.org/manual/docs/new-slug/",
+        "v3/_print/docs/old-slug/index.html": "https://example.org/manual/v3/docs/old-slug/",
         "docs/shared/index.html": "https://example.org/manual/docs/shared/",
         "v5rc/docs/shared/index.html": "https://example.org/manual/docs/shared/",
         "v3/docs/shared/index.html": "https://example.org/manual/docs/shared/",
@@ -2257,22 +2616,761 @@ module:
         "v2/docs/createlang/index.html": "https://example.org/manual/v3/docs/createlang/",
         "v1/docs/ancient/index.html": "https://example.org/manual/v1/docs/ancient/",
     }
+    def head(rel):
+        parsed = PageLinks()
+        parsed.feed((public / rel).read_text().partition("</head>")[0])
+        return parsed
+
     for rel, wanted in expected_canonicals.items():
-        html = (public / rel).read_text()
-        found = canonical_re.findall(html)
-        if found != [wanted]:
-            raise ValueError(f"{rel}: expected canonical {wanted}, got {found}")
+        if head(rel).canonicals != [wanted]:
+            raise ValueError(f"{rel}: expected exactly one canonical {wanted}")
     for rel in ("v1/docs/shared/index.html", "v1/docs/ancient/index.html"):
-        if robots_re.findall((public / rel).read_text()) != ["noindex, follow"]:
+        if head(rel).robots != "noindex, follow":
             raise ValueError(f"{rel}: cascaded version noindex did not emit noindex, follow")
-    if ElementTree.parse(public / "v1/sitemap.xml").findall("{*}url/{*}loc"):
-        raise ValueError("v1/sitemap.xml should be empty when cascade sets noindex: true")
-    v3_locs = {e.text for e in ElementTree.parse(public / "v3/sitemap.xml").findall("{*}url/{*}loc")}
-    v2_locs = {e.text for e in ElementTree.parse(public / "v2/sitemap.xml").findall("{*}url/{*}loc")}
+    home = head("v3/index.html")
+    if home.robots != "noindex, nofollow" or not home.refresh:
+        raise ValueError("the indexed role's older home redirect must block indexing")
+    base = "https://example.org/manual/"
+    for path, target in (("v3/blog/", "blog/"), ("v3/blog/page/2/", "v3/blog/page/2/")):
+        html = (public / path / "index.html").read_text()
+        graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])["@graph"]
+        metadata = head(path + "index.html")
+        if (metadata.canonicals != [base + target] or graph[0]["url"] != base + path
+                or [attrs.get("content") for tag, attrs in metadata.tags if attrs.get("property") == "og:url"] != [base + path]
+                or any("hreflang" in attrs for tag, attrs in metadata.tags if tag == "link")):
+            raise ValueError(f"{path}: archived blog pagination mixed page and canonical identities")
+    _, problems = scan(public, ["v3"], base)
+    if problems:
+        raise ValueError(f"published version canonical scan failed: {problems}")
+    # Mutate real Hugo pages. Check direction and missing consolidation even
+    # when only one edition is selected and peer HTML has a different slug.
+    damaged = {
+        "docs/shared/": "v2/docs/shared/",
+        "v2/docs/rc-or-old/": "v5rc/docs/rc-or-old/",
+        "v2/docs/restricted/": "v2/docs/restricted/",
+        "v3/docs/old-slug/": "v2/docs/old-slug/",
+        "v2/docs/old-slug/": "v3/docs/old-slug/",
+        "v3/blog/page/2/": "v3/blog/",
+    }
+    for route, wrong in damaged.items():
+        path = public / route / "index.html"
+        html = path.read_text()
+        url = head(route + "index.html").canonicals[0]
+        path.write_text(html.replace(f'rel="canonical" href="{url}"', f'rel="canonical" href="{base}{wrong}"'))
+    missing = public / "v2/docs/shared/index.html"
+    missing.write_text(re.sub(r'<link rel="canonical"[^>]*>', '', missing.read_text()))
+    for selection in (None, ["v2"]):
+        _, issues = scan(public, selection, base)
+        expected = {route + "index.html" for route in damaged if not selection or route.startswith("v2/")}
+        expected.add("v2/docs/shared/index.html")
+        if {err.split(":")[0] for err in issues} != expected:
+            raise ValueError(f"canonical mutations {selection}: unexpected diagnostics {issues}")
+    if ElementTree.parse(public / "v1/en/sitemap.xml").findall("{*}url/{*}loc"):
+        raise ValueError("v1/en/sitemap.xml should be empty when cascade sets noindex: true")
+    v3_locs = {e.text for e in ElementTree.parse(public / "v3/en/sitemap.xml").findall("{*}url/{*}loc")}
+    v2_locs = {e.text for e in ElementTree.parse(public / "v2/en/sitemap.xml").findall("{*}url/{*}loc")}
     if "https://example.org/manual/v3/docs/createlang/" not in v3_locs or "https://example.org/manual/v3/docs/shared/" in v3_locs:
-        raise ValueError(f"v3/sitemap.xml should keep createlang and omit shared: {v3_locs}")
+        raise ValueError(f"v3/en/sitemap.xml should keep createlang and omit shared: {v3_locs}")
     if "https://example.org/manual/v2/docs/createlang/" in v2_locs:
-        raise ValueError(f"v2/sitemap.xml should omit createlang canonicalized to v3: {v2_locs}")
+        raise ValueError(f"v2/en/sitemap.xml should omit createlang canonicalized to v3: {v2_locs}")
+
+    build_site(site, temp, hugo, environment="development")
+    rel = "v3/docs/shared/index.html"
+    preview = head(rel)
+    if (preview.robots != "noindex, nofollow" or preview.canonicals != [base + "v3/docs/shared/"]
+            or any("hreflang" in attrs for _, attrs in preview.tags)
+            or 'href="/manual/v3/fr/docs/shared/"' not in (public / rel).read_text()):
+        raise ValueError("preview must keep its own canonical and reader switcher, and omit hreflang")
+    if any(ElementTree.parse(p).find("{*}url") is not None for p in public.rglob("sitemap.xml")):
+        raise ValueError("non-production sitemap contained an indexable URL")
+
+
+def check_url_consensus_contracts(temp: Path, hugo: str) -> None:
+    """Verify route-guard precedence, explicit version_shared, language boundaries,
+    image query/fragment binding, multihost bare-role redirects, and copy_version_link."""
+    # 1a. Default-edition custom route (/v4.1/both/) beats stripping /v4.1/ to an older source slug.
+    s1a = temp / "consensus-default-shadow"
+    for d in ("latest", "v41/docs"):
+        (s1a / d).mkdir(parents=True)
+    (s1a / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+defaultContentVersion: v4.2
+versions: {v4.2: {weight: 1}, v4.1: {weight: 2}}
+outputs: {home: [HTML], page: [HTML, markdown]}
+module:
+  mounts:
+    - {source: latest, target: content, sites: {matrix: {versions: [v4.2]}}}
+    - {source: v41, target: content, sites: {matrix: {versions: [v4.1]}}}
+""")
+    (s1a / "latest/custom.md").write_text(
+        "---\ntitle: Custom v42\nurl: /v4.1/both/\naliases: [/v4.1/alias-both/, '/v4.1/done-100%/']\n---\n")
+    # A valid %25 names an alias with a literal percent sign; the decoded
+    # route must be escaped again rather than abort the build.
+    (s1a / "latest/reader.md").write_text(
+        "---\ntitle: Reader\n---\n"
+        "[shadow](/v4.1/both/) [shadow-alias](/v4.1/alias-both/) "
+        "[shadow-md](/v4.1/both/index.md) [real-v41](/v4.1/docs/guide/)\n\n"
+        "[percent-alias](/v4.1/done-100%25/)\n")
+    (s1a / "v41/both.md").write_text("---\ntitle: Moved v41\nslug: moved-away\n---\n")
+    (s1a / "v41/docs/guide.md").write_text("---\ntitle: V41 Guide\n---\n")
+    build_site(s1a, temp, hugo)
+    r1a_html = (s1a / "public/reader/index.html").read_text(encoding="utf-8")
+    r1a_md = (s1a / "public/reader/index.md").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("shadow", "/manual/v4.1/both/", ""),
+        ("shadow-alias", "/manual/v4.1/alias-both/", ""),
+        ("shadow-md", "/manual/v4.1/both/index.md", ""),
+        ("real-v41", "/manual/v4.1/docs/guide/", ' data-td-link="version"'),
+        ("percent-alias", "/manual/v4.1/done-100%25/", ""),
+    ):
+        if f'<a href="{href}"{marker}>{label}</a>' not in r1a_html or f"[{label}]({href})" not in r1a_md:
+            raise ValueError(f"default-shadow {label}: expected {href} ({marker}) in HTML and Markdown")
+
+    # 1b. Archived nested route (/manual/v4.2/v4.1/both/) must NOT hijack /v4.1/both/ owned by v4.1.
+    s1b = temp / "consensus-nested-history"
+    for d in ("v43/docs", "v42", "v41"):
+        (s1b / d).mkdir(parents=True)
+    (s1b / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+defaultContentVersion: v4.3
+versions: {v4.3: {weight: 1}, v4.2: {weight: 2}, v4.1: {weight: 3}}
+outputs: {home: [HTML], page: [HTML, markdown]}
+module:
+  mounts:
+    - {source: v43, target: content, sites: {matrix: {versions: [v4.3]}}}
+    - {source: v42, target: content, sites: {matrix: {versions: [v4.2]}}}
+    - {source: v41, target: content, sites: {matrix: {versions: [v4.1]}}}
+""")
+    (s1b / "v43/docs/guide.md").write_text("---\ntitle: V43\n---\n")
+    (s1b / "v42/custom.md").write_text("---\ntitle: Nested inside v42\nurl: v4.1/both/\n---\n")
+    (s1b / "v42/reader.md").write_text(
+        "---\ntitle: V42 Reader\n---\n"
+        "[v41](/v4.1/both/) [deployed-v41](/manual/v4.1/both/) [nested](/v4.2/v4.1/both/)\n")
+    (s1b / "v41/both.md").write_text("---\ntitle: Owned by v41\n---\n")
+    build_site(s1b, temp, hugo)
+    r1b_html = (s1b / "public/v4.2/reader/index.html").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("v41", "/manual/v4.1/both/", ' data-td-link="version"'),
+        ("deployed-v41", "/manual/v4.1/both/", ' data-td-link="version"'),
+        ("nested", "/manual/v4.2/v4.1/both/", ""),
+    ):
+        if f'<a href="{href}"{marker}>{label}</a>' not in r1b_html:
+            raise ValueError(f"nested-history {label}: expected {href} ({marker}), got:\n{r1b_html}")
+
+    # 1c. A source file whose logical path starts with another version (v2/v1/both.md)
+    # must not answer /v1/both/ or /manual/v1/both/. An undotted name reaches the
+    # HTML hook's fast path; a dotted one reaches site-link. HTML and Markdown agree.
+    s1c = temp / "consensus-nested-source"
+    for d in ("v3/docs", "v2/v1", "v2/v0.9", "v1", "v09"):
+        (s1c / d).mkdir(parents=True)
+    (s1c / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+defaultContentVersion: v3
+versions: {v3: {weight: 1}, v2: {weight: 2}, v1: {weight: 3}, v0.9: {weight: 4}}
+outputs: {home: [HTML], page: [HTML, markdown]}
+module:
+  mounts:
+    - {source: v3, target: content, sites: {matrix: {versions: [v3]}}}
+    - {source: v2, target: content, sites: {matrix: {versions: [v2]}}}
+    - {source: v1, target: content, sites: {matrix: {versions: [v1]}}}
+    - {source: v09, target: content, sites: {matrix: {versions: [v0.9]}}}
+""")
+    (s1c / "v3/docs/guide.md").write_text("---\ntitle: V3\n---\n")
+    (s1c / "v1/both.md").write_text("---\ntitle: Owned by v1\n---\n")
+    (s1c / "v09/both.md").write_text("---\ntitle: Owned by v0.9\n---\n")
+    (s1c / "v2/v1/both.md").write_text("---\ntitle: Nested v1 source\n---\n")
+    (s1c / "v2/v0.9/both.md").write_text("---\ntitle: Nested v0.9 source\n---\n")
+    (s1c / "v2/reader.md").write_text(
+        "---\ntitle: V2 Reader\n---\n"
+        "[v1](/v1/both/) [deployed-v1](/manual/v1/both/) [nested-v1](/v2/v1/both/) "
+        "[v09](/v0.9/both/) [deployed-v09](/manual/v0.9/both/) [nested-v09](/v2/v0.9/both/)\n")
+    build_site(s1c, temp, hugo)
+    r1c_html = (s1c / "public/v2/reader/index.html").read_text(encoding="utf-8")
+    r1c_md = (s1c / "public/v2/reader/index.md").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("v1", "/manual/v1/both/", ' data-td-link="version"'),
+        ("deployed-v1", "/manual/v1/both/", ' data-td-link="version"'),
+        ("nested-v1", "/manual/v2/v1/both/", ""),
+        ("v09", "/manual/v0.9/both/", ' data-td-link="version"'),
+        ("deployed-v09", "/manual/v0.9/both/", ' data-td-link="version"'),
+        ("nested-v09", "/manual/v2/v0.9/both/", ""),
+    ):
+        if f'<a href="{href}"{marker}>{label}</a>' not in r1c_html or f"[{label}]({href})" not in r1c_md:
+            raise ValueError(f"nested-source {label}: expected {href} ({marker}) in HTML and Markdown:\n{r1c_html}\n{r1c_md}")
+
+    # 2 & 3. Explicit version_shared inheritance/opt-out/validation + same-role vs cross-role language locks.
+    s2 = temp / "consensus-shared-and-lang"
+    for d in ("pub-v42/blog", "pub-v42/operators", "pub-v42/docs", "pub-v41/docs", "spec-v41/design"):
+        (s2 / d).mkdir(parents=True)
+    (s2 / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+defaultContentRole: public
+defaultContentVersion: v4.2
+defaultContentLanguage: en
+roles: {public: {weight: 1}, spec: {weight: 2}}
+versions: {v4.2: {weight: 1}, v4.1: {weight: 2}}
+languages: {en: {weight: 1}, zh: {weight: 2}}
+outputs: {home: [HTML], section: [HTML], page: [HTML, markdown]}
+cascade:
+  - target: {sites: {matrix: {roles: [spec], languages: [en]}}}
+    build: {list: never, render: never}
+  - target: {sites: {matrix: {roles: [spec], versions: [v4.2]}}}
+    build: {list: never, render: never}
+module:
+  mounts:
+    - {source: pub-v42, target: content, sites: {matrix: {roles: [public], versions: [v4.2]}}}
+    - {source: pub-v41, target: content, sites: {matrix: {roles: [public], versions: [v4.1]}}}
+    - {source: spec-v41, target: content, sites: {matrix: {roles: [spec], versions: [v4.1], languages: [zh]}}}
+""")
+    # Default-language blog/_index.md sets version_shared: true; zh section inherits via translation peer.
+    (s2 / "pub-v42/blog/_index.md").write_text("---\ntitle: Blog\nversion_shared: true\n---\n")
+    (s2 / "pub-v42/blog/_index.zh.md").write_text("---\ntitle: 博客\n---\n")
+    (s2 / "pub-v42/blog/post.md").write_text("---\ntitle: Post\naliases: [/blog/old-post/]\n---\n")
+    (s2 / "pub-v42/blog/post.zh.md").write_text("---\ntitle: 文章\n---\n")
+    (s2 / "pub-v42/blog/private-draft.md").write_text("---\ntitle: Unshared\nversion_shared: false\n---\n")
+    (s2 / "pub-v42/operators/_index.md").write_text("---\ntitle: Operators\n---\n")
+    (s2 / "pub-v42/operators/setup.md").write_text("---\ntitle: Setup\naliases: [/earlier.html]\n---\n")
+    (s2 / "pub-v42/operators/bad-flag.md").write_text("---\ntitle: BadFlag\nversion_shared: 'yes'\n---\n")
+    (s2 / "pub-v42/docs/en-caller.md").write_text(
+        "---\ntitle: Caller\n---\n"
+        "[bare-cn](/v4.1/docs/cn-only/) [self-role-cn](/public/v4.1/docs/cn-only/) "
+        "[explicit-zh](/v4.1/zh/docs/cn-only/) [cross-role](/spec/v4.1/design/storage/) "
+        "[cross-role-en](/spec/v4.1/en/design/storage/)\n")
+    (s2 / "pub-v41/docs/cn-only.zh.md").write_text("---\ntitle: 仅中文\n---\n")
+    (s2 / "pub-v41/docs/enonly.md").write_text("---\ntitle: English only\n---\n")
+    # An unshared page's Markdown output or .html alias in the default edition
+    # is not a static file of an older one.
+    (s2 / "pub-v41/docs/strict.md").write_text(
+        "---\ntitle: Strict\n---\n"
+        "[unshared-md](/operators/setup/index.md) [unshared-alias](/earlier.html) "
+        "[shared-md](/blog/post/index.md)\n")
+    (s2 / "pub-v41/docs/reader.md").write_text(
+        "---\ntitle: V41 En\n---\n"
+        "[blog](/blog/post/) [blog-alias](/blog/old-post/) [optout](/blog/private-draft/) "
+        "[ops](/operators/setup/) [bad](/operators/bad-flag/)\n")
+    (s2 / "pub-v41/docs/reader.zh.md").write_text(
+        "---\ntitle: V41 Zh\n---\n[blog](/blog/post/) [ops](/operators/setup/)\n")
+    # The public role has a zh edition, so an unnamed language stays zh, with
+    # or without a role prefix; enonly has no zh translation.
+    (s2 / "spec-v41/design/storage.zh.md").write_text(
+        "---\ntitle: 存储设计\n---\n"
+        "[bare-version](/v4.1/docs/enonly/) [self-version](/spec/v4.1/docs/enonly/) "
+        "[other-version](/public/v4.1/docs/enonly/) [peer-zh](/v4.1/docs/cn-only/) "
+        "[implicit-markdown](/operators/setup/index.md)\n")
+    log2 = build_site(s2, temp, hugo)
+    if 'version_shared must be true or false; got "yes"' not in log2:
+        raise ValueError(f"expected version_shared boolean diagnostic, got:\n{log2}")
+    v41_en = (s2 / "public/v4.1/docs/reader/index.html").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("blog", "/manual/blog/post/", "latest"),
+        ("blog-alias", "/manual/blog/old-post/", "latest"),
+        ("optout", "/blog/private-draft/", "missing"),
+        ("ops", "/operators/setup/", "missing"),
+        ("bad", "/operators/bad-flag/", "missing"),
+    ):
+        if f'<a href="{href}" data-td-link="{marker}">{label}</a>' not in v41_en:
+            raise ValueError(f"v4.1 en {label}: expected {href} ({marker})")
+    v41_zh = (s2 / "public/v4.1/zh/docs/reader/index.html").read_text(encoding="utf-8")
+    if ('<a href="/manual/zh/blog/post/" data-td-link="latest">blog</a>' not in v41_zh
+            or '<a href="/operators/setup/" data-td-link="missing">ops</a>' not in v41_zh):
+        raise ValueError(f"v4.1 zh shared/unshared links resolved unexpectedly:\n{v41_zh}")
+    strict = (s2 / "public/v4.1/docs/strict/index.html").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("unshared-md", "/operators/setup/index.md", "missing"),
+        ("unshared-alias", "/earlier.html", "missing"),
+        ("shared-md", "/manual/blog/post/index.md", "latest"),
+    ):
+        if f'<a href="{href}" data-td-link="{marker}">{label}</a>' not in strict:
+            raise ValueError(f"strict export {label}: expected {href} ({marker}), got:\n{strict}")
+    for dest in ("/operators/setup/index.md", "/earlier.html"):
+        if f'unresolved site link "{dest}" in docs/strict.md [v4.1 en]' not in log2:
+            raise ValueError(f"strict export {dest}: missing diagnostic:\n{log2}")
+    storage = (s2 / "public/spec/v4.1/zh/design/storage/index.html").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("bare-version", "/v4.1/docs/enonly/", "missing"),
+        ("self-version", "/spec/v4.1/docs/enonly/", "missing"),
+        ("other-version", "/public/v4.1/docs/enonly/", "missing"),
+        ("peer-zh", "/manual/v4.1/zh/docs/cn-only/", "role"),
+        ("implicit-markdown", "/operators/setup/index.md", "missing"),
+    ):
+        if f'<a href="{href}" data-td-link="{marker}">{label}</a>' not in storage:
+            raise ValueError(f"spec zh language lock {label}: expected {href} ({marker}), got:\n{storage}")
+    caller_en = (s2 / "public/docs/en-caller/index.html").read_text(encoding="utf-8")
+    for label, href, marker in (
+        ("bare-cn", "/v4.1/docs/cn-only/", "missing"),
+        ("self-role-cn", "/public/v4.1/docs/cn-only/", "missing"),
+        ("explicit-zh", "/manual/v4.1/zh/docs/cn-only/", "version"),
+        ("cross-role", "/manual/spec/v4.1/zh/design/storage/", "role"),
+        ("cross-role-en", "/spec/v4.1/en/design/storage/", "missing"),
+    ):
+        if f'<a href="{href}" data-td-link="{marker}">{label}</a>' not in caller_en:
+            raise ValueError(f"language boundary {label}: expected {href} ({marker}), got:\n{caller_en}")
+
+    # 4. Local bundle & global asset images with ?query#fragment in HTML, zoom, resize, and Markdown export.
+    import shutil
+    s4 = temp / "consensus-images"
+    bundle4 = s4 / "content/docs/leaf"
+    assets4 = s4 / "assets"
+    bundle4.mkdir(parents=True)
+    assets4.mkdir(parents=True)
+    (s4 / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+outputs: {home: [HTML], section: [HTML], page: [HTML, markdown]}
+markup:
+  goldmark:
+    parser:
+      wrapStandAloneImageWithinParagraph: false
+      attribute:
+        block: true
+params:
+  ui: {image_zoom: true}
+""")
+    (s4 / "content/docs/_index.md").write_text("---\ntitle: Docs\n---\n")
+    (bundle4 / "diagram.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')
+    (assets4 / "banner.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')
+    shutil.copyfile(ROOT / "tests/site/content/fixtures/media-primitives/page.png", bundle4 / "photo.png")
+    (bundle4 / "index.md").write_text(
+        "---\ntitle: Leaf\nfeatured_image: diagram.svg?card=1\n---\n\n"
+        "![Diagram](diagram.svg?rev=7#box)\n\n"
+        "![Photo](photo.png?v=2#crop)\n{command=\"Fit\" options=\"48x32\"}\n\n"
+        "![Banner](/banner.svg?theme=dark#icon)\n\n"
+        "{{< fig src=\"photo.png?v=2#crop\" alt=\"FigPhoto\" caption=\"Cap\" />}}\n")
+    build_site(s4, temp, hugo)
+    img_html = (s4 / "public/docs/leaf/index.html").read_text(encoding="utf-8")
+    img_md = (s4 / "public/docs/leaf/index.md").read_text(encoding="utf-8")
+    for expected_src in (
+        "/manual/docs/leaf/diagram.svg?rev=7#box",
+        "/manual/banner.svg?theme=dark#icon",
+    ):
+        if f'src="{expected_src}"' not in img_html:
+            raise ValueError(f"image query/fragment lost in HTML for {expected_src}:\n{img_html}")
+    if (not re.search(r'src="/manual/docs/leaf/photo_hu_[^"]+\.png\?v=2#crop"', img_html)
+            or 'data-td-image-zoom="/manual/docs/leaf/photo.png?v=2#crop"' not in img_html
+            or "![FigPhoto](/manual/docs/leaf/photo.png?v=2#crop)" not in img_md):
+        raise ValueError(f"processed/figure image lost query/fragment or zoom target:\n{img_html}\n{img_md}")
+
+    # 5a. Multihost role-root-redirect with defaultContentVersionInSubdir: true emits per-host byHost map.
+    s5a = temp / "consensus-multihost-vsubdir"
+    for d in ("pub-en/docs", "pub-zh/docs", "team-en/docs", "team-zh/docs"):
+        (s5a / d).mkdir(parents=True)
+        (s5a / d.split("/")[0] / "_index.md").write_text("---\ntitle: Home\n---\n")
+        (s5a / d / "guide.md").write_text("---\ntitle: Guide\n---\n")
+    (s5a / "hugo.yaml").write_text("""theme: oink
+defaultContentRole: public
+defaultContentVersion: v2
+defaultContentVersionInSubdir: true
+roles: {public: {weight: 1}, team: {weight: 2}}
+versions: {v2: {weight: 1}}
+languages:
+  en: {weight: 1, baseURL: 'https://en.example.org/site/'}
+  zh: {weight: 2, baseURL: 'https://zh.example.org/manual/'}
+segments:
+  public_only: {includes: [{sites: {matrix: {roles: [public]}}}]}
+module:
+  mounts:
+    - {source: pub-en, target: content, sites: {matrix: {roles: [public], languages: [en]}}}
+    - {source: pub-zh, target: content, sites: {matrix: {roles: [public], languages: [zh]}}}
+    - {source: team-en, target: content, sites: {matrix: {roles: [team], languages: [en]}}}
+    - {source: team-zh, target: content, sites: {matrix: {roles: [team], languages: [zh]}}}
+""")
+    build_site(s5a, temp, hugo)
+    for host_dir in ("en", "zh"):
+        stub = (s5a / "public" / host_dir / "team/index.html").read_text(encoding="utf-8")
+        if ("https://en.example.org/site/team/" not in stub
+                or "https://en.example.org/site/team/v2/" not in stub
+                or "https://zh.example.org/manual/team/" not in stub
+                or "https://zh.example.org/manual/team/v2/" not in stub
+                or "location.search" not in stub or "location.hash" not in stub):
+            raise ValueError(f"multihost {host_dir}/team/index.html missing byHost or search/hash script:\n{stub}")
+    # 5d. A role with content on one host only: Hugo copies the entry into every
+    # host's tree, so each copy must name the one target absolutely and match
+    # byte for byte. A host path with %20 keys byHost as location.pathname does.
+    s5d = temp / "consensus-multihost-one-target"
+    shutil.copytree(s5a, s5d, ignore=shutil.ignore_patterns("public"))
+    config5d = (s5a / "hugo.yaml").read_text().replace(
+        "https://zh.example.org/manual/", "https://zh.example.org/hand%20book/")
+    (s5d / "hugo.yaml").write_text(
+        config5d + "cascade:\n  - target: {sites: {matrix: {roles: [team], languages: [zh]}}}\n"
+        "    build: {list: never, render: never}\n")
+    build_site(s5d, temp, hugo)
+    copies = {host_dir: (s5d / "public" / host_dir / "team/index.html").read_text(encoding="utf-8")
+              for host_dir in ("en", "zh")}
+    if copies["en"] != copies["zh"]:
+        raise ValueError("multihost one-target: the team entry differs between host trees")
+    if ('content="0; url=https://en.example.org/site/team/v2/"' not in copies["zh"]
+            or 'var target = "https://en.example.org/site/team/v2/"' not in copies["zh"]):
+        raise ValueError(f"multihost one-target: zh/team/index.html must name the en target absolutely:\n{copies['zh']}")
+    (s5d / "hugo.yaml").write_text(config5d)
+    shutil.rmtree(s5d / "public")
+    build_site(s5d, temp, hugo)
+    stub5d = (s5d / "public/zh/team/index.html").read_text(encoding="utf-8")
+    if ('"https://zh.example.org/hand%20book/team/":"https://zh.example.org/hand%20book/team/v2/"' not in stub5d
+            or stub5d != (s5d / "public/en/team/index.html").read_text(encoding="utf-8")):
+        raise ValueError(f"multihost %20 host path: byHost must use the encoded pathname in identical copies:\n{stub5d}")
+
+    # 5c. Segment build for public_only must not emit team/index.html.
+    seg_dest = temp / "consensus-segment-out"
+    seg_res = run_hugo_process(
+        [hugo, "--source", str(s5a), "--themesDir", str(ROOT.parent),
+         "--destination", str(seg_dest), "--cacheDir", str(temp / "cache"),
+         "--renderSegments", "public_only", "--noBuildLock"],
+        capture_output=True, text=True,
+    )
+    if seg_res.returncode or list(seg_dest.rglob("team/index.html")):
+        raise ValueError(f"--renderSegments public_only unexpectedly emitted team/index.html: {seg_res.stdout}{seg_res.stderr}")
+
+    # 5b. Multihost asymmetric role: scoped kind cascade renders per-host redirect cleanly;
+    # broad cascade suppressing home on only one host warns without duplicate-path collision.
+    s5b = temp / "consensus-multihost-partial-home"
+    for d in ("pub-en/docs", "pub-zh/docs", "team-en/docs"):
+        (s5b / d).mkdir(parents=True)
+        (s5b / d.split("/")[0] / "_index.md").write_text("---\ntitle: NativeHome\n---\n")
+        (s5b / d / "guide.md").write_text("---\ntitle: TeamGuide\n---\n")
+    base5b = """theme: oink
+defaultContentRole: public
+defaultContentVersion: v2
+roles: {public: {weight: 1}, team: {weight: 2}}
+versions: {v2: {weight: 1}}
+languages:
+  en: {weight: 1, baseURL: 'https://en.example.org/site/'}
+  zh: {weight: 2, baseURL: 'https://zh.example.org/manual/'}
+module:
+  mounts:
+    - {source: pub-en, target: content, sites: {matrix: {roles: [public], languages: [en]}}}
+    - {source: pub-zh, target: content, sites: {matrix: {roles: [public], languages: [zh]}}}
+    - {source: team-en, target: content, sites: {matrix: {roles: [team], languages: [en]}}}
+"""
+    (s5b / "hugo.yaml").write_text(
+        base5b + "cascade:\n  - target: {kind: '{page,section,taxonomy,term}', sites: {matrix: {roles: [team], languages: [zh]}}}\n    build: {list: never, render: never}\n"
+    )
+    res5b = run_hugo_process(
+        [hugo, "--source", str(s5b), "--themesDir", str(ROOT.parent),
+         "--destination", str(s5b / "public"), "--cacheDir", str(temp / "cache"),
+         "--printPathWarnings", "--noBuildLock"],
+        capture_output=True, text=True,
+    )
+    log5b = res5b.stdout + res5b.stderr
+    if res5b.returncode or "Duplicate target paths" in log5b or "[oink-role-entry]" in log5b:
+        raise ValueError(f"multihost scoped-cascade failed or warned:\n{log5b}")
+    en_team_home = (s5b / "public/en/team/index.html").read_text(encoding="utf-8")
+    zh_team_home = (s5b / "public/zh/team/index.html").read_text(encoding="utf-8")
+    if "data-td-preset" not in en_team_home or 'http-equiv="refresh"' in en_team_home:
+        raise ValueError("multihost en/team/index.html lost its native HTML home")
+    if 'content="0; url=https://en.example.org/site/team/"' not in zh_team_home:
+        raise ValueError(f"multihost zh/team/index.html did not redirect to en team entry:\n{zh_team_home}")
+    # Broad cascade suppressing home on zh only must warn [oink-role-entry] and never duplicate en/team/index.html.
+    (s5b / "hugo.yaml").write_text(
+        base5b + "cascade:\n  - target: {sites: {matrix: {roles: [team], languages: [zh]}}}\n    build: {list: never, render: never}\n"
+    )
+    res5b_broad = run_hugo_process(
+        [hugo, "--source", str(s5b), "--themesDir", str(ROOT.parent),
+         "--destination", str(s5b / "public-broad"), "--cacheDir", str(temp / "cache"),
+         "--printPathWarnings", "--noBuildLock"],
+        capture_output=True, text=True,
+    )
+    log5b_broad = res5b_broad.stdout + res5b_broad.stderr
+    if res5b_broad.returncode or "Duplicate target paths" in log5b_broad or '[oink-role-entry] role "team"' not in log5b_broad:
+        raise ValueError(f"multihost broad-cascade did not emit [oink-role-entry] cleanly:\n{log5b_broad}")
+
+    # 6. copy_version_link action + scanner verification of _redirects 302 coverage.
+    s6 = temp / "consensus-version-link"
+    for d in ("latest/blog", "shared/docs"):
+        (s6 / d).mkdir(parents=True)
+    (s6 / "hugo.yaml").write_text("""baseURL: https://example.org/manual/
+theme: oink
+defaultContentVersion: v4.2
+versions: {v4.2: {weight: 1}, v4.1: {weight: 2}}
+languages: {en: {weight: 1}, zh: {weight: 2}}
+params:
+  ui: {version_link: true}
+module:
+  mounts:
+    - {source: latest, target: content, sites: {matrix: {versions: [v4.2]}}}
+    - {source: shared, target: content, sites: {matrix: {versions: [v4.2, v4.1]}}}
+""")
+    (s6 / "latest/blog/_index.md").write_text("---\ntitle: Blog\nversion_shared: true\n---\n")
+    (s6 / "latest/blog/post.md").write_text("---\ntitle: Post\n---\n")
+    for lang in ("", ".zh"):
+        (s6 / f"shared/_index{lang}.md").write_text("---\ntitle: Home\n---\n")
+        (s6 / f"shared/docs/_index{lang}.md").write_text("---\ntitle: Docs\n---\n")
+        (s6 / f"shared/docs/install{lang}.md").write_text("---\ntitle: Install\n---\n")
+    (s6 / "shared/docs/optout.md").write_text("---\ntitle: OptOut\nversion_link: false\n---\n")
+    build_site(s6, temp, hugo)
+    pub6 = s6 / "public"
+
+    def vlink(rel: str) -> str | None:
+        html = (pub6 / rel).read_text(encoding="utf-8")
+        data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', html, re.S)[1])
+        matches = [a["url"] for a in data["actions"] if a["id"] == "copy_version_link"]
+        return matches[0] if matches else None
+
+    if (vlink("docs/install/index.html") != "https://example.org/manual/v4.2/docs/install/"
+            or vlink("zh/docs/install/index.html") != "https://example.org/manual/v4.2/zh/docs/install/"
+            or vlink("v4.1/docs/install/index.html") != "https://example.org/manual/v4.1/docs/install/"
+            or vlink("blog/post/index.html") is not None
+            or vlink("docs/optout/index.html") is not None):
+        raise ValueError("copy_version_link URLs or exclusions did not match contract")
+    # Without _redirects, scan() must reject unbacked /manual/v4.2/... version permalinks!
+    _, unbacked_errors = scan(pub6, None, "https://example.org/manual/")
+    if not any("td-action-manifest: missing local page https://example.org/manual/v4.2/docs/install/" in e for e in unbacked_errors):
+        raise ValueError(f"scanner failed to flag unbacked copy_version_link: {unbacked_errors}")
+    # With scoped 302 rules in _redirects, scan() must pass cleanly!
+    (pub6 / "_redirects").write_text(
+        "/manual/v4.2 /manual/ 302\n"
+        "/manual/v4.2/ /manual/ 302\n"
+        "/manual/v4.2/zh /manual/zh/ 302\n"
+        "/manual/v4.2/zh/ /manual/zh/ 302\n"
+        "/manual/v4.2/docs/* /manual/docs/:splat 302\n"
+        "/manual/v4.2/zh/docs/* /manual/zh/docs/:splat 302\n",
+        encoding="utf-8",
+    )
+    _, backed_errors = scan(pub6, None, "https://example.org/manual/")
+    if backed_errors:
+        raise ValueError(f"scanner rejected _redirects-backed copy_version_link: {backed_errors}")
+
+
+def check_review_followups(temp: Path, hugo: str) -> None:
+    """Second review round: the route guard without a rendered home or under a
+    single prefixed role, where an address is shared, how version_shared is
+    inherited, a fully suppressed default-role edition, escaped pinned links,
+    representative image suffixes and the pinned-link scanner."""
+    import shutil
+
+    def site(name, config, files):
+        root = temp / name
+        for rel, text in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        (root / "hugo.yaml").write_text(config, encoding="utf-8")
+        return root
+
+    def expect_links(html, cases, what):
+        found = {label: (href, marker or "") for href, marker, label in
+                 re.findall(r'<a href="([^"]*)"(?: data-td-link="([^"]*)")?>([^<]*)</a>', html)}
+        for label, href, marker in cases:
+            if found.get(label) != (href, marker):
+                raise ValueError(f"{what} {label}: expected {href} ({marker}), got {found.get(label)}")
+
+    def version_link(html):
+        data = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', html, re.S)[1])
+        return next((a["url"] for a in data["actions"] if a["id"] == "copy_version_link"), None)
+
+    role_config = """baseURL: https://roles.example.org/manual/
+theme: oink
+defaultContentRole: reader
+roles: {reader: {weight: 1}, staff: {weight: 2}}
+outputs: {page: [HTML, markdown]}
+params: {ui: {roles: {staff: {listed: false}}}}
+module:
+  mounts:
+    - {source: reader, target: content, sites: {matrix: {roles: [reader]}}}
+    - {source: staff, target: content, sites: {matrix: {roles: [staff]}}}
+"""
+    role_cases = {
+        "short": "/staff/docs/guide/", "query": "/staff/docs/guide/?q=1",
+        "deployed": "/manual/staff/docs/guide/", "own": "/staff/local/",
+    }
+    root = site("role-namesake", role_config, {
+        "reader/docs/start.md": "---\ntitle: Reader\n---\n" + "\n\n".join(
+            f"[{label}]({url})" for label, url in role_cases.items()),
+        "reader/staff/_index.md": "---\ntitle: Public topic\nurl: /public-topic/\n---\n",
+        "reader/staff/docs/guide.md": "---\ntitle: Public namesake\nurl: /public-namesake/\n---\n",
+        "reader/manual/staff/docs/guide.md": "---\ntitle: Deployed namesake\nurl: /another-public-namesake/\n---\n",
+        "reader/staff/local.md": "---\ntitle: Local owner\n---\n",
+        "staff/docs/guide.md": "---\ntitle: Staff guide\n---\n",
+    })
+    log = build_site(root, temp, hugo)
+    public = root / "public"
+    html = (public / "docs/start/index.html").read_text()
+    markdown = (public / "docs/start/index.md").read_text()
+    for label, url in role_cases.items():
+        target = "/manual" + url.removeprefix("/manual")
+        expect_links(html, [(label, target, "" if label == "own" else "role")], "role namesake")
+        warning = f'listed role "reader" links to unlisted role "staff" via "{url}" in docs/start.md'
+        if f"[{label}]({target})" not in markdown or log.count(warning) != (0 if label == "own" else 1):
+            raise ValueError(f"role namesake: incorrect Markdown URL or diagnostic for {label}")
+    for route, title in (("staff/docs/guide", "Staff guide"), ("public-namesake", "Public namesake"),
+                         ("staff/local", "Local owner")):
+        if f"<title>{title}" not in (public / route / "index.html").read_text():
+            raise ValueError(f"role namesake: {route} should contain {title}")
+
+    two_versions = """baseURL: https://example.org/manual/
+theme: oink
+defaultContentVersion: v4.2
+versions: {v4.2: {weight: 1}, v4.1: {weight: 2}}
+outputs: {home: [HTML], page: [HTML, markdown]}
+module:
+  mounts:
+    - {source: latest, target: content, sites: {matrix: {versions: [v4.2]}}}
+    - {source: v41, target: content, sites: {matrix: {versions: [v4.1]}}}
+"""
+    shadow = {
+        "latest/custom.md": "---\ntitle: Custom v42\nurl: /v4.1/both/\naliases: [/v4.1/alias-both/]\n---\n",
+        "latest/reader.md": "---\ntitle: Reader\n---\n[shadow](/v4.1/both/) [shadow-alias](/v4.1/alias-both/) "
+                            "[shadow-md](/v4.1/both/index.md)\n",
+        "v41/both.md": "---\ntitle: Moved v41\nslug: moved-away\n---\n",
+        "v41/docs/guide.md": "---\ntitle: V41 Guide\n---\n",
+    }
+    # 1. The route index does not need a rendered home: a page published at
+    #    the written address still answers it.
+    root = site("followup-no-home", two_versions + "cascade:\n  - target: {kind: home}\n"
+                "    build: {list: never, render: never}\n", shadow)
+    build_site(root, temp, hugo)
+    expect_links((root / "public/reader/index.html").read_text(encoding="utf-8"), (
+        ("shadow", "/manual/v4.1/both/", ""),
+        ("shadow-alias", "/manual/v4.1/alias-both/", ""),
+        ("shadow-md", "/manual/v4.1/both/index.md", ""),
+    ), "no-home guard")
+
+    # 2. A single role published in its own directory: its prefix is a
+    #    dimension of the address the guard compares.
+    root = site("followup-single-role", two_versions + "defaultContentRole: public\n"
+                "defaultContentRoleInSubdir: true\nroles: {public: {weight: 1}}\n", {
+        **shadow,
+        "latest/custom.md": "---\ntitle: Custom v42\nurl: v4.1/both/\n---\n",
+        "latest/reader.md": "---\ntitle: Reader\n---\n[prefixed-shadow](/public/v4.1/both/)\n",
+    })
+    build_site(root, temp, hugo)
+    expect_links((root / "public/public/reader/index.html").read_text(encoding="utf-8"), (
+        ("prefixed-shadow", "/manual/public/v4.1/both/", ""),
+    ), "single-role guard")
+
+    # 3. Sharing: a page answers its own address before an alias there; the
+    #    page's own merged value wins (a section's own false does not stop an
+    #    outer cascade for its pages, a cascade to pages does); no depth limit;
+    #    Home counts only for itself.
+    deep = "/".join(f"s{i}" for i in range(34))
+    files = {
+        "latest/_index.md": "---\ntitle: Home\nversion_shared: true\n---\n",
+        "latest/blog/_index.md": "---\ntitle: Blog\nversion_shared: true\ncascade:\n  params:\n    version_shared: true\n---\n",
+        "latest/blog/post.md": "---\ntitle: Post\naliases: [/ops/setup/]\n---\n",
+        "latest/blog/closed/_index.md": "---\ntitle: Closed\nversion_shared: false\n---\n",
+        "latest/blog/closed/article.md": "---\ntitle: Article\n---\n",
+        "latest/guide/_index.md": "---\ntitle: Guide\nversion_shared: true\n---\n",
+        "latest/guide/inner/_index.md": "---\ntitle: Inner\ncascade:\n  - params: {version_shared: false}\n    target: {kind: page}\n---\n",
+        "latest/guide/inner/child.md": "---\ntitle: Child\n---\n",
+        "latest/ops/setup.md": "---\ntitle: Setup\n---\n",
+        "latest/deep/_index.md": "---\ntitle: Deep\nversion_shared: true\n---\n",
+        f"latest/deep/{deep}/post.md": "---\ntitle: Deep post\n---\n",
+        "v41/_index.md": "---\ntitle: Home\n---\n",
+        "v41/docs/reader.md": "---\ntitle: Reader\n---\n"
+            "[closed-section](/blog/closed/) [closed-child](/blog/closed/article/) "
+            "[outer-inner](/guide/inner/) [inner-child](/guide/inner/child/) "
+            f"[deep](/deep/{deep}/post/) [same-path](/ops/setup/)\n",
+    }
+    for i in range(34):
+        files[f"latest/deep/{'/'.join(f's{j}' for j in range(i + 1))}/_index.md"] = "---\ntitle: Level\n---\n"
+    root = site("followup-shared", two_versions + "params:\n  ui: {version_link: true}\n", files)
+    build_site(root, temp, hugo)
+    expect_links((root / "public/v4.1/docs/reader/index.html").read_text(encoding="utf-8"), (
+        ("closed-section", "/blog/closed/", "missing"),
+        ("closed-child", "/manual/blog/closed/article/", "latest"),
+        ("outer-inner", "/manual/guide/inner/", "latest"),
+        ("inner-child", "/guide/inner/child/", "missing"),
+        ("deep", f"/manual/deep/{deep}/post/", "latest"),
+        ("same-path", "/ops/setup/", "missing"),
+    ), "version_shared")
+    if (version_link((root / "public/index.html").read_text(encoding="utf-8")) is not None
+            or version_link((root / "public/ops/setup/index.html").read_text(encoding="utf-8"))
+            != "https://example.org/manual/v4.2/ops/setup/"):
+        raise ValueError("a shared Home must not offer a pinned link; an unshared page must")
+
+    # 4. A default-role edition whose cascade renders nothing is not one of
+    #    the role's editions, so an implicit link adapts to the default.
+    root = site("followup-suppressed-default", """baseURL: https://example.org/manual/
+theme: oink
+defaultContentRole: public
+defaultContentVersion: v4.2
+defaultContentLanguage: en
+roles: {public: {weight: 1}, spec: {weight: 2}}
+versions: {v4.2: {weight: 1}, v4.1: {weight: 2}}
+languages: {en: {weight: 1}, zh: {weight: 2}}
+cascade:
+  - target: {sites: {matrix: {roles: [spec], languages: [en]}}}
+    build: {list: never, render: never}
+  - target: {sites: {matrix: {roles: [spec], versions: [v4.2]}}}
+    build: {list: never, render: never}
+  - target: {sites: {matrix: {roles: [public], versions: [v4.1]}}}
+    build: {list: never, render: never}
+module:
+  mounts:
+    - {source: pub-v42, target: content, sites: {matrix: {roles: [public], versions: [v4.2]}}}
+    - {source: pub-v41, target: content, sites: {matrix: {roles: [public], versions: [v4.1]}}}
+    - {source: spec-v41, target: content, sites: {matrix: {roles: [spec], versions: [v4.1], languages: [zh]}}}
+""", {
+        "pub-v42/operators/setup.md": "---\ntitle: Setup\n---\n",
+        "pub-v42/operators/setup.zh.md": "---\ntitle: 安装\n---\n",
+        "pub-v41/docs/old.md": "---\ntitle: Old\n---\n",
+        "spec-v41/design/storage.zh.md": "---\ntitle: 存储\n---\n"
+            "[adapt-default](/operators/setup/) [force-role](/public/operators/setup/)\n",
+    })
+    build_site(root, temp, hugo)
+    expect_links((root / "public/spec/v4.1/zh/design/storage/index.html").read_text(encoding="utf-8"), (
+        ("adapt-default", "/manual/zh/operators/setup/", "role"),
+        ("force-role", "/manual/zh/operators/setup/", "role"),
+    ), "suppressed default edition")
+
+    # 5. A pinned link escapes baseURL's path once: %23 stays %23.
+    root = site("followup-hash-base", two_versions.replace("https://example.org/manual/", "https://example.org/hand%23book/")
+                + "params:\n  ui: {version_link: true}\n", {
+        "latest/docs/install.md": "---\ntitle: Install\n---\n",
+        "v41/docs/install.md": "---\ntitle: Install\n---\n",
+    })
+    build_site(root, temp, hugo)
+    for rel, expected in (("docs/install/index.html", "https://example.org/hand%23book/v4.2/docs/install/"),
+                          ("v4.1/docs/install/index.html", "https://example.org/hand%23book/v4.1/docs/install/")):
+        if version_link((root / "public" / rel).read_text(encoding="utf-8")) != expected:
+            raise ValueError(f"pinned link for {rel} must be {expected}")
+
+    # 6. The representative image keeps its query and fragment on every URL
+    #    derived from it: metadata, JSON-LD, the blog card, the hero, sharing.
+    root = site("followup-featured", """baseURL: https://example.org/manual/
+theme: oink
+params:
+  ui: {blog_index: cards, featured_image: hero, share: [pinterest]}
+""", {
+        "content/blog/_index.md": "---\ntitle: Blog\n---\n",
+        "content/blog/post/index.md": "---\ntitle: Post\ndate: 2026-01-02\nimages: ['cover.png?v=3#c']\n---\nBody.\n",
+    })
+    shutil.copyfile(ROOT / "tests/site/content/fixtures/media-primitives/page.png", root / "content/blog/post/cover.png")
+    build_site(root, temp, hugo)
+    post = (root / "public/blog/post/index.html").read_text(encoding="utf-8")
+    listing = (root / "public/blog/index.html").read_text(encoding="utf-8")
+    absolute = "https://example.org/manual/blog/post/cover.png?v=3#c"
+    if (f'property="og:image" content="{absolute}"' not in post
+            or f'name="twitter:image" content="{absolute}"' not in post
+            or f'"image":"{absolute}"' not in post
+            or not re.search(r'td-featured-hero"[^>]*><img src="/manual/blog/post/cover_hu_[^"]+\.webp\?v=3#c"', post)
+            or "media=https%3A%2F%2Fexample.org%2Fmanual%2Fblog%2Fpost%2Fcover.png%3Fv%3D3%23c" not in post
+            or not re.search(r'td-blog-card__image" src="/manual/blog/post/cover_hu_[^"]+\.png\?v=3#c"', listing)):
+        raise ValueError("the representative image lost its query or fragment in metadata, card, hero or share")
+
+    # 7. A pinned link must open this very page on this deployment.
+    def scanned(name, pages, rules):
+        public = temp / name
+        for rel, url in pages.items():
+            path = public / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('<!doctype html><html data-td-preset="paper"><body>'
+                            '<script type="application/json" id="td-action-manifest">'
+                            + json.dumps({"version": 1, "actions": [{"id": "copy_version_link", "available": True, "url": url}]})
+                            + "</script></body></html>")
+        (public / "_redirects").write_text(rules)
+        _, errors = scan(public, None, "https://en.example.org/handbook/")
+        return [error for error in errors if "td-action-manifest" in error]
+    base = "https://en.example.org/handbook/"
+    for name, pages, rules, message in (
+        ("pin-foreign", {"index.html": "https://zh.example.org/handbook/v2/"}, "", "leaves"),
+        ("pin-outside", {"index.html": base + "v2/"}, "/handbook/v2/* /elsewhere/:splat 302\n", "leaves"),
+        ("pin-other-page", {"index.html": base + "v2/", "docs/guide/index.html": base + "v2/docs/guide/"},
+         "/handbook/v2/docs/guide/ /handbook/ 302\n/handbook/v2/* /handbook/:splat 302\n", "opens index.html, not docs/guide/index.html"),
+        ("pin-same-page", {"index.html": base + "v2/", "docs/guide/index.html": base + "v2/docs/guide/"},
+         "/handbook/v2/* /handbook/:splat 302\n", None),
+    ):
+        errors = scanned(name, pages, rules)
+        if (message is None) != (not errors) or (message and not any(message in error for error in errors)):
+            raise ValueError(f"{name}: pinned-link scan expected {message!r}, got {errors}")
 
 
 def role_path_errors(log: str) -> list[str]:
@@ -2329,12 +3427,14 @@ def main() -> int:
                                         for version in VERSIONS for lang in ("en", "zh")):
                     raise ValueError(f"{name}: a configured link must be reported once per site: {configured}")
                 missing = [line for line in missing if "/tracker/" not in line]
-                if len(missing) != 6 or any('"/nowhere/"' not in line and '"/v3.2/docs/vault/"' not in line for line in missing):
-                    raise ValueError(f"{name}: unexpected missing-link diagnostics: {missing}")
-                # Each names its page and the version and language that differ.
-                scopes = [re.search(r" in docs/links/index\.zh\.md \[([^\]]+)\]$", line.strip()) for line in missing]
-                if sorted(scope[1] for scope in scopes if scope) != sorted(f"{version} zh" for version in VERSIONS * 2):
-                    raise ValueError(f"{name}: missing-link diagnostics must name their source: {missing}")
+                expected_missing = sorted(
+                    [f'unresolved site link "{dest}" in docs/links/index.zh.md [{version} zh]'
+                     for version in VERSIONS for dest in ("/nowhere/", "/v3.2/docs/vault/")]
+                    + ['unresolved site link "/docs/next/" in docs/links/index.zh.md [v4.1 zh]']
+                )
+                actual_missing = sorted(line.split("WARN", 1)[-1].strip() for line in missing)
+                if actual_missing != expected_missing:
+                    raise ValueError(f"{name}: unexpected missing-link diagnostics: {actual_missing}")
                 check_fixture(public, url, redirect=not extra)
                 checked, leaks = scan(public, list(VERSIONS[1:]), url, allowed_missing=FIXTURE_MISSING)
                 count += checked
@@ -2363,6 +3463,7 @@ def main() -> int:
 
             check_markdown_only_links(temp, args.hugo)
             check_plain(temp, args.hugo)
+            check_static_directories(temp, args.hugo)
             check_independent_archive(temp, args.hugo)
             check_language_peers(temp, args.hugo)
             check_published_translations(temp, args.hugo)
@@ -2373,6 +3474,8 @@ def main() -> int:
             check_complement_collections(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
             check_version_canonical_fallbacks(temp, args.hugo)
+            check_url_consensus_contracts(temp, args.hugo)
+            check_review_followups(temp, args.hugo)
 
             # The Markdown home still locates this version and its aliases.
             status, log, public = build("no-home", base, "outputs:\n  home: [markdown, LLMS]\n")

@@ -75,7 +75,7 @@
 {{- end -}}
 {{- $body := strings.TrimSpace (printf "%s" .InnerDeindent) -}}
 {{- if $ok -}}
-{{- $format := lower (.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}
   {{- $markdownTitle := partial "content/markdown-escape.html" $title -}}
   {{- $line := printf "**%s**" $markdownTitle -}}

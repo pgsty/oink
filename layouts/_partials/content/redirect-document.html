@@ -3,10 +3,30 @@
 <head>
   <meta charset="utf-8">
   <title>{{ .title }}</title>
-  {{- if .noindex }}
+  {{- if or .noindex (not hugo.IsProduction) (eq .page.Language.Lang "xx") }}
   <meta name="robots" content="noindex, nofollow">
   {{- end }}
   <link rel="canonical" href="{{ .target.Permalink }}">
+  <script>
+    (function () {
+      var target = {{ .href }};
+      {{- with .hostTargets }}
+      var byHost = {{ . }};
+      var key = location.origin + location.pathname.replace(/(?:\/index\.html)?\/?$/, '/');
+      if (Object.prototype.hasOwnProperty.call(byHost, key)) target = byHost[key];
+      {{- end }}
+      try {
+        var u = new URL(target, location.href);
+        if (location.search) {
+          u.search = u.search
+            ? u.search + '&' + location.search.slice(1)
+            : location.search;
+        }
+        if (location.hash && !u.hash) u.hash = location.hash;
+        if (u.href !== location.href) location.replace(u.href);
+      } catch (_) {}
+    })();
+  </script>
   <meta http-equiv="refresh" content="0; url={{ .href }}">
 </head>
 <body><main><a href="{{ .href }}">{{ .title }}</a></main></body>

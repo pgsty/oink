@@ -1,6 +1,6 @@
 {{- $page := .page -}}
 {{- $kind := .kind | default "fig" -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $aggregate := and (eq $format "print") ($page.Store.Get "tdBookAggregate") -}}
 {{- $entries := slice -}}
 {{- $root := partial "shell/sidebar-root.html" $page -}}

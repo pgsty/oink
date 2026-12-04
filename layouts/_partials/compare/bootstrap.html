@@ -8,6 +8,8 @@
           frame && frame.hasAttribute('data-td-compare-frame') &&
           frame.closest('dialog[data-td-compare][open]')) {
         window.OinkComparePane = true;
+        var hostPreset = window.parent.document.documentElement.getAttribute('data-td-preset');
+        if (hostPreset) document.documentElement.setAttribute('data-td-preset', hostPreset);
         document.documentElement.setAttribute('data-td-compare-pane', '');
         // The parsed article is readable now; images and embeds may still load.
         document.addEventListener('DOMContentLoaded', function () {

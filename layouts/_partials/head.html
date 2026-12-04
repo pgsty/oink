@@ -46,6 +46,9 @@
      site default reaches the reader again. appearance.js owns later changes. */ -}}
 <script>
   (function() {
+    {{ if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+    if (window.OinkComparePane) return;
+    {{ end -}}
     var root = document.documentElement;
     var allowed = {{ $preset.offered | jsonify | safeJS }};
     var canvases = {{ $canvases | jsonify | safeJS }};
@@ -154,10 +157,7 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
 {{ partial "opengraph.html" . -}}
 {{ partial "schema.html" . -}}
 {{ partial "twitter_cards.html" . -}}
-{{- $cssLanding := or .IsHome (eq .Layout "landing") -}}
-{{- $cssExpo := and (eq $outputFormat "html") (or (eq .Type "expo") (and (eq .Type "blog") .IsSection (ne .Layout "releases"))) -}}
-{{- $cssCompare := and (eq $outputFormat "html") (partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL) -}}
-{{ partialCached "head-css.html" . (printf "head-css-%s-%s-%s-%t-%t-%t-%t" .Site.BaseURL .Site.Language.Lang .Site.Language.Direction $preset.hasExperimental $cssLanding $cssExpo $cssCompare) -}}
+{{ partial "head-css.html" . -}}
 {{ partialCached "font-roles.html" . (printf "font-roles-%s-%s" .Site.BaseURL .Site.Language.Lang) -}}
 {{ partial "theme-color.html" . -}}
 {{ partial "shell/prepaint.html" . -}}

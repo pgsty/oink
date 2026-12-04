@@ -137,6 +137,9 @@ def main():
         ('fixed', '    preset: slate\n    preset_menu: [slate]\n', 'slate', False, False),
         ('ink-default', "    preset: ink\n    preset_menu: true\n    theme_color: '#245f94'\n", 'ink', True, False),
         ('terminal-fixed', "    preset: terminal\n    theme_color: '#245f94'\n", 'terminal', False, False),
+        ('missing-ink', '    preset: ink\n    preset_menu: [paper, slate]\n', 'ink', True, False),
+        ('invalid-menu', '    preset_menu: {ink: true}\n', 'paper', False, False),
+        ('reserved', '    preset: folio\n', 'paper', False, False),
         ('experiments', '    preset_menu: [paper, slate, ink, terminal]\n    dark_mode: true\n', 'paper', True, True),
         ('all', '    preset_menu: [' + ', '.join(reversed(ALL)) + ']\n    dark_mode: true\n', 'paper', True, True),
         ('news-fixed', '    preset: news\n', 'news', False, False),
@@ -152,10 +155,15 @@ def main():
             assert result.returncode == 0, result.stdout+result.stderr
             if name.startswith('invalid-enable-'):
                 assert 'params.ui.dark_mode.enable must be a boolean' in result.stdout + result.stderr, name
+            expected = {'paper', 'slate', 'ink', 'terminal'} if name == 'experiments' else set(ALL) if name == 'all' else (
+                {'paper', 'slate', 'ink'} if name in ('ink-default', 'missing-ink') else {'paper', 'slate'} if menu else set())
+            needs_palette = bool(({preset} | expected).intersection(EXPERIMENTS))
             for path in ('index.html', 'docs/index.html', '404.html', '_print/docs/index.html'):
                 html = (site/'public'/path).read_text()
                 assert f'data-td-preset="{preset}"' in html, (name, path)
                 assert f'data-td-site-preset="{preset}"' in html, (name, path)
+                linked = re.search(r'href="/sub/css/experimental-presets(?:\.min\.[a-f0-9]+)?\.css"', html)
+                assert bool(linked) == needs_palette, (name, path, 'experimental stylesheet')
             html = (site/'public/docs/index.html').read_text()
             assert ('data-td-preset-value=' in html) == menu, name
             assert ('data-bs-theme-value=' in html) == dark, name
@@ -164,8 +172,6 @@ def main():
                 assert ('<meta name="color-scheme" content="light dark">' in html) == dark, name
             assert ("getItem('td-preset')" in html) == menu, name
             offered = set(re.findall(r'data-td-preset-value="([a-z]+)"', html))
-            expected = {'paper', 'slate', 'ink', 'terminal'} if name == 'experiments' else set(ALL) if name == 'all' else (
-                {'paper', 'slate', 'ink'} if name == 'ink-default' else {'paper', 'slate'} if menu else set())
             assert offered == expected, (name, offered, expected)
             # The menu keeps one order whatever order a list gives, and lays
             # three, five or six styles out in three columns.

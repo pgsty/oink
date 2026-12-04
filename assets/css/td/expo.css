@@ -17,7 +17,7 @@ body.td-expo-shell:has(.td-expo-viewer[open]) {
   max-width: none;
 }
 
-.td-expo-content > .lead {
+:where(.td-expo-content) > .lead {
   max-width: 65ch;
 }
 

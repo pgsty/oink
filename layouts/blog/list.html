@@ -1,3 +1,6 @@
+{{ define "td-style-layout" -}}
+{{- .Store.Set "tdStyleLayout/html" "blog" -}}
+{{ end -}}
 {{ define "main" -}}
 
 <div class="td-content">
@@ -35,7 +38,7 @@
   {{ end -}}
   {{ if or (ne $mode "table") $toggle -}}
   <div class="td-blog-posts__paged">
-    {{ if or (eq $mode "gallery") $toggle -}}
+    {{ if $index.gallery -}}
     {{ partial "shell/blog-gallery.html" (dict "page" . "pages" $pager.Pages) -}}
     {{ end -}}
     {{ if or (eq $mode "cards") $toggle -}}

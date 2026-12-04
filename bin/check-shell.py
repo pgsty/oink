@@ -11,6 +11,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 
+from stylesheet_tokens import check_bundle_tokens
 from test_site import fixture_config_args, run_hugo_process
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def check_sources() -> list[str]:
     content_styles = (ROOT / "assets/css/td/content.css").read_text()
     comments_styles = (ROOT / "assets/css/td/giscus.css").read_text()
     blog_list = (ROOT / "layouts/blog/list.html").read_text()
+    blog_presentation = (ROOT / "layouts/_partials/shell/blog-index-presentation.html").read_text()
     blog_state = (ROOT / "layouts/_partials/shell/blog-index-state.html").read_text()
     blog_card = (ROOT / "layouts/_partials/shell/blog-card.html").read_text()
     blog_styles = (ROOT / "assets/css/td/shell/blog.css").read_text()
@@ -452,12 +454,12 @@ def check_sources() -> list[str]:
             and "['light', 'dark', 'auto']" in keyboard,
             "y no longer cycles light, dark, and system color modes", errors)
     # Blog form and width remain page-overridable parameters.
-    require('partial "ui-param.html" (dict "page" . "key" "blog_index")' in blog_state
+    require('partial "ui-param.html" (dict "page" . "key" "blog_index")' in blog_presentation
             and 'partial "ui-param.html" (dict "page" . "key" "blog_index_columns")' in blog_state,
             "blog index form or column count is not a ui-param with a front matter override", errors)
-    require('"allowed" (slice "list" "cards" "table" "gallery")' in blog_state
-            and '"key" "params.ui.blog_index"' in blog_state
-            and '"fallback" "list"' in blog_state,
+    require('"allowed" (slice "list" "cards" "table" "gallery")' in blog_presentation
+            and '"key" "params.ui.blog_index"' in blog_presentation
+            and '"fallback" "list"' in blog_presentation,
             "blog index form is not validated against its enum with a documented fallback", errors)
 
     # The switch renders every form and records the published default.
@@ -963,47 +965,6 @@ def check_series_sources() -> list[str]:
     return errors
 
 
-def check_css_token_integrity(public: Path) -> list[str]:
-    """Every `--td-*` the stylesheet reads is one somebody actually writes.
-
-    A custom property that is referenced but never set resolves to nothing, and
-    the declaration using it is dropped -- no warning, no failed build, just a
-    hover ground or a measure that quietly stops existing. That is how a token
-    living in one author's uncommitted work can be consumed by another's
-    committed code and still pass every gate. A reference is answered three
-    ways: the stylesheet defines it, a template or the browser runtime sets it
-    on an element, or the reference carries its own fallback.
-    """
-
-    errors: list[str] = []
-    sheets = [
-        sheet for sheet in sorted((public / "css").glob("*.min.*.css"))
-        if not sheet.name.startswith("fontawesome.")
-    ]
-    if not any(sheet.name.startswith("main.min.") for sheet in sheets):
-        return ["no compiled stylesheet to check for dangling custom properties"]
-    css = "".join(sheet.read_text(encoding="utf-8") for sheet in sheets)
-    defined = set(re.findall(r"(--td-[a-z0-9-]+)\s*:", css))
-    # `var(--x)` is a bare reference; `var(--x, ...)` answers itself and is how
-    # the theme exposes an author-overridable knob.
-    bare = set(re.findall(r"var\(\s*(--td-[a-z0-9-]+)\s*\)", css))
-    dangling = sorted(bare - defined)
-    if not dangling:
-        return errors
-    written = ""
-    for folder in ("layouts", "assets/js"):
-        for path in (ROOT / folder).rglob("*"):
-            if path.is_file() and path.suffix in {".html", ".js"}:
-                written += path.read_text(encoding="utf-8", errors="ignore")
-    for token in dangling:
-        if token not in written:
-            errors.append(
-                f"{token} is read by the stylesheet but never set -- define it, "
-                f"set it from a template or the runtime, or give the reference "
-                f"a fallback")
-    return errors
-
-
 def build_example(hugo: str) -> list[str]:
     errors: list[str] = []
     with tempfile.TemporaryDirectory(prefix="oink-shell-") as temporary:
@@ -1025,7 +986,7 @@ def build_example(hugo: str) -> list[str]:
         )
         if result.returncode:
             return ["fixture failed to build:\n" + result.stdout + result.stderr]
-        errors.extend(check_css_token_integrity(public))
+        errors.extend(check_bundle_tokens(public))
         page = public / "fixtures/content-primitives/index.html"
         require(page.is_file(), "feedback fixture page is missing", errors)
         if page.is_file():

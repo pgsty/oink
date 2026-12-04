@@ -1,5 +1,6 @@
 {{- with partial "content/home-redirect.html" . -}}{{ . }}{{- else -}}
 {{- .Page.Store.Set "tdOutputFormat" "html" -}}
+{{- block "td-style-layout" . }}{{ end -}}
 <!doctype html>
 <html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
   <head>

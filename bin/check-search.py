@@ -417,6 +417,29 @@ def validate_dialog_callers(workspace: Path) -> None:
     require("BAD_HIDDEN" not in log and len(json.loads(index_path(output, "en").read_bytes())) == 1,
             "a locally listed or unlisted page participated in search")
 
+    # Only home is rendered. Indexing initializes the ordinary HTML page's
+    # flag, which a concurrent reader layout (e.g. featured-image-mode) owns.
+    config = json.loads((site / "hugo.json").read_text())
+    config.update(renderSegments=["home"], segments={"home": {"includes": [{"kind": "home"}]}})
+    write_probe(site / "hugo.json", json.dumps(config))
+    write_probe(site / "layouts/home.html", '''
+        {{ .Store.Set "tdOutputFormat" "html" }}
+        {{ if eq .Language.Lang "en" }}
+          {{ $res := partial "search/index-resources.html" . }}
+        {{ else }}
+          {{ $res := resources.Get "json/offline-search-index.json" | resources.ExecuteAsTemplate "source-check.json" . }}
+          {{ len $res.Content }}
+        {{ end }}
+        {{ with .Site.GetPage "/docs/one" }}<p>Reader format {{ .Store.Get "tdOutputFormat" }}</p>{{ end }}''')
+    partial_output = workspace / "home-only"
+    run_hugo(site, partial_output, workspace / "cache-home-only")
+    require(not (partial_output / "docs/one/index.html").exists()
+            and all("Reader format html" in (partial_output / name).read_text()
+                    for name in ("index.html", "zh/index.html")),
+            "index assembly removed an HTML worker's output-format flag")
+    del config["renderSegments"]
+    write_probe(site / "hugo.json", json.dumps(config))
+
     # Collect statistics on ordinary theme pages, with no custom dialog to seed the IDs.
     for layout in ("home.html", "docs/single.html"):
         (site / "layouts" / layout).unlink()

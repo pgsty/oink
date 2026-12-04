@@ -33,7 +33,7 @@
 {{- $body := false -}}
 {{- $bytes := 0 -}}
 {{- if $cfg.stock -}}
-  {{- $built := partial "search/build-index.html" (dict "home" .Site.Home "entries" ($cfg.cache.Get "entries")) -}}
+  {{- $built := partial "search/build-index.html" (dict "page" . "entries" ($cfg.cache.Get "entries")) -}}
   {{- $content = $built.index -}}
   {{- if $built.body -}}
     {{- $bytes = $built.bytes -}}

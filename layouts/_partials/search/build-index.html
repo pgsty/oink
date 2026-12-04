@@ -1,4 +1,7 @@
-{{- $site := .home.Site -}}
+{{- $caller := or .page .home -}}
+{{- $site := $caller.Site -}}
+{{- $publishingHTML := and ($caller.OutputFormats.Get "html") (not ($caller.AlternativeOutputFormats.Get "html"))
+      (eq (lower ($caller.Store.Get "tdOutputFormat" | default "html")) "html") -}}
 {{- $opts := partialCached "search/index-options.html" $site $site -}}
 {{- $selection := partialCached "search/index-pages.html" $site $site -}}
 {{- $entries := .entries | default (newScratch) -}}
@@ -11,7 +14,7 @@
     {{- if $entry -}}
       {{- $entries.Delete $page.Path -}}
     {{- else -}}
-      {{- $entry = partial "search/page-entry.html" (dict "page" $page "opts" $opts "html" .) -}}
+      {{- $entry = partial "search/page-entry.html" (dict "page" $page "opts" $opts "html" . "publishingHTML" $publishingHTML) -}}
     {{- end -}}
     {{- $rows.Set $page.Path $entry -}}
     {{- $total = add $total $entry.bytes 1 -}}

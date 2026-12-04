@@ -10,6 +10,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **QR codes in the share bar.** Add `qr` to `params.ui.share` or a page's
+  `share` list to let readers scan its permalink with a camera or a QR app.
+  Hugo generates the image locally. Click the address beneath the code to copy
+  it. With JavaScript disabled, the address stays selectable and the code can
+  still be scanned.
+
 - **Native Hugo roles (audience spaces) and version Duo View.** Build public and
   internal manuals as Hugo roles in one project without forcing every role to
   share the project's full language and version matrix:

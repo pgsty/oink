@@ -503,7 +503,7 @@
               "default": false
             },
             "share": {
-              "description": "Page-end share bar: a list drawn from x | bluesky | mastodon | facebook | linkedin | reddit | hackernews | telegram | whatsapp | line | pinterest | weibo | chatgpt | claude | email | copy. Empty means no bar. Every entry is a plain link (or the local copy button), never a platform script or a share count. Discord publishes no share-intent URL, so `copy` stands in for it. Front matter `share: [x, copy]` replaces the list for one page and `share: false` turns its bar off; a section cascade scopes the bar to, say, the blog.",
+              "description": "Page-end share bar: a list drawn from x | bluesky | mastodon | facebook | linkedin | reddit | hackernews | telegram | whatsapp | line | pinterest | weibo | chatgpt | claude | email | qr | copy. Empty means no bar. The qr control shows a locally generated code for the page permalink. Other entries are intent links or the local copy button. Discord publishes no share-intent URL, so `copy` stands in for it. Front matter `share: [x, copy]` replaces the list for one page and `share: false` turns its bar off; a section cascade scopes the bar to, say, the blog.",
               "type": "array",
               "default": []
             },

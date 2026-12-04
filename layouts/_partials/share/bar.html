@@ -6,13 +6,37 @@
   data-td-t-copied="{{ T "ui_copy_link_success" }}" data-td-t-copy-error="{{ T "ui_copy_link_error" }}">
   {{- /* The group label replaces a visible heading. */}}
   <div class="td-share__items" role="group" aria-label="{{ T "ui_share" }}">
-    {{- range . }}
+    {{- range $index, $_ := . }}
     {{- if .url }}
     <a class="td-share__item td-share__item--{{ .id }}" href="{{ .url }}"
       {{ if .blank }}target="_blank" rel="noopener noreferrer" {{ end -}}
       title="{{ .label }}" aria-label="{{ .label }}">
       <span class="td-share__icon"><i class="{{ .icon }}" aria-hidden="true"></i></span>
     </a>
+    {{- else if .qr }}
+    {{- $panel := printf "td-share-qr-%d" $index }}
+    <button type="button" class="td-share__item td-share__item--qr" popovertarget="{{ $panel }}"
+      title="{{ .label }}" aria-label="{{ .label }}">
+      <span class="td-share__icon"><i class="{{ .icon }}" aria-hidden="true"></i></span>
+    </button>
+    <figure class="td-share__qr-panel" id="{{ $panel }}" popover="auto">
+      <figcaption>{{ T "ui_share_qr_scan" }}</figcaption>
+      <img src="{{ .qr.RelPermalink }}" width="{{ .qr.Width }}" height="{{ .qr.Height }}" alt="" loading="lazy">
+      <div class="td-share__qr-caption">
+        <span class="td-share__qr-url" dir="ltr">
+          {{- /* Keep scheme://host together and allow wrapping at path separators. */ -}}
+          {{- range $i, $part := split $page.Permalink "/" -}}
+            {{- if $i }}/{{ if gt $i 2 }}<wbr>{{ end }}{{ end -}}
+            {{- $part -}}
+          {{- end -}}
+        </span>
+        <button type="button" class="td-share__qr-copy" hidden data-td-action="copy_link" data-td-url="{{ $page.Permalink }}"
+          title="{{ T "ui_copy_link" }}">
+          <span class="visually-hidden">{{ T "ui_copy_link" }}</span>
+          {{ partialCached "shell/icon.html" "check" "check" }}
+        </button>
+      </div>
+    </figure>
     {{- else }}
     <button type="button" class="td-share__item td-share__item--{{ .id }}"
       data-td-action="{{ .action }}" data-td-url="{{ $page.Permalink }}"

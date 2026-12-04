@@ -93,6 +93,8 @@ ui_copy_success: Markdown copied
 ui_copy_error: Could not copy Markdown
 ui_share: Share
 ui_share_email: Email
+ui_share_qr: Share via QR code
+ui_share_qr_scan: Scan to open this page
 ui_copy_link: Copy link
 ui_copy_link_success: Link copied
 ui_copy_link_error: Could not copy the link

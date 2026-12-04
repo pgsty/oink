@@ -164,7 +164,7 @@ ACCEPTED_SITE_CASES = [
     "map:\n  enable: true\n  tiles: ' https://tile.example.org/{z}/{x}/{y}.png '\n  attribution: Example\n  attribution_url: ' https://example.org/copyright '\n  subdomains: ' abc '",
     "ui:\n  dark_mode: true\n  feedback: true\n  page_context_menu: false",
     "ui:\n  dark_mode: {enable: true, show_menu: true}\n  expo: {mode: cards, size: 200}",
-    "ui:\n  share: [x, bluesky, mastodon, whatsapp, line, pinterest, chatgpt, claude, email, copy]",
+    "ui:\n  share: [x, bluesky, mastodon, whatsapp, line, pinterest, chatgpt, claude, email, qr, copy]",
     "ui:\n  toc_style: flow\n  toc_taxonomies: false\n  featured_image: hero",
     "ui:\n  theme_color: '#7c3aed'\n  theme_color_dark: '#a78bfa'",
     # Font roles by name. Quoted names, bare identifiers, a leading hyphen and
@@ -183,7 +183,7 @@ ACCEPTED_PAGE_CASES = [
     "sidebar_width_min: 260\nsidebar_width_max: 520\nsidebar_menu_foldable: false\nsidebar_expand_levels: 0",
     # The page key is the site key without ui.: a list replaces the site's,
     # and the bare boolean opts one page out of an inherited one.
-    "share: [x, copy]",
+    "share: [x, qr, copy]",
     "share: false",
     # The immersive blog recipe, as a section cascade would write it.
     "featured_image: hero\ntoc_style: flow\ntoc_taxonomies: false\nsidebar_enabled: false",

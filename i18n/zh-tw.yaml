@@ -149,6 +149,8 @@ ui_copy_success: 已複製 Markdown
 ui_copy_error: 無法複製 Markdown
 ui_share: 分享
 ui_share_email: 郵件
+ui_share_qr: 使用 QR Code 分享
+ui_share_qr_scan: 掃描以開啟此頁
 ui_copy_link: 複製連結
 ui_copy_link_success: 已複製連結
 ui_copy_link_error: 無法複製連結

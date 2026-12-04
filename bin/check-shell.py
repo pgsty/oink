@@ -687,21 +687,22 @@ def check_sources() -> list[str]:
     require(order == sorted(order), "page-end component order drifted", errors)
 
     # The share bar is the one page-end block that points outward, so its
-    # contract is what it may *not* do: it emits plain links and one local
-    # copy button, and it leaves every non-HTML output alone.
+    # service links, copy button, and locally generated QR image all stay in HTML.
     require('partial "share/items.html"' in share_bar,
             "share bar no longer renders the resolved descriptors", errors)
     require('$page.IsPage' in share_items and 'reflect.IsSlice' in share_items
             and 'warnf "invalid params.ui.share entry %q' in share_items
             and "dropping it" in share_items,
             "share targets are no longer a validated list on regular pages only", errors)
-    for marker in ("<iframe", "<script", "<img", "<link", "resources.GetRemote"):
+    for marker in ("<iframe", "<script", "<link", "resources.GetRemote"):
         require(marker.lower() not in (share_items + share_bar).lower(),
                 f"share bar emits or fetches {marker}", errors)
+    require(re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', share_items + share_bar)
+            == ["{{ .qr.RelPermalink }}"],
+            "share images must come from the local QR resource", errors)
     templates = re.findall(r'"template" "([^"]*)"', share_items)
-    require(len(templates) == 16 and all(
-                target.startswith(("https://", "mailto:")) or target == ""
-                for target in templates),
+    require(len(templates) == 15 and all(
+                target.startswith(("https://", "mailto:")) for target in templates),
             "a share target is not a plain https/mailto intent link", errors)
     # Discord has no share-intent endpoint. Anything claiming to be one would be
     # a guess at a private scheme, so the absence is part of the contract.
@@ -709,7 +710,7 @@ def check_sources() -> list[str]:
             "the share catalog gained a Discord target, which has no intent URL", errors)
     require('target="_blank" rel="noopener noreferrer"' in share_bar,
             "share links lost their external-link attributes", errors)
-    require(share_bar.count('aria-label="{{ .label }}"') == 2
+    require(share_bar.count('aria-label="{{ .label }}"') == 3
             and 'aria-hidden="true"' in share_bar,
             "share controls no longer name themselves for assistive technology", errors)
     # The row is glyphs alone: no visible heading, and the name it drops lives
@@ -2324,10 +2325,8 @@ def build_share_fixture(hugo: str) -> list[str]:
     merged "Title URL" string, Pinterest's pin with its `media` image, and an
     assistant prompt naming the permalink.
 
-    The last assertion is the feature's premise rather than a detail of it:
-    a build carrying every share target on every page still passes the
-    product-level trust check *without* --third-party, because everything the
-    bar emits is a plain link the reader may choose to follow.
+    A build carrying every share target still passes the product-level trust
+    check without --third-party. The QR resource stays on the site's origin.
     """
 
     errors: list[str] = []
@@ -2341,13 +2340,15 @@ def build_share_fixture(hugo: str) -> list[str]:
 title: Share fixture
 theme: {ROOT.name}
 disableKinds: [sitemap, taxonomy, term]
+outputs:
+  page: [HTML, markdown, print]
 params:
   offline_search: false
   ui:
     feedback: true
     share: [x, bluesky, mastodon, facebook, linkedin, reddit, hackernews,
             telegram, whatsapp, line, pinterest, weibo, chatgpt, claude,
-            email, copy]
+            email, qr, copy]
 """,
             encoding="utf-8",
         )
@@ -2367,6 +2368,15 @@ params:
             "---\ntitle: Pinned\ndate: 2026-08-17\n"
             "images: [/images/pin.png]\nshare: [pinterest]\n---\n\nBody.\n",
             encoding="utf-8",
+        )
+        # Encode a literal expected URL separately. A query-escaped URL or the
+        # path alone produces different PNG bytes even if the rendered link is right.
+        oracle = source / "layouts/_partials/hooks/body-end.html"
+        oracle.parent.mkdir(parents=True)
+        oracle.write_text(
+            '{{ if .IsHome }}{{ with images.QR "https://example.org/blog/shared/" '
+            '(dict "targetDir" "qr-reference" "scale" 5) }}'
+            '{{ $publish := .RelPermalink }}{{ end }}{{ end }}', encoding="utf-8",
         )
         result = run_hugo_process(
             [hugo, "--source", str(source), "--themesDir", str(ROOT.parent),
@@ -2402,8 +2412,25 @@ params:
             'data-td-action="copy_link" data-td-url="https://example.org/blog/shared/"',
         ):
             require(marker in shared, f"share fixture page lacks {marker}", errors)
-        require(shared.count('class="td-share__item td-share__item--') == 16,
+        require(shared.count('class="td-share__item td-share__item--') == 17,
                 "share fixture page did not render one control per target", errors)
+        panel = re.search(r'popovertarget="([^"]+)"', shared)
+        require(panel is not None and f'id="{panel[1]}" popover="auto"' in shared,
+                "QR button does not control its local popover", errors)
+        require('class="td-share__qr-copy" hidden data-td-action="copy_link" '
+                'data-td-url="https://example.org/blog/shared/"' in shared,
+                "QR copy control does not use the shared permalink action", errors)
+        figure = re.search(r'<figure class="td-share__qr-panel"[^>]*>(.*?)</figure>', shared, re.S)
+        require(figure is not None and figure[1].count("<button ") == 1 and "<a " not in figure[1]
+                and '<span class="td-share__qr-url" dir="ltr">https://example.org/blog/shared/</span>'
+                in figure[1].replace("<wbr>", ""),
+                "QR caption must expose one copy action and the exact readable address", errors)
+        published = list((public / "images/qr").glob("*.png"))
+        reference = list((public / "qr-reference").glob("*.png"))
+        require(len(published) == len(reference) == 1 and
+                published[0].read_bytes() == reference[0].read_bytes() and
+                f'src="/images/qr/{published[0].name}"' in shared,
+                "QR panel must publish the PNG for the exact page permalink", errors)
         # A page with no representative image leaves `media` off rather than
         # sending Pinterest an empty one.
         require('?url=https%3A%2F%2Fexample.org%2Fblog%2Fshared%2F'
@@ -2431,8 +2458,10 @@ params:
         for kind, relative in (("list", "blog/index.html"), ("home", "index.html")):
             page = (public / relative).read_text(encoding="utf-8")
             require("td-share" not in page, f"share bar leaked onto the {kind} page", errors)
-        feed = (public / "blog/index.xml").read_text(encoding="utf-8")
-        require("td-share" not in feed, "share bar leaked into the feed", errors)
+        for path in ("blog/index.xml", "blog/shared/index.md", "_print/blog/shared/index.html"):
+            output = (public / path).read_text(encoding="utf-8")
+            require("td-share" not in output and "/images/qr/" not in output,
+                    f"share controls or QR image leaked into {path}", errors)
 
         trust = subprocess.run(
             [sys.executable, str(ROOT / "bin/check-output-security.py"),
@@ -2444,6 +2473,24 @@ params:
         require(trust.returncode == 0,
                 "a site with every share target on no longer passes the trust check "
                 "without --third-party:\n" + trust.stdout.strip(), errors)
+
+        (source / "content/blog/qr-only.md").write_text(
+            "---\ntitle: Scan\nshare: [qr]\n---\n\nBody.\n", encoding="utf-8",
+        )
+        for base, warning in (("/guide/", "absolute HTTP(S) baseURL"),
+                              ("https://example.org/" + "p" * 3000 + "/", "cannot encode the permalink")):
+            result = run_hugo_process(
+                [hugo, "--source", str(source), "--themesDir", str(ROOT.parent),
+                 "--baseURL", base, "--destination", str(public)],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            require(result.returncode == 0 and warning in result.stdout + result.stderr,
+                    f"unusable QR address should warn about {warning} and build", errors)
+            shared = (public / "blog/shared/index.html").read_text(encoding="utf-8")
+            only = public / "blog/qr-only/index.html"
+            require("popovertarget=" not in shared and 'data-td-action="copy_link" data-td-url=' in shared
+                    and only.is_file() and "data-td-share" not in only.read_text(encoding="utf-8"),
+                    "an unusable QR address left an empty bar or removed other share controls", errors)
     return errors
 
 

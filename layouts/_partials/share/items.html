@@ -3,7 +3,7 @@
 {{- $allowed := slice
   "x" "bluesky" "mastodon" "facebook" "linkedin" "reddit" "hackernews"
   "telegram" "whatsapp" "line" "pinterest" "weibo"
-  "chatgpt" "claude" "email" "copy" -}}
+  "chatgpt" "claude" "email" "qr" "copy" -}}
 {{- $names := delimit $allowed " | " -}}
 {{- $items := slice -}}
 {{- $ids := slice -}}
@@ -63,8 +63,8 @@
       "form" "p" "template" "https://claude.ai/new?q=%s")
     "email" (dict "label" (T "ui_share_email") "icon" "fa-solid fa-envelope"
       "form" "tu" "template" "mailto:?subject=%s&body=%s")
-    "copy" (dict "label" (T "ui_copy_link") "icon" "fa-solid fa-link"
-      "form" "" "template" "")
+    "qr" (dict "label" (T "ui_share_qr") "icon" "fa-solid fa-qrcode" "form" "qr")
+    "copy" (dict "label" (T "ui_copy_link") "icon" "fa-solid fa-link" "form" "copy")
   -}}
   {{- range $id := $ids -}}
     {{- if not (in $allowed $id) -}}
@@ -72,11 +72,24 @@
     {{- else -}}
     {{- $entry := index $catalog $id -}}
     {{- $href := "" -}}
+    {{- $qr := false -}}
     {{- if eq $entry.form "ut" }}{{ $href = printf $entry.template $url $title -}}
     {{- else if eq $entry.form "u" }}{{ $href = printf $entry.template $url -}}
     {{- else if eq $entry.form "tu" }}{{ $href = printf $entry.template $title $url -}}
     {{- else if eq $entry.form "m" }}{{ $href = printf $entry.template $merged -}}
     {{- else if eq $entry.form "p" }}{{ $href = printf $entry.template $prompt -}}
+    {{- else if eq $entry.form "qr" -}}
+      {{- $address := urls.Parse $page.Permalink -}}
+      {{- if not (and $address.Hostname (in (slice "http" "https") $address.Scheme)) -}}
+        {{- warnf "share qr: set an absolute HTTP(S) baseURL to share %s across devices; omitting the QR code" $path -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- $result := try (images.QR $page.Permalink (dict "targetDir" "images/qr" "scale" 5)) -}}
+      {{- with $result.Err -}}
+        {{- warnf "share qr: cannot encode the permalink at %s: %s; omitting the QR code" $path . -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- $qr = $result.Value -}}
     {{- else if eq $entry.form "pin" -}}
       {{- $href = printf $entry.template $url $title -}}
       {{- $featured := partialCached "featured-image-resolve.html" $page $page.Site.BaseURL $page.Language.Lang $page.RelPermalink -}}
@@ -88,6 +101,7 @@
       "id" $id
       "label" $entry.label
       "icon" $entry.icon
+      "qr" $qr
       "url" $href
       "blank" (hasPrefix $href "https://")
       "action" (cond (eq $id "copy") "copy_link" "")) -}}

@@ -81,6 +81,14 @@
             announce(root, (root && root.dataset.tdTCopyError) || 'Copy failed');
           });
       });
+      // The address is selectable text until its copy action is bound.
+      if (control.classList.contains('td-share__qr-copy')) {
+        var address = control.parentElement.querySelector('.td-share__qr-url');
+        if (address) {
+          control.appendChild(address);
+          control.hidden = false;
+        }
+      }
     } else if (id === 'print') {
       control.addEventListener('click', function () {
         window.OinkActions.run(id, { source: 'page' });

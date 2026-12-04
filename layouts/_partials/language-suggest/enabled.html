@@ -1,0 +1,14 @@
+{{- $enabled := true -}}
+{{- $settings := slice (dict "value" .Site.Params.ui.language_suggest "where" "site configuration") -}}
+{{- if isset .Params "language_suggest" -}}
+  {{- $settings = $settings | append (dict "value" .Params.language_suggest "where" .Path) -}}
+{{- end -}}
+{{- range $settings -}}
+  {{- if eq (printf "%T" .value) "bool" -}}
+    {{- $enabled = and $enabled .value -}}
+  {{- else if ne .value nil -}}
+    {{- warnidf (printf "validate:bool:params.ui.language_suggest:%v" .value) "params.ui.language_suggest must be true or false; got %v at %s -- using true" .value .where -}}
+  {{- end -}}
+{{- end -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+{{- return (and $enabled (gt (len $targets) 1)) -}}

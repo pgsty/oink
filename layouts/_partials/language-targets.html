@@ -4,15 +4,16 @@
 {{- range $peer := .AllTranslations -}}
   {{- if partialCached "content/site-empty.html" $peer.Site $peer.Site.Language.Lang $peer.Site.Version.Name $peer.Site.Role.Name }}{{ continue }}{{ end -}}
   {{- with partial "content/published-html.html" $peer -}}
-    {{- $pages = merge $pages (dict $peer.Language.Lang .) -}}
+    {{- $pages = merge $pages (dict $peer.Language.Lang (dict "page" $peer "html" .)) -}}
   {{- end -}}
 {{- end -}}
 {{- $entries := slice -}}
 {{- $roots := slice -}}
 {{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
-  {{- $page := or (index $pages .Language.Lang) (partial "content/published-html.html" .Home) -}}
+  {{- $translation := index $pages .Language.Lang -}}
+  {{- $page := or (and $translation $translation.html) (partial "content/published-html.html" .Home) -}}
   {{- if not $page }}{{ continue }}{{ end -}}
-  {{- $entries = $entries | append (dict "site" . "page" $page) -}}
+  {{- $entries = $entries | append (dict "site" . "page" $page "translation" (and $translation $translation.page)) -}}
   {{- $roots = $roots | append (strings.TrimSuffix $page.RelPermalink $page.Permalink) -}}
 {{- end -}}
 {{- $shared := eq (len (uniq $roots)) 1 -}}
@@ -24,6 +25,7 @@
   {{- $targets = $targets | append (dict
     "active" (eq $site.Language.Lang $.Language.Lang)
     "translated" (isset $pages $site.Language.Lang)
+    "translation" .translation
     "code" $tag
     "direction" ($site.Language.Direction | default "ltr")
     "label" ($site.Language.Label | default $site.Language.Lang)

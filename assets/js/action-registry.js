@@ -187,6 +187,9 @@
     function openUrl(action, value) {
       var url = resolveUrl(action, value);
       if (!url) return Promise.reject(failure('unsafe_url', action));
+      if (action.id === 'switch_language' && value && windowObject.OinkLanguagePreference) {
+        windowObject.OinkLanguagePreference.choose(value.id);
+      }
       if (action.target === 'blank' || (value && value.target === 'blank')) {
         windowObject.open(url, '_blank', 'noopener,noreferrer');
       } else {

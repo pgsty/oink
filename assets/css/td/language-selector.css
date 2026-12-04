@@ -195,3 +195,62 @@ a.td-language-selector__item:focus-visible {
 [dir='rtl'] .td-shell-footline .td-language-selector--menu > ul {
   transform-origin: bottom left;
 }
+
+/* Keep the notice on system fonts so a downloaded reading font cannot
+   change its line breaks after the article has appeared. */
+.td-language-suggest {
+  display: flex;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--td-control-radius);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  font: .9375rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.td-language-suggest > i {
+  align-self: flex-start;
+  flex: 0 0 1.25em;
+  block-size: 1.5em;
+  line-height: 1.5;
+}
+.td-language-suggest > div { flex: 1; min-inline-size: 0; }
+.td-language-suggest a { color: var(--bs-link-color); text-decoration: underline; }
+.td-language-suggest button {
+  align-self: flex-start;
+  flex: none;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--td-control-radius);
+  color: inherit;
+  background: transparent;
+  font: 1.25rem/1 system-ui, sans-serif;
+}
+
+button.td-language-selector__item {
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: start;
+}
+
+.td-language-selector--menu button.td-language-selector__item { inline-size: 100%; }
+
+@media (pointer: coarse) {
+  .td-language-suggest button { min-inline-size: 44px; min-block-size: 44px; }
+}
+
+@media (forced-colors: active) {
+  .td-language-suggest { border-color: CanvasText; }
+  .td-language-suggest button { color: ButtonText; }
+  .td-language-suggest a { color: LinkText; }
+}
+
+@media print {
+  .td-language-suggest { display: none; }
+}

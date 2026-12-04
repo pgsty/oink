@@ -81,6 +81,10 @@ ui_toc_show: 显示目录
 ui_role: "空间"
 ui_version: 版本
 ui_language_select: 选择语言
+language_suggest_label: "语言建议"
+language_suggest_message: "此页面也有{{ .Language }}版本。"
+language_suggest_action: "阅读{{ .Language }}版"
+language_suggest_close: "关闭语言建议"
 ui_language_switch: 切换语言
 ui_skip_to_content: 跳转到主要内容
 ui_page_actions: 操作

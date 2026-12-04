@@ -82,6 +82,10 @@ ui_toc_show: Show table of contents
 ui_role: "Space"
 ui_version: Version
 ui_language_select: Choose language
+language_suggest_label: "Language suggestion"
+language_suggest_message: "This page is also available in {{ .Language }}."
+language_suggest_action: "Read in {{ .Language }}"
+language_suggest_close: "Close language suggestion"
 ui_language_switch: Switch language
 ui_skip_to_content: Skip to content
 ui_page_actions: Actions

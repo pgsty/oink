@@ -10,6 +10,11 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **Language suggestions.** Multilingual HTML pages can offer an existing
+  translation in the reader’s preferred language. An explicit choice or a
+  dismissal for one target language lasts up to 365 days on the same origin.
+  Set `params.ui.language_suggest: false` or the page key
+  `language_suggest: false` to disable it.
 - **Version-aware SEO indexing, `hreflang="x-default"`, and Schema.org JSON-LD.**
   `seo/state.html` unifies indexing decisions across `<meta name="robots">`,
   `<link rel="canonical">`, `hreflang`, and `sitemap.xml`:

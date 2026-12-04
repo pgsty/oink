@@ -98,7 +98,7 @@ class Structure(HTMLParser):
             if re.search(r"/js/actions(?:\.min\.[0-9a-f]{64})?\.js$", clean):
                 self.actions.append(src)
                 self.action_lines.append(self.getpos()[0])
-            if re.search(r"/js/core(?:\.min\.[0-9a-f]{64})?\.js$", clean):
+            if re.search(r"/js/(?:core|chunks/language-core)(?:\.min\.[0-9a-f]{64})?\.js$", clean):
                 self.cores.append(src)
             chunk_match = re.search(
                 r"/js/chunks/([a-z0-9-]+?)(?:\.min\.[0-9a-f]{64})?\.js$",
@@ -838,6 +838,8 @@ params:
         write("content/list/untranslated.md", "---\ntitle: No translation\ndate: 2026-01-03\n---\nEnglish only.\n")
         write("content/docs/_index.md", "---\ntitle: Docs\ntype: docs\ncascade:\n  type: docs\n---\n")
         write("content/docs/_index.zh.md", "---\ntitle: 文档\ntype: docs\ncascade:\n  type: docs\n---\n")
+        for suffix in ("", ".zh"):
+            write(f"content/docs/quiet{suffix}.md", "---\ntitle: Quiet\nlanguage_suggest: false\n---\n")
         write("content/docs/half-hidden.md", "---\ntitle: Public English\n---\nIndexed in English.\n")
         write("content/docs/half-hidden.zh.md", "---\ntitle: 隐藏中文\nnoindex: true\n---\nExcluded in Chinese.\n")
         write("content/docs/escape.md",
@@ -875,6 +877,19 @@ params:
             errors.append(f"untranslated page emitted unexpected alternates: {alternate.findall(lone)}")
         if 'href="/manual/zh/"' not in lone:
             errors.append("untranslated page lost the language switcher's home fallback")
+
+        marker = '<template data-td-language-suggest='
+        if marker in lone:
+            errors.append("language suggestion used the language-home fallback")
+        for prefix in ("", "zh/"):
+            for path in ("docs/quiet/index.html", "list/page/2/index.html", "list/post-1/index.md", "list/index.xml"):
+                if marker in (public / prefix / path).read_text():
+                    errors.append(f"{prefix}{path}: language suggestion crossed its output boundary")
+        if marker not in (public / "docs/half-hidden/index.html").read_text():
+            errors.append("readable noindex translation was omitted from language suggestions")
+        for file in public.rglob("*.html"):
+            if "_print" in file.parts and marker in file.read_text():
+                errors.append(f"{file.relative_to(public)}: language suggestion leaked into Print")
 
         expected_alternates = {
             ("en-US", "https://example.org/manual/list/post-1/"),
@@ -963,6 +978,9 @@ title: Subdir SEO
 theme: {ROOT.name}
 defaultContentLanguage: en
 defaultContentLanguageInSubdir: true
+params:
+  ui:
+    language_suggest: false
 languages:
   en: {{weight: 1, locale: en-US}}
   fr: {{weight: 2, locale: fr-FR}}
@@ -970,7 +988,7 @@ languages:
 """)
         for lang in ("en", "fr", "de"):
             write(f"content/docs/_index.{lang}.md", "---\ntitle: Docs\n---\n")
-            write(f"content/docs/all.{lang}.md", "---\ntitle: All\n---\n")
+            write(f"content/docs/all.{lang}.md", "---\ntitle: All\nlanguage_suggest: true\n---\n")
         for lang in ("fr", "de"):
             write(f"content/docs/eu-only.{lang}.md", "---\ntitle: EU Only\n---\n")
         result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
@@ -980,7 +998,10 @@ languages:
             return [f"Subdir SEO fixture failed: {result.stdout}{result.stderr}"]
         public = site / "public"
         for lang in ("en", "fr", "de"):
-            alts = dict(alternate.findall((public / f"{lang}/docs/all/index.html").read_text()))
+            html = (public / f"{lang}/docs/all/index.html").read_text()
+            if 'data-td-language-suggest=' in html or 'js/chunks/language-core' in html:
+                errors.append(f"{lang}/docs/all: page setting overrode the site-wide language suggestion opt-out")
+            alts = dict(alternate.findall(html))
             if alts.get("x-default") != "https://example.org/manual/en/docs/all/":
                 errors.append(f"{lang}/docs/all: x-default under defaultContentLanguageInSubdir was {alts.get('x-default')!r}")
         for lang in ("fr", "de"):

@@ -1,0 +1,13 @@
+{{- if and (partial "language-suggest/enabled.html" .)
+    (not (and (.Store.Get "tdBlogPaginated") (gt .Paginator.PageNumber 1))) -}}
+  {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+  {{- $peers := where (where $targets "translated" true) "active" false -}}
+  {{- with $peers -}}
+    {{- range . -}}
+      <template data-td-language-suggest="{{ .code }}">{{ .translation.Render "_td-language-suggestion" }}</template>
+    {{- end -}}
+    {{- $boot := slice (resources.Get "js/language-preference.js") (resources.Get "js/language-suggest.js")
+        | resources.Concat "js/chunks/language-suggest-boot.js" | minify -}}
+    <script>{{ $boot.Content | safeJS }}</script>
+  {{- end -}}
+{{- end -}}

@@ -504,6 +504,11 @@
                 }
               ]
             },
+            "language_suggest": {
+              "description": "Offer real page translations in the reader’s preferred language.",
+              "type": "boolean",
+              "default": true
+            },
             "reading_time": {
               "description": "Reading time in the article header. Front matter `reading_time: false` hides it for one page.",
               "type": "boolean",

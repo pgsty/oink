@@ -26,6 +26,12 @@ def require(condition: bool, message: str, errors: list[str]) -> None:
 
 def check_sources() -> list[str]:
     errors: list[str] = []
+    for layout in (ROOT / "layouts").rglob("*.html"):
+        source = layout.read_text()
+        if 'partial "version-banner.html"' in source:
+            require('partial "language-suggest.html"' in source
+                    and source.index('partial "language-suggest.html"') < source.index('partial "version-banner.html"'),
+                    f"{layout.relative_to(ROOT)} lost the language suggestion slot", errors)
     root_entries = (ROOT / "layouts/_partials/shell/root-menu-entries.html").read_text()
     root_roots = (ROOT / "layouts/_partials/shell/root-menu-roots.html").read_text()
     root_menu = (ROOT / "layouts/_partials/shell/root-menu.html").read_text()
@@ -1168,6 +1174,16 @@ def build_example(hugo: str) -> list[str]:
                     and 'td-shell-topline--actions-only' in docs_source,
                     "docs root did not hide its breadcrumb while retaining actions", errors)
 
+        boots = []
+        for prefix, tag, label, url in (("", "zh-CN", "语言建议", "/zh/"), ("zh/", "en-US", "Language suggestion", "/")):
+            html = (public / prefix / "index.html").read_text()
+            template = re.search(r'<template data-td-language-suggest="([^"]+)">(.+?)</template><script>(.+?)</script>', html, re.S)
+            require(bool(template and template[1] == tag and f'aria-label="{label}"' in template[2]
+                         and f'href="{url}"' in template[2] and 'data-nosnippet' in template[2]),
+                    f"{prefix}home did not render the peer's localized notice and real link", errors)
+            if template:
+                boots.append(template[3])
+        require(len(boots) == 2 and boots[0] == boots[1], "localized pages need identical CSP script bytes", errors)
         errors += check_featured_image_output(public)
         errors += check_immersive_output(public)
     return errors
@@ -1977,6 +1993,8 @@ def build_shell_overrides(hugo: str) -> list[str]:
         if result.returncode:
             return ["shell override fixture failed to build:\n" + result.stdout + result.stderr]
         html = (site / "public/docs/probe/index.html").read_text(encoding="utf-8")
+        require('data-td-language-suggest=' not in html and 'js/chunks/language-core' not in html,
+                "single-language site emitted the language suggestion", errors)
         before_hook, hook, _ = html.partition('<script id="sidebar-restore">')
         require(bool(hook) and '<script defer src="/js/chunks/keyboard.js"' in before_hook,
                 "fixture did not apply the site chunk override and body-end hook", errors)

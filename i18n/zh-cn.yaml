@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: 隐藏目录
 ui_toc_show: 显示目录
+ui_role: "空间"
 ui_version: 版本
 ui_language_select: 选择语言
 ui_language_switch: 切换语言
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: 导航
 ui_shortcut_group_actions: 操作
 ui_shortcut_group_view: 样式
 ui_shortcut_heading_move: 上一个/下一个锚点
+ui_shortcut_role: "切换空间"
 ui_shortcut_version: 切换版本
 ui_shortcut_history: 浏览历史
 ui_shortcut_home: 回到首页
@@ -297,6 +299,8 @@ ui_compare_sync_approximate: '两页的部分标题不同，匹配标题之间�
 ui_compare_sync_progress: '没有可用于对齐两页的共同标题，将按全文阅读进度同步。'
 ui_compare_sync_unavailable: '标题重复或顺序不一致，无法同步。'
 ui_shortcut_compare: '打开双列视图'
+ui_shortcut_compare_versions: "对照版本"
+ui_compare_version_select: "选择版本"
 ui_compare_error: "无法加载此页面。"
 ui_compare_loading: "正在加载…"
 ui_compare_retry: '重试'

@@ -1,0 +1,5 @@
+{{- /* A relative URL is portable only inside the caller's origin. */ -}}
+{{- $from := urls.Parse .from -}}
+{{- $to := urls.Parse .target.Permalink -}}
+{{- if and (eq $from.Scheme $to.Scheme) (eq (lower $from.Host) (lower $to.Host)) }}{{ return .target.RelPermalink }}{{ end -}}
+{{- return .target.Permalink -}}

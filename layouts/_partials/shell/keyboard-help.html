@@ -7,7 +7,7 @@
        full sheet as a centered modal dialog.
        "template" renders the sheet inside a hidden template, for pages
        without a footer.
-       "sheet" is the full sheet itself: twenty-nine rows in three groups
+       "sheet" is the full sheet itself: thirty rows in three groups
        (navigation, actions, view). It varies only by language, so it is
        cached per language; keyboard-nav.js dims the rows a page cannot run.
        Keycaps reuse the KBD component's .td-kbd-sequence markup. */ -}}
@@ -27,13 +27,13 @@
     (dict "id" "page-move" "keys" (slice "Q" "E") "label" (T "ui_shortcut_page_move"))
     (dict "id" "heading-move" "keys" (slice "K" "J") "label" (T "ui_shortcut_heading_move"))
     (dict "id" "language" "keys" (slice "X") "label" (T "ui_shortcut_language"))
+    (dict "id" "role" "keys" (slice "C") "label" (T "ui_shortcut_role"))
     (dict "id" "route" "keys" (slice "R") "label" (T "ui_shortcut_route"))
-    (dict "id" "version" "keys" (slice "V") "label" (T "ui_shortcut_version"))
     (dict "id" "history" "keys" (slice "H") "label" (T "ui_shortcut_history"))
     (dict "id" "home" "keys" (slice "G") "label" (T "ui_shortcut_home"))))
   (dict "id" "actions" "title" (T "ui_shortcut_group_actions") "rows" (slice
     (dict "id" "search" "keys" (slice "/" "F") "label" (T "ui_shortcut_search"))
-    (dict "id" "commands" "keys" (slice "\\" "C") "label" (T "ui_shortcut_commands"))
+    (dict "id" "commands" "keys" (slice "\\") "label" (T "ui_shortcut_commands"))
     (dict "id" "edit" "keys" (slice "U") "label" (T "post_edit_this"))
     (dict "id" "new-page" "keys" (slice "N") "label" (T "post_create_child_page"))
     (dict "id" "issue" "keys" (slice "I") "label" (T "post_create_issue"))
@@ -43,6 +43,7 @@
     (dict "id" "claude" "keys" (slice "]") "label" (T "ui_open_in_claude"))))
   (dict "id" "view" "title" (T "ui_shortcut_group_view") "rows" (slice
     (dict "id" "duo" "keys" (slice "B") "label" (T "ui_compare_view"))
+    (dict "id" "duo-version" "keys" (slice "V") "label" (T "ui_shortcut_compare_versions"))
     (dict "id" "zen" "keys" (slice "Z") "label" (T "ui_shortcut_reading_mode"))
     (dict "id" "markdown" "keys" (slice "M") "label" (T "post_view_markdown"))
     (dict "id" "style" "keys" (slice "T") "label" (T "ui_shortcut_style"))

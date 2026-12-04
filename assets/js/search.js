@@ -18,14 +18,16 @@ limitations under the License.
   'use strict';
   if (typeof window !== 'undefined' && window.OinkComparePane) return;
 
-  var searchPage = '{{ "search/" | absLangURL }}';
-
   // Delegated so the handler also covers search inputs added after load.
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     var input = event.target;
     if (!input || typeof input.matches !== 'function') return;
     if (!input.matches('.td-search input')) return;
+    var host = typeof input.closest === 'function' ? input.closest('[data-td-search-page]') : null;
+    var searchPage = (host && host.getAttribute('data-td-search-page')) ||
+      input.getAttribute('data-td-search-page') ||
+      'search/';
     event.preventDefault();
     document.location = searchPage + '?q=' + encodeURIComponent(input.value);
   });

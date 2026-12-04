@@ -46,16 +46,21 @@ function registry() {
       icon: 'fa-brands fa-claude',
       placements: { page: true, palette: true },
     }),
-    action('switch_version', {
-      title: 'Switch version',
+    action('switch_role', {
+      title: 'Switch space',
       kind: 'choice',
-      options: [{ id: 'v1', title: 'v1', url: '/v1/', available: true }],
+      options: [{ id: 'spec', title: 'Specs', url: '/spec/zh/', available: true }],
     }),
     action('switch_language', {
       title: '切换语言',
       kind: 'choice',
       available: false,
       disabledReason: '只有一种语言',
+    }),
+    action('switch_version', {
+      title: 'Switch version',
+      kind: 'choice',
+      options: [{ id: 'v1', title: 'v1', url: '/v1/', available: true }],
     }),
     action('switch_theme', {
       title: 'Switch theme',
@@ -122,7 +127,7 @@ function registry() {
   assert.ok(empty[2].rows.some((row) => row.sourceId === 'switch_language'));
   assert.deepEqual(
     empty[2].rows.map((row) => row.sourceId),
-    ['switch_version', 'switch_language', 'switch_theme'],
+    ['switch_role', 'switch_language', 'switch_version', 'switch_theme'],
     'preferences must mirror the navbar order',
   );
 
@@ -139,7 +144,7 @@ function registry() {
     commands.map((row) => row.sourceId),
     [
       'copy_markdown', 'edit_page', 'print', 'open_chatgpt', 'open_claude',
-      'switch_version', 'switch_language', 'switch_theme', 'open_github',
+      'switch_role', 'switch_language', 'switch_version', 'switch_theme', 'open_github',
       'status', 'theme_now', 'language_now',
     ],
     'empty command mode must keep manifest order, configured commands last',

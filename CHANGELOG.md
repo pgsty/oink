@@ -10,6 +10,45 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Added
 
+- **Native Hugo roles (audience spaces) and version Duo View.** Build public and
+  internal manuals as Hugo roles in one project without forcing every role to
+  share the project's full language and version matrix:
+  - Additional roles derive their available versions, languages and entry
+    pages from published content. The default role retains its configured
+    sites, including home pages built entirely from Landing data. Empty
+    matrix sites drop out of language and version menus, `hreflang`, and local
+    search, and redirect their HTML homes (including bare `/<role>/` roots under
+    `defaultContentLanguageInSubdir`) to the role's entry page.
+  - `params.ui.roles.<role>` configures localized `label`, Font Awesome `icon`,
+    `listed` (whether public role switchers list the space), and `index`
+    (`noindex, nofollow` plus an empty `<urlset>` in `sitemap.xml`).
+    `params.ui.role_menu` overrides the localized **Space** menu title.
+  - A role switcher (in `role → language → version` order across the navbar,
+    compact subnav, mobile drawer, footer dock, and Command Palette
+    `switch_role`) resolves exact peers, default-version/translation peers, and
+    entry fallbacks. Its compass opens the Space menu on hover, focus, or tap.
+    The menu names the current space and uses each role's configured icon.
+  - Cross-role links resolve explicit role names and search sparse editions
+    and languages in the same order as the Space switcher. Cross-origin choices
+    retain the target origin. Listed-to-unlisted links warn once per source and
+    authored URL.
+  - Menu entries (`params.roles`), Command Palette commands, page context links,
+    and `params.versions` entries accept a `roles` allowlist evaluated before
+    URL resolution. Malformed allowlists skip the item. Even with the home output
+    disabled, prefixed roles confine their search indexes under
+    `/<role>/`. Unlisted roles keep separate browsing histories, including
+    when the default role occupies the site root. The Google search script
+    at `js/chunks/google-search.js` is static.
+  - With `params.ui.compare: true`, **Duo View** adds version comparison (`V`
+    and `compare_versions`) alongside translation comparison (`B` and
+    `compare_translations`) within the same role, using transitive
+    `(version, language)` counterpart discovery, linked language and version
+    menus in the right pane header, independent `language`/`version` preferences,
+    and in-place `B`↔`V` axis switching. The open picker meets the pane
+    divider, marks the current choice with a check, and follows the host
+    preset and color mode. Keyboard users can find a choice by name or
+    language tag. Each language name carries its own language and direction.
+
 - **Native Hugo versions.** Build versioned manuals and translations together.
   Logical page links, Markdown exports, language and version menus, and search
   follow the reader's version. A native version can redirect its home to its
@@ -40,6 +79,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   the dark Chroma syntax palette.
 
 ### Changed
+
+- **Shortcut map (`C`, `\`, `V`).** `C` now cycles spaces (`switch_role`), `\`
+  remains the single-key Command Palette shortcut, and `V` opens version Duo
+  View (`compare_versions`; version switching stays in the version menu and
+  Command Palette `switch_version`). The shortcut help sheet now lists thirty
+  rows in three groups (`10 / 9 / 11`).
 
 - Per-page Markdown and section `llms-full.txt` reuse the rendered document
   within the same site, language, version and role.

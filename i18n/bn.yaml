@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "সূচিপত্র লুকান"
 ui_toc_show: "সূচিপত্র দেখান"
+ui_role: "পরিসর"
 ui_version: "সংস্করণ"
 ui_language_select: "ভাষা নির্বাচন করুন"
 ui_language_switch: "ভাষা বদলান"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "নেভিগেশন"
 ui_shortcut_group_actions: "অ্যাকশন"
 ui_shortcut_group_view: "প্রদর্শন"
 ui_shortcut_heading_move: "আগের বা পরের শিরোনাম"
+ui_shortcut_role: "পরিসর বদলান"
 ui_shortcut_version: "সংস্করণ বদলান"
 ui_shortcut_history: "ব্রাউজিং ইতিহাস"
 ui_shortcut_home: "হোম পৃষ্ঠায় যান"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'দুই পৃষ্ঠার কিছু শ�
 ui_compare_sync_progress: 'পৃষ্ঠাগুলির অবস্থান মেলানোর উপযোগী কোনো অভিন্ন শিরোনাম নেই, তাই পুরো নথির পড়ার অগ্রগতি অনুযায়ী সিঙ্ক হয়।'
 ui_compare_sync_unavailable: 'শিরোনামগুলি পুনরাবৃত্ত হয়েছে বা ভুল ক্রমে আছে, তাই সিঙ্ক করা যাচ্ছে না।'
 ui_shortcut_compare: "দ্বৈত দৃশ্য খুলুন"
+ui_shortcut_compare_versions: "সংস্করণ তুলনা করুন"
+ui_compare_version_select: "সংস্করণ নির্বাচন করুন"
 ui_compare_error: "এই পৃষ্ঠাটি লোড করা যায়নি।"
 ui_compare_loading: 'লোড হচ্ছে…'
 ui_compare_retry: 'আবার চেষ্টা করুন'

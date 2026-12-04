@@ -51,6 +51,7 @@ def main() -> int:
         require(
             '.Site.Params.offline_search' in search_enabled
             and '.Site.Params.offline_search_on_serve' in search_enabled
+            and 'content/site-empty.html' in search_enabled
             and 'hugo.IsServer' in search_enabled
             and 'printf "%T" $serveSearch' in search_enabled
             and 'partial "shell/chrome-enabled.html"' in search_enabled
@@ -114,9 +115,14 @@ def main() -> int:
             and "data-offline-search" not in search_input,
             "legacy search-input partial does not delegate to the Palette",
         )
+        google_search = read("assets/js/search.js")
         require(
-            "$hasGoogleSearch" in scripts and ".Site.Language.Lang" in scripts,
-            "templated runtime chunk targets are missing search or language identity",
+            "$hasGoogleSearch" in scripts
+            and '"js/chunks/google-search.js"' in scripts
+            and "google-search-%s" not in scripts
+            and "data-td-search-page" in search_input
+            and "data-td-search-page" in google_search,
+            "Google Programmable Search chunk is not static and DOM-driven",
         )
         require(
             "function initSearch()" not in docs_shell

@@ -1,0 +1,21 @@
+{{- /* Classify an author's absolute href by its actual deployment prefix.
+       The returned owner is metadata; the href itself stays verbatim. */ -}}
+{{- $u := .url -}}
+{{- $scheme := $u.Scheme | default (urls.Parse .site.BaseURL).Scheme -}}
+{{- $owner := false -}}
+{{- $longest := -1 -}}
+{{- range $s := (index .roles.byName .roles.defaultRole).allSites -}}
+  {{- $base := urls.Parse $s.BaseURL -}}
+  {{- if or (ne $scheme $base.Scheme) (ne (lower $base.Host) (lower $u.Host)) }}{{ continue }}{{ end -}}
+  {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
+  {{- if le (len $basePath) $longest }}{{ continue }}{{ end -}}
+  {{- $path := path.Clean (print "/" (strings.TrimPrefix "/" $u.Path)) -}}
+  {{- if and (ne $path $basePath) (not (hasPrefix $path (print $basePath "/"))) }}{{ continue }}{{ end -}}
+  {{- $longest = len $basePath -}}
+  {{- $seg := index (split (strings.TrimPrefix "/" (strings.TrimPrefix $basePath $path)) "/") 0 -}}
+  {{- $owner = index $.roles.byName $.roles.defaultRole -}}
+  {{- with index $.roles.byName $seg -}}
+    {{- if or (not .isDefault) $s.Current.Conf.DefaultContentRoleInSubdir }}{{ $owner = . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $owner -}}

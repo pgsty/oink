@@ -129,6 +129,9 @@ class Element {
     if (selector === '[data-td-pager-next][href]') return this.hasAttribute('data-td-pager-next') && this.hasAttribute('href');
     if (selector === '[data-td-navbar-route][href]') return this.hasAttribute('data-td-navbar-route') && this.hasAttribute('href');
     if (selector === '[data-td-language-route][href]') return this.hasAttribute('data-td-language-route') && this.hasAttribute('href');
+    if (selector === '[data-td-role-route][href]') return this.hasAttribute('data-td-role-route') && this.hasAttribute('href');
+    if (selector === '[data-td-role-menu]') return this.hasAttribute('data-td-role-menu');
+    if (selector === 'a[href]') return this.tagName === 'A' && this.hasAttribute('href');
     if (selector === '[data-td-keyboard-search-route][href]') return this.hasAttribute('data-td-keyboard-search-route') && this.hasAttribute('href');
     if (selector === '[data-td-landing]') return this.hasAttribute('data-td-landing');
     if (selector === '[data-td-theme-toggle]') return this.hasAttribute('data-td-theme-toggle');
@@ -282,9 +285,9 @@ function helpPanelFixture(title = 'Keyboard shortcuts', closeLabel = 'Close') {
   header.appendChild(strong);
   help.appendChild(header);
   const groups = {
-    navigation: ['tree-move', 'language', 'history', 'home'],
-    actions: ['search', 'expand-all', 'print', 'claude'],
-    view: ['page-width', 'help'],
+    navigation: ['tree-move', 'language', 'role', 'history', 'home'],
+    actions: ['search', 'commands', 'expand-all', 'print', 'claude'],
+    view: ['duo', 'duo-version', 'page-width', 'help'],
   };
   for (const [group, rows] of Object.entries(groups)) {
     const id = 'td-shell-shortcuts-' + group;
@@ -1066,25 +1069,46 @@ function press(harness, values) {
   });
   assert.notEqual(press(singleLang, { key: 'x' }).defaultPrevented, true, 'a single-language site keeps x silent');
 
-  const versionRuns = [];
-  const versionRegistry = {
-    get: (id) => (id === 'switch_version'
+  const roleRuns = [];
+  const roleRegistry = {
+    get: (id) => (id === 'switch_role'
       ? {
         available: true,
         options: [
-          { id: 'v1', url: 'https://v1.example.com/', active: true, available: true },
-          { id: 'v0', url: '', active: false, available: false },
-          { id: 'v2', url: 'https://v2.example.com/', active: false, available: true },
+          { id: 'public', url: 'https://example.com/', active: true, available: true },
+          { id: 'empty', url: '', active: false, available: false },
+          { id: 'spec', url: 'https://example.com/spec/zh/', active: false, available: true },
         ],
       }
       : null),
-    run(id, context) { versionRuns.push([id, context.value.id]); return { then() {} }; },
+    run(id, context) { roleRuns.push([id, context.value.id]); return { then() {} }; },
   };
-  const version = setup({ registry: versionRegistry });
-  assert.equal(press(version, { key: 'v' }).defaultPrevented, true, 'v swallows the key when a version is offered');
-  assert.deepEqual(versionRuns, [['switch_version', 'v2']], 'v skips unavailable versions and opens the next one');
-  const noVersion = setup({ registry: langRegistry });
-  assert.notEqual(press(noVersion, { key: 'v' }).defaultPrevented, true, 'v stays inert without versions');
+  const roleNav = setup({ registry: roleRegistry });
+  assert.equal(press(roleNav, { key: 'c' }).defaultPrevented, true, 'c swallows the key when a role is offered');
+  assert.deepEqual(roleRuns, [['switch_role', 'spec']], 'c skips unavailable roles and opens the next one');
+  const noRole = setup({ registry: langRegistry });
+  assert.notEqual(press(noRole, { key: 'c' }).defaultPrevented, true, 'c stays inert without roles');
+
+  // B opens translation Duo View and V opens version Duo View independently.
+  const compareRuns = [];
+  const compareRegistry = {
+    get: (id) => (id === 'compare_translations' || id === 'compare_versions'
+      ? { id, available: true }
+      : null),
+    run(id, context) { compareRuns.push([id, context.source]); return { then() {} }; },
+  };
+  const comparePage = setup({ registry: compareRegistry, withHelp: true });
+  const compareBtn = new Element('button');
+  compareBtn.setAttribute('data-td-compare-open', '');
+  compareBtn.setAttribute('data-td-compare-version', '');
+  comparePage.root.appendChild(compareBtn);
+  assert.notEqual(press(comparePage, { key: 'b' }).defaultPrevented, true, 'b stays inert on a version-only compare page');
+  assert.equal(press(comparePage, { key: 'v' }).defaultPrevented, true, 'v opens version Duo View');
+  assert.deepEqual(compareRuns, [['compare_versions', 'keyboard']]);
+  compareBtn.setAttribute('data-td-compare-translation', '');
+  assert.equal(press(comparePage, { key: 'b' }).defaultPrevented, true, 'b opens translation Duo View when available');
+  assert.deepEqual(compareRuns, [['compare_versions', 'keyboard'], ['compare_translations', 'keyboard']]);
+  assert.notEqual(press(noRole, { key: 'v' }).defaultPrevented, true, 'v stays inert without version Duo View');
 
   const themeRuns = [];
   const themeRegistry = {
@@ -1496,7 +1520,7 @@ function press(harness, values) {
   press(fixedPreset, { key: 't' });
   assert.deepEqual(fixedRuns, [], 'a site without a style menu keeps t silent');
 
-  // ------------------------------------------------------------- f and c
+  // ------------------------------------------------------------- f opens search
   const opens = [];
   const paletteStub = {
     commandPrefix: '>',
@@ -1507,21 +1531,19 @@ function press(harness, values) {
   assert.deepEqual(opens, [undefined], 'f opens the palette in search mode');
   assert.equal(fEvent.defaultPrevented, true, 'f swallows the literal character');
   const cEvent = press(fc, { key: 'c' });
-  assert.deepEqual(opens, [undefined, '>'], 'c opens the palette in command mode');
-  assert.equal(cEvent.defaultPrevented, true, 'c swallows the literal character');
+  assert.equal(opens.length, 1, 'c no longer opens the palette; \\ owns commands');
+  assert.notEqual(cEvent.defaultPrevented, true, 'c stays inert without roles');
 
   const fixedDialog = new Element('div');
   fixedDialog.setAttribute('role', 'dialog');
   fixedDialog.offsetParent = null;
   fc.root.appendChild(fixedDialog);
-  for (const key of ['f', 'c']) {
-    const ignored = press(fc, { key });
-    assert.notEqual(ignored.defaultPrevented, true, `${key} stole a fixed dialog's shortcut`);
-  }
-  assert.equal(opens.length, 2, 'f/c opened the Palette through a fixed dialog');
+  const ignored = press(fc, { key: 'f' });
+  assert.notEqual(ignored.defaultPrevented, true, "f stole a fixed dialog's shortcut");
+  assert.equal(opens.length, 1, 'f opened the Palette through a fixed dialog');
   fixedDialog.hidden = true;
   press(fc, { key: 'f' });
-  assert.equal(opens.length, 3, 'a hidden fixed dialog blocked f');
+  assert.equal(opens.length, 2, 'a hidden fixed dialog blocked f');
 
   const noPalette = setup();
   const idle = press(noPalette, { key: 'f' });
@@ -1651,6 +1673,16 @@ function press(harness, values) {
   bridgeLanguage.setAttribute('data-td-language-route', '');
   bridgeLanguage.setAttribute('href', '/zh/');
   bridge.root.appendChild(bridgeLanguage);
+  const bridgeRoleMenu = new Element('div');
+  bridgeRoleMenu.setAttribute('data-td-role-menu', '');
+  const roleSelf = new Element('a', 'td-nav-hover-menu__option td-is-active');
+  roleSelf.setAttribute('href', '/');
+  roleSelf.setAttribute('aria-current', 'page');
+  const rolePeer = new Element('a', 'td-nav-hover-menu__option');
+  rolePeer.setAttribute('href', '/enterprise/');
+  bridgeRoleMenu.appendChild(roleSelf);
+  bridgeRoleMenu.appendChild(rolePeer);
+  bridge.root.appendChild(bridgeRoleMenu);
   const bridgeSearch = new Element('a');
   bridgeSearch.setAttribute('data-td-keyboard-search-route', '');
   bridgeSearch.setAttribute('href', '/docs/');
@@ -1660,14 +1692,14 @@ function press(harness, values) {
   press(bridge, { key: 'x' });
   assert.deepEqual(bridge.win.assigned, ['/zh/'], 'x follows a standalone language bridge');
   bridge.win.assigned.length = 0;
+  const bridgeC = press(bridge, { key: 'c' });
+  assert.deepEqual(bridge.win.assigned, ['/enterprise/'], 'c follows a standalone role menu link');
+  assert.equal(bridgeC.defaultPrevented, true);
+  bridge.win.assigned.length = 0;
   const bridgeF = press(bridge, { key: 'f' });
   assert.deepEqual(bridge.win.assigned, ['/docs/'], 'f leaves a standalone page for its search surface');
   assert.equal(bridge.win.sessionStorage.getItem('td-kbd-palette'), 'search');
   assert.equal(bridgeF.defaultPrevented, true);
-  bridge.win.assigned.length = 0;
-  press(bridge, { key: 'c' });
-  assert.deepEqual(bridge.win.assigned, ['/docs/'], 'c uses the same registered search surface');
-  assert.equal(bridge.win.sessionStorage.getItem('td-kbd-palette'), 'command');
 
   const resumedOpens = [];
   const resumed = setup({

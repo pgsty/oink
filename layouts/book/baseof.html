@@ -1,3 +1,4 @@
+{{- with partial "content/home-redirect.html" . -}}{{ . }}{{- else -}}
 {{- .Page.Store.Set "tdOutputFormat" "html" -}}
 <!doctype html>
 <html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
@@ -39,3 +40,4 @@
     {{ partial "scripts.html" . }}
   </body>
 </html>
+{{ end -}}

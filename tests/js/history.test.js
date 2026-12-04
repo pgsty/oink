@@ -119,7 +119,7 @@ class Node {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 }
 
-function harness({ stored = {}, path: page = '/docs/current/', scope = '/', withRegistry = true } = {}) {
+function harness({ stored = {}, path: page = '/docs/current/', scope = '/', group = '', withRegistry = true } = {}) {
   const storage = new Map(Object.entries(stored));
   const opened = [];
   const assigned = [];
@@ -151,6 +151,7 @@ function harness({ stored = {}, path: page = '/docs/current/', scope = '/', with
   root.id = 'td-shell-history';
   root.hidden = true;
   root.setAttribute('data-td-history-scope', scope);
+  if (group) root.setAttribute('data-td-history-group', group);
   root.setAttribute('data-td-t-empty', 'Nothing yet');
   root.setAttribute('data-td-t-results', '{count} results');
   root.setAttribute('data-td-t-cleared', 'Cleared');
@@ -214,7 +215,7 @@ function harness({ stored = {}, path: page = '/docs/current/', scope = '/', with
   const instance = history.init({
     document: doc, window: win, coordinator, registry, now: () => 1_000_000_000,
   });
-  const key = history.keyOf(scope);
+  const key = history.keyOf(scope, group);
   return {
     doc, win, html, root, input, list, empty, status, clear, opener, storage, opened, assigned,
     frames, surfaces, closedOthers, executors, instance, key,
@@ -263,6 +264,18 @@ const MINUTE = 60 * 1000;
   assert.deepEqual(h.entries().map((entry) => entry.url), ['/a/docs/'],
     'another site on the same origin never enters this history');
   assert.equal(h.storage.get('td-history:/b/'), other, 'the other site keeps its own list');
+}
+{
+  const legacy = JSON.stringify([{ url: '/manual/old/', title: 'Earlier visit', time: 1 }]);
+  const hidden = harness({ scope: '/manual/', group: 'unlisted', path: '/manual/draft/',
+    stored: { 'td-history:/manual/': legacy } });
+  const listed = harness({ scope: '/manual/', group: 'listed', path: '/manual/reader/',
+    stored: Object.fromEntries(hidden.storage) });
+  assert.deepEqual(hidden.instance.entries().map(e => e.url), ['/manual/draft/']);
+  assert.deepEqual(listed.instance.entries().map(e => e.url), ['/manual/reader/']);
+  listed.instance.clear();
+  assert.equal(listed.storage.get(hidden.key), hidden.storage.get(hidden.key), 'clearing one audience keeps the other');
+  assert.equal(listed.storage.get('td-history:/manual/'), legacy, 'the older mixed history stays untouched');
 }
 {
   const h = harness({ withRegistry: false });

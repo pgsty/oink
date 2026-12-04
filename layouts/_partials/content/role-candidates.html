@@ -1,0 +1,15 @@
+{{- /* Prefer the caller's language, then the role default. Within each
+       language, prefer the caller's edition, then the default, then Hugo's
+       remaining editions. A named dimension is binding even in a sparse role. */ -}}
+{{- $role := .role -}}
+{{- $langs := slice .site.Language.Lang $role.defaultLanguage | append $role.languages | uniq -}}
+{{- $versions := slice .site.Version.Name $role.defaultVersion | append $role.versions | uniq -}}
+{{- with .lang }}{{ $langs = slice . }}{{ end -}}
+{{- with .version }}{{ $versions = slice . }}{{ end -}}
+{{- $sites := slice -}}
+{{- range $lang := $langs -}}
+  {{- range $versions -}}
+    {{- with index $role.siteMap (printf "%s|%s" . $lang) }}{{ $sites = $sites | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $sites -}}

@@ -184,14 +184,15 @@ def check_sources() -> list[str]:
             and 'partial "navbar-entry-link.html"' in subnav,
             "navbar-off mobile bar lost its content-generated center menu", errors)
     footer_order = [
-        footer_line.index('partial "navbar-version-selector.html"'),
+        footer_line.index('partial "navbar-role-selector.html"'),
         footer_line.index('partial "language-selector.html"'),
+        footer_line.index('partial "navbar-version-selector.html"'),
         footer_line.index("td-shell-footline__theme"),
         footer_line.index('partial "shell/keyboard-help.html"'),
         footer_line.index("td-shell-footline__toggle"),
     ]
     require(footer_order == sorted(footer_order),
-            "bottom bar order is not version/language/theme/help/collapse", errors)
+            "bottom bar order is not role/language/version/theme/help/collapse", errors)
     require("td-shell-sidebar__footer" not in sidebar_panel
             and "td-shell-sidebar__footer" not in sidebar_styles
             and 'aria-label="GitHub"' not in footer_line,
@@ -439,10 +440,11 @@ def check_sources() -> list[str]:
             "' no longer toggles the shortcut help dialog", errors)
     require("if (key === 'h') return openHistory(event);" in keyboard
             and "if (key === 'g') return goHome(event);" in keyboard
-            and "if (key === 'v') return cycleChoice(event, 'switch_version');" in keyboard
+            and "if (key === 'c') return cycleRole(event);" in keyboard
+            and "if (key === 'v') return openCompare(event, 'version');" in keyboard
             and "if (key === 'o') return toggleAll(event);" in keyboard
             and "if (key === '-') return adjustWidth(event, -1);" in keyboard,
-            "H, G, V, O or -/= no longer reach history, home, versions, fold-all or the reading width", errors)
+            "H, G, C, V, O or -/= no longer reach history, home, roles, version Duo View, fold-all or the reading width", errors)
     require("if (key === 't') return cyclePreset(event);" in keyboard
             and "actions.run('switch_preset'" in keyboard,
             "t no longer steps through the offered presets", errors)
@@ -1255,22 +1257,28 @@ languages:
         end = html.find("</footer>", start)
         footline = html[start:end]
         markers = [
-            "td-shell-footline__version",
             "td-shell-footline__language",
+            "td-shell-footline__version",
             "td-shell-footline__theme",
             "td-shell-keyboard td-nav-hover-menu",
         ]
         order = [footline.find(marker) for marker in markers]
         require(start >= 0 and end >= 0 and all(index >= 0 for index in order)
                 and order == sorted(order),
-                "rendered slim footer order is not version/language/theme/help", errors)
+                "rendered slim footer order is not language/version/theme/help", errors)
+        language_link = re.search(r'<a class="td-language-selector__trigger"([^>]*)>(.*?)</a>',
+                                  footline[order[0]:order[1]], re.S)
+        require(language_link and 'hreflang="zh-CN"' in language_link[1]
+                and 'aria-label=' not in language_link[1] and 'Switch language:' in language_link[2]
+                and '<bdi lang="zh-CN" dir="ltr">简体中文</bdi>' in language_link[2],
+                "footer language link must expose a host-language prompt and a native target name", errors)
         version_tags: list[tuple[str, dict]] = []
 
         class VersionTags(HTMLParser):
             def handle_starttag(self, tag, attrs):
                 version_tags.append((tag, dict(attrs)))
 
-        VersionTags().feed(footline[order[0]:order[1]])
+        VersionTags().feed(footline[order[1]:order[2]])
         menu = next((attrs for _, attrs in version_tags if "data-td-version-menu" in attrs), {})
         trigger = next((attrs for tag, attrs in version_tags if tag == "button"), {})
         lists = [attrs.get("class", "").split() for tag, attrs in version_tags if tag == "ul"]

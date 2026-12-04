@@ -102,7 +102,10 @@ def layout_map(layouts: Path) -> dict:
             for owner, tokens in named_actions(path, file.read_text(encoding="utf-8")):
                 if {"relLangURL", "absLangURL"}.intersection(tokens) and path != "_partials/content/configured-link.html":
                     raise ValueError(f"{path}: resolve internal page links with content/site-link.html")
-                if "hugo.Sites" in tokens and path != "_partials/content/site-index.html":
+                if "hugo.Sites" in tokens and path not in {
+                    "_partials/content/site-index.html",
+                    "_partials/content/role-index.html",
+                }:
                     raise ValueError(f"{path}: enumerate peers along a named site dimension")
                 actions[owner].append(tokens)
                 sources[owner] = path

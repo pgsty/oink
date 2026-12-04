@@ -1,0 +1,15 @@
+{{- /* Hugo's public collections omit list:never. Include mounted content
+       paths through GetPage so drafts, complementary pages and build cascades
+       still use Hugo's own site selection. */ -}}
+{{- $pages := newScratch -}}
+{{- range where .Pages "Site.Home" .Home -}}
+  {{- if and .File (partial "content/renders-page.html" .) }}{{ $pages.SetInMap "own" .Path . }}{{ end -}}
+{{- end -}}
+{{- $paths := partialCached "content/mounted-page-paths.html" (dict "fs" .Current.PathSpec.BaseFs.Content.Fs "dir" ".") "." -}}
+{{- range $paths -}}
+  {{- if index ($pages.Get "own" | default dict) . }}{{ continue }}{{ end -}}
+  {{- with $.GetPage . -}}
+    {{- if and .File (eq .Site.Home $.Home) (partial "content/renders-page.html" .) }}{{ $pages.SetInMap "own" .Path . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return ($pages.Get "own" | default dict) -}}

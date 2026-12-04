@@ -112,6 +112,7 @@
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
 {{ end -}}
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" hugo.Sites.Default }}{{ end -}}
 {{- if and (eq $outputFormat "html") (eq .Type "blog") .IsSection -}}
   {{- $index := partial "shell/blog-index-state.html" . -}}
   {{- with $index.pager -}}
@@ -130,7 +131,10 @@
 
 {{/* Every baseof template records the format in the page store before head is
 rendered, so read that instead of re-deriving it from the output-format lists. */ -}}
-{{ if and hugo.IsProduction (ne $outputFormat "print") (ne .Site.Language.Lang "xx") -}}
+{{ $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{ $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
+{{ $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{ if and hugo.IsProduction (ne $outputFormat "print") (ne .Site.Language.Lang "xx") $roleDesc.index (not $emptySite) -}}
 <meta name="robots" content="index, follow">
 {{ else -}}
 <meta name="robots" content="noindex, nofollow">

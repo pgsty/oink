@@ -1,5 +1,5 @@
 {{- /* Head and body must establish the same paginator before using its URL. */ -}}
-{{ $blogPages := partialCached "shell/blog-index-pages.html" . .Path -}}
+{{ $blogPages := partialCached "shell/blog-index-pages.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
 {{ $mode := partial "validate.html" (dict
     "value" (partial "ui-param.html" (dict "page" . "key" "blog_index")) "kind" "enum"
     "allowed" (slice "list" "cards" "table" "gallery") "fallback" "list"

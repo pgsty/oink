@@ -597,10 +597,6 @@
   padding: 0;
 }
 
-.td-site-header .td-site-nav__language.td-language-selector--menu > .td-language-selector__trigger > span {
-  display: none;
-}
-
 /* Matches the .td-site-header .td-nav-util specificity from later in the
    cascade, so the shared utility display cannot resurface this entry outside
    its below-md tier. */
@@ -613,6 +609,10 @@
 .td-site-header .td-nav-alt-site {
   gap: 6px;
   white-space: nowrap;
+}
+
+.td-site-header .td-nav-role-menu--static {
+  cursor: default;
 }
 
 /* The desktop shell sidebar deliberately masks the navbar's start edge and
@@ -713,7 +713,13 @@ body.td-shell-chrome--navbar:has(#td-shell-sidebar)
 
 /* The drawer scrolls, so its version list opens in the flow under the trigger
    where a floating list could be cut off by the drawer's edge. */
-.td-site-drawer .td-version-menu__list {
+.td-shell-sidebar__spaces {
+  padding: 0.25rem 0.75rem;
+  border-block-end: 1px solid var(--bs-border-color);
+}
+
+.td-site-drawer .td-version-menu__list,
+.td-shell-sidebar__spaces .td-version-menu__list {
   position: static;
   max-inline-size: 100%;
   margin-block-start: 0.125rem;
@@ -733,12 +739,17 @@ body.td-shell-chrome--navbar:has(#td-shell-sidebar)
 }
 
 .td-site-header .td-site-nav__language > ul {
+  inset-block-start: calc(100% + 8px);
   min-width: 10rem;
   padding: 7px;
   border: 1px solid var(--bs-border-color);
-  border-radius: 10px;
+  border-radius: var(--td-experiment-radius, 10px);
   background: var(--bs-body-bg);
   box-shadow: var(--td-brand-shadow-md);
+}
+
+.td-site-header .td-site-nav__language::after {
+  height: 8px;
 }
 
 /* Shared hover popover for the utility controls (theme, version): the trigger
@@ -828,6 +839,26 @@ body.td-shell-chrome--navbar:has(#td-shell-sidebar)
   color: var(--bs-tertiary-color);
   font-size: 13px;
   text-align: center;
+}
+
+.td-nav-role-menu .td-nav-hover-menu__pop,
+.td-nav-version-menu .td-nav-hover-menu__pop,
+.td-site-header .td-site-nav__language > ul {
+  max-inline-size: min(22rem, calc(100vi - 4rem));
+  border-radius: var(--td-experiment-radius, 10px);
+}
+
+.td-nav-role-menu .td-nav-hover-menu__option,
+.td-nav-version-menu .td-nav-hover-menu__option {
+  overflow-wrap: anywhere;
+  border-radius: var(--td-control-radius);
+}
+
+:is(.td-nav-role-menu, .td-nav-version-menu) .td-nav-hover-menu__option[aria-current],
+.td-language-selector--menu .td-language-selector__item[aria-current] {
+  background: var(--td-shell-primary-dim);
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
 }
 
 .td-nav-hover-menu__divider {
@@ -974,8 +1005,10 @@ body.td-shell-chrome--navbar:has(#td-shell-sidebar)
     justify-self: end;
   }
   /* Phone chrome has one deliberately small right-hand contract: search and
-     appearance and the relevant drawer/menu opener. Version, language, and GitHub
-     remain available in the drawer footer instead of competing for this row. */
+     appearance and the relevant drawer/menu opener. Default-role space, version,
+     language, and GitHub remain available in the drawer/footer; a non-default
+     space keeps its compass in the bar. */
+  .td-site-header .td-nav-util-zone > .td-nav-role-menu--default,
   .td-site-header .td-nav-util-zone > .td-nav-version-menu,
 .td-site-header .td-nav-util-zone > .td-site-nav__language,
 .td-site-header .td-nav-util-zone > .td-nav-alt-site,

@@ -4,7 +4,8 @@
 {{- $entry := .entry -}}
 {{- $mode := .mode -}}
 {{- $index := .index -}}
-{{- $hasChildren := $entry.HasChildren -}}
+{{- $children := partial "content/role-menus.html" (dict "site" $page.Site "items" $entry.Children "where" (printf "menus.main.%s" ($entry.Identifier | default $entry.Name))) -}}
+{{- $hasChildren := gt (len $children) 0 -}}
 {{- $taxonomyPage := false -}}
 {{- with $entry.Page -}}
   {{- if eq .Kind "taxonomy" }}{{ $taxonomyPage = . }}{{ end -}}
@@ -52,7 +53,7 @@
           (dict "page" $page "taxonomyPage" $taxonomyPage)
           $page.Site.Language.Lang $taxonomyPage.RelPermalink }}
     {{- else -}}
-      {{ partial "navbar-group-items.html" (dict "page" $page "items" $entry.Children "mode" "desktop" "top" $entry "depth" 1) }}
+      {{ partial "navbar-group-items.html" (dict "page" $page "items" $children "mode" "desktop" "top" $entry "depth" 1) }}
     {{- end }}
   </div>
 </div>

@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Dölj innehållsförteckning"
 ui_toc_show: "Visa innehållsförteckning"
+ui_role: "Utrymme"
 ui_version: "Version"
 ui_language_select: "Välj språk"
 ui_language_switch: "Byt språk"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Navigering"
 ui_shortcut_group_actions: "Åtgärder"
 ui_shortcut_group_view: "Visning"
 ui_shortcut_heading_move: "Föregående eller nästa rubrik"
+ui_shortcut_role: "Byt utrymme"
 ui_shortcut_version: "Byt version"
 ui_shortcut_history: "Besökshistorik"
 ui_shortcut_home: "Gå till startsidan"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Vissa rubriker skiljer sig mellan sidorna, så pos
 ui_compare_sync_progress: 'Ingen gemensam rubrik kan användas för att matcha sidornas positioner, så synkroniseringen följer läsförloppet i hela dokumentet.'
 ui_compare_sync_unavailable: 'Synkronisering är inte tillgänglig eftersom rubrikerna är duplicerade eller ligger i fel ordning.'
 ui_shortcut_compare: 'Öppna dubbelvy'
+ui_shortcut_compare_versions: "Jämför versioner"
+ui_compare_version_select: "Välj version"
 ui_compare_error: "Det gick inte att läsa in sidan."
 ui_compare_loading: "Läser in…"
 ui_compare_retry: 'Försök igen'

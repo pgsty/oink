@@ -1,0 +1,82 @@
+{{- /* Role (Space) switcher and non-default space indicator.
+       Modes: "navbar" (default), "subnav", "drawer", "footer". */ -}}
+{{- $page := . -}}
+{{- $mode := "navbar" -}}
+{{- if reflect.IsMap . -}}
+  {{- $page = .page -}}
+  {{- $mode = .mode | default "navbar" -}}
+{{- end -}}
+{{- $site := $page.Site -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $menuName := $roleIdx.menuName -}}
+{{- $targets := partialCached "content/role-targets.html" $page $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name $page.RelPermalink -}}
+{{- $isNonDefault := not $site.Role.IsDefault -}}
+{{- $trigger := cond (eq $mode "subnav") "td-shell-iconbtn td-shell-subnav__btn" "td-nav-util" -}}
+{{- $fullLabel := printf "%s: %s" ($menuName | plainify) $roleDesc.label -}}
+
+{{- if in (slice "navbar" "subnav") $mode -}}
+  {{- if $targets -}}
+<div class="td-nav-hover-menu td-nav-role-menu{{ if not $isNonDefault }} td-nav-role-menu--default{{ end }}" data-td-role-menu data-td-nav-hover>
+  <button type="button" class="{{ $trigger }} td-nav-role-trigger" data-td-nav-hover-trigger data-td-nav-hover-open
+    title="{{ $fullLabel }}" aria-label="{{ $fullLabel }}" aria-expanded="false">
+    {{ partialCached "shell/icon.html" "compass-drafting" "compass-drafting" }}
+  </button>
+  <div class="td-nav-hover-menu__pop" role="group" aria-label="{{ $menuName | plainify }}">
+    <div class="td-nav-hover-menu__scroll">
+      {{- range $targets }}
+      <a class="td-nav-hover-menu__option{{ if .active }} td-is-active{{ end }}"
+        {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-role-home{{ end }} href="{{ .href }}">
+        {{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i> {{ end -}}
+        <span>{{ .label }}</span>
+      </a>
+      {{- end }}
+    </div>
+  </div>
+</div>
+  {{- else if $isNonDefault -}}
+<span class="td-nav-role-menu {{ $trigger }} td-nav-role-menu--static" data-td-role-badge
+  title="{{ $fullLabel }}" aria-label="{{ $fullLabel }}" role="status">
+  {{ partialCached "shell/icon.html" "compass-drafting" "compass-drafting" }}
+</span>
+  {{- end -}}
+{{- else if eq $mode "drawer" -}}
+  {{- if $targets -}}
+<div class="td-version-menu td-role-menu" data-td-role-menu data-td-nav-hover>
+  <button class="td-version-menu__title" type="button" data-td-nav-hover-trigger data-td-nav-hover-open
+    aria-expanded="false" aria-label="{{ $fullLabel }}">
+    {{ partialCached "shell/icon.html" "compass-drafting" "compass-drafting" }}
+    <span class="td-version-menu__title-text">{{ $roleDesc.label }}</span>
+  </button>
+  <ul class="td-version-menu__list">
+    {{- range $targets }}
+    <li>
+      <a class="dropdown-item{{ if .active }} active{{ end }}"
+        {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-role-home{{ end }}
+        href="{{ .href }}">{{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i> {{ end }}{{ .label }}</a>
+    </li>
+    {{- end }}
+  </ul>
+</div>
+  {{- end -}}
+{{- else if eq $mode "footer" -}}
+  {{- if $targets -}}
+<div class="td-shell-footline__role">
+  <div class="td-version-menu td-role-menu td-version-menu--up td-version-menu--icon-only" data-td-role-menu data-td-nav-hover>
+    <button class="td-version-menu__title" type="button" data-td-nav-hover-trigger data-td-nav-hover-open
+      aria-expanded="false" title="{{ $fullLabel }}" aria-label="{{ $fullLabel }}">
+      {{ partialCached "shell/icon.html" "compass-drafting" "compass-drafting" }}
+    </button>
+    <ul class="td-version-menu__list">
+      {{- range $targets }}
+      <li>
+        <a class="dropdown-item{{ if .active }} active{{ end }}"
+          {{- if .active }} aria-current="page"{{ end }}{{ if .home }} data-td-role-home{{ end }}
+          href="{{ .href }}">{{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i> {{ end }}{{ .label }}</a>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</div>
+  {{- end -}}
+{{- end -}}

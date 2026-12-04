@@ -1,0 +1,24 @@
+{{- /* Hugo owns the default site's redirects. For each other role whose
+       homes live below its prefix, publish a single bare-role entry. */ -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+{{- range $roles.roles -}}
+  {{- if .isDefault }}{{ continue }}{{ end -}}
+  {{- $role := . -}}
+  {{- $target := .entry -}}
+  {{- if .empty }}{{ $target = (index $roles.byName $roles.defaultRole).entry }}{{ end -}}
+  {{- if not $target }}{{ continue }}{{ end -}}
+  {{- $covered := false -}}
+  {{- range .allSites -}}
+    {{- $root := print (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) "/" $role.name "/" -}}
+    {{- with partial "content/published-html.html" .Home -}}
+      {{- if eq (urls.Parse .Permalink).Path $root }}{{ $covered = true }}{{ break }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $covered }}{{ continue }}{{ end -}}
+  {{- $href := $target.RelPermalink -}}
+  {{- if hugo.IsMultihost }}{{ $href = $target.Permalink }}{{ end -}}
+  {{- $sample := index .allSites 0 -}}
+  {{- $html := partial "content/redirect-document.html" (dict "page" $sample.Home "target" $target "href" $href "title" .label "noindex" (or .empty (not .index))) -}}
+  {{- $res := resources.FromString (printf "%s/index.html" .name) $html -}}
+  {{- $res.Publish -}}
+{{- end -}}

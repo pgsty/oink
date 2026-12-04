@@ -1,0 +1,100 @@
+{{- /* Ordered role switcher targets for one page, in Hugo's role order.
+       Returns an empty slice when no other listed, non-empty role exists. */ -}}
+{{- $page := . -}}
+{{- $site := .Site -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $currentRole := $site.Role.Name -}}
+{{- $currentVer := $site.Version.Name -}}
+{{- $currentLang := $site.Language.Lang -}}
+
+{{- $directPeers := dict -}}
+{{- range $peer := $page.Rotate "role" -}}
+  {{- if partialCached "content/site-empty.html" $peer.Site $peer.Site.Language.Lang $peer.Site.Version.Name $peer.Site.Role.Name }}{{ continue }}{{ end -}}
+  {{- with partial "content/published-html.html" $peer -}}
+    {{- $directPeers = merge $directPeers (dict $peer.Site.Role.Name .) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $entries := slice -}}
+{{- $otherCount := 0 -}}
+{{- range $roleDesc := $roleIdx.roles -}}
+  {{- if $roleDesc.empty }}{{ continue }}{{ end -}}
+  {{- $rName := $roleDesc.name -}}
+  {{- if eq $rName $currentRole -}}
+    {{- $selfHTML := or (partial "content/published-html.html" $page) (partial "content/published-html.html" $site.Home) -}}
+    {{- $selfHref := $page.RelPermalink -}}
+    {{- with $selfHTML }}{{ $selfHref = .RelPermalink }}{{ end -}}
+    {{- $entries = $entries | append (dict
+      "role" $rName
+      "label" $roleDesc.label
+      "icon" $roleDesc.icon
+      "href" $selfHref
+      "active" true
+      "home" false
+      "isDefault" $roleDesc.isDefault
+    ) -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if not $roleDesc.listed }}{{ continue }}{{ end -}}
+
+  {{- /* 1. Exact peer in (R, currentVersion, currentLanguage). */ -}}
+  {{- $peer := index $directPeers $rName -}}
+  {{- $isHome := false -}}
+
+  {{- if and (not $peer) (not $page.IsHome) -}}
+    {{- range partial "content/role-candidates.html" (dict "role" $roleDesc "site" $site) -}}
+      {{- $candidate := . -}}
+      {{- with .GetPage $page.Path }}{{ $peer = partial "content/published-html.html" . }}{{ end -}}
+      {{- if and (not $peer) (ne .Language.Lang $currentLang) -}}
+        {{- range where $page.AllTranslations "Language.Lang" .Language.Lang -}}
+          {{- with $candidate.GetPage .Path }}{{ $peer = partial "content/published-html.html" . }}{{ end -}}
+          {{- if $peer }}{{ break }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $peer }}{{ break }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- $target := $peer -}}
+  {{- /* 3. Home in (R, currentVersion, currentLanguage) when non-empty. */ -}}
+  {{- if not $target -}}
+    {{- with index $roleDesc.siteMap (printf "%s|%s" $currentVer $currentLang) -}}
+      {{- with partial "content/published-html.html" .Home -}}
+        {{- $target = . -}}
+        {{- $isHome = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* 4. Role entry in currentLanguage. */ -}}
+  {{- if not $target -}}
+    {{- with index $roleDesc.entryByLanguage $currentLang -}}
+      {{- $target = . -}}
+      {{- $isHome = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* 5. Primary role entry. */ -}}
+  {{- if not $target -}}
+    {{- with $roleDesc.entry -}}
+      {{- $target = . -}}
+      {{- $isHome = true -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if $target -}}
+    {{- $otherCount = add $otherCount 1 -}}
+    {{- $entries = $entries | append (dict
+      "role" $rName
+      "label" $roleDesc.label
+      "icon" $roleDesc.icon
+      "href" (partial "content/target-href.html" (dict "from" $site.BaseURL "target" $target))
+      "active" false
+      "home" $isHome
+      "isDefault" $roleDesc.isDefault
+    ) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if eq $otherCount 0 -}}
+  {{- return slice -}}
+{{- end -}}
+{{- return $entries -}}

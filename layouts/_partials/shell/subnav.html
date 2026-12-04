@@ -15,13 +15,14 @@
     {{- end }}
   </a>
   <nav class="td-shell-subnav__menu" aria-label="{{ T "ui_main_nav" }}">
-    {{- range $page.Site.Menus.main }}
+    {{- range partialCached "content/role-menus.html" $page.Site $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name }}
       {{- if ne .Identifier "github" }}
         {{- partial "navbar-entry-link.html" (dict "page" $page "entry" . "class" "td-shell-subnav__menu-link") -}}
       {{- end }}
     {{- end }}
   </nav>
   <div class="td-shell-subnav__actions">
+    {{ partial "navbar-role-selector.html" (dict "page" $page "mode" "subnav") }}
     {{- if partial "shell/search-enabled.html" $page }}
     <button type="button" class="td-shell-iconbtn td-shell-subnav__btn" data-td-shell-search-open
       title="{{ T "ui_search" }}" aria-label="{{ T "ui_search" }}"

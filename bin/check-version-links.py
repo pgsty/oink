@@ -62,7 +62,9 @@ class PageLinks(HTMLParser):
             self.in_manifest = True
             self.manifest_line = self.getpos()[0]
         menu = bool(self.stack and self.stack[-1][1]) or bool(
-            {"td-version-menu", "td-nav-version-menu"}.intersection((attrs.get("class") or "").split())
+            {"td-version-menu", "td-nav-version-menu", "td-role-menu", "td-nav-role-menu"}.intersection(
+                (attrs.get("class") or "").split()
+            )
         )
         if tag not in VOID:
             self.stack.append((tag, menu))
@@ -423,7 +425,7 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 if urlsplit(href).path not in allowed_missing:
                     errors.append(f"{where} unresolved site link {href}")
                 continue
-            if menu or state in {"latest", "version"} or (state == "external" and urlsplit(href).netloc):
+            if menu or state in {"latest", "version", "role"} or (state == "external" and urlsplit(href).netloc):
                 continue
             owned = state in {"output", "manifest"}
             # The default site can publish no marker for an explicitly
@@ -1604,6 +1606,337 @@ module:
         raise ValueError(f"role scanner missed a fault or rejected shared Markdown: {hits}")
 
 
+def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
+    """Verify asymmetric audience spaces, confinement, cross-role links and scoped config."""
+    for variant, with_cascade in (("no-cascade", False), ("with-cascade", True)):
+        site = temp / f"spaces-{variant}"
+        for folder in (
+            "pub-latest/en/docs", "pub-latest/zh/docs",
+            "pub-v41/en/docs", "pub-v41/zh/docs",
+            "pub-v36/en/docs", "pub-v36/zh/docs",
+            "ent-latest/en/docs", "ent-latest/zh/docs",
+            "spec/zh/rfc",
+        ):
+            (site / folder).mkdir(parents=True)
+
+        cascade_yaml = ""
+        if with_cascade:
+            cascade_yaml = (
+                "cascade:\n"
+                "  - build: {list: never, render: never}\n"
+                "    target:\n"
+                "      kind: '{page,section,taxonomy,term}'\n"
+                "      sites: {matrix: {roles: [spec], versions: [v4.2], languages: ['**', '! zh']}}\n"
+                "  - build: {list: never, render: never}\n"
+                "    target:\n"
+                "      sites: {matrix: {roles: [spec], versions: ['**', '! v4.2']}}\n"
+            )
+
+        (site / "hugo.yaml").write_text(
+            "baseURL: https://spaces.example.org/manual/\n"
+            "title: Spaces fixture\n"
+            "theme: oink\n"
+            "defaultContentLanguage: en\n"
+            "defaultContentLanguageInSubdir: true\n"
+            "defaultContentVersion: v4.2\n"
+            "defaultContentRole: public\n"
+            "versions:\n  v4.2: {weight: 1}\n  v4.1: {weight: 2}\n  v3.6: {weight: 3}\n"
+            "languages:\n  en: {label: English, weight: 1}\n  zh: {label: 中文, weight: 2}\n"
+            "roles:\n  public: {weight: 1}\n  enterprise: {weight: 2}\n  spec: {weight: 3}\n"
+            "outputs:\n  home: [HTML, LLMS, NAVJSON]\n  section: [HTML, markdown, LLMSFULL]\n  page: [HTML, markdown]\n"
+            + cascade_yaml +
+            "menus:\n"
+            "  main:\n"
+            "    - {identifier: docs, name: DocsMenu, url: /docs/install/, weight: 1}\n"
+            "    - {identifier: rfc, name: RFCMenu, url: /spec/rfc/001/, weight: 2, params: {roles: [spec]}}\n"
+            "params:\n"
+            "  offline_search: true\n"
+            "  version_home: /docs\n"
+            "  versions:\n"
+            "    - {name: '---'}\n"
+            "    - {name: Legacy v2, version: v2.0, url: 'https://archive.example.org/v2/'}\n"
+            "    - {name: Public archive, version: legacy, url: /legacy/, roles: [public]}\n"
+            "  ui:\n"
+            "    backlinks: true\n"
+            "    role_menu: Space\n"
+            "    roles:\n"
+            "      public: {label: Community, icon: fa-solid fa-book}\n"
+            "      enterprise: {label: Enterprise, icon: fa-solid fa-building}\n"
+            "      spec: {label: Internal Specs, icon: fa-solid fa-lock, listed: false, index: false}\n"
+            "    page_context_menu:\n"
+            "      links:\n"
+            "        - {name: SpecBoard, url: /spec/rfc/001/, roles: [spec]}\n"
+            "        - {name: PublicStatus, url: 'https://status.example.org/', roles: [public, enterprise]}\n"
+            "    command_palette:\n"
+            "      commands:\n"
+            "        - {id: open_rfc, title: Open RFC, url: /spec/rfc/001/, roles: [spec]}\n"
+            "        - {id: switch_space, title: Switch Space, action: switch_role}\n"
+            "module:\n"
+            "  mounts:\n"
+            "    - {source: pub-latest/en, target: content, sites: {matrix: {roles: [public], versions: [v4.2], languages: [en]}}}\n"
+            "    - {source: pub-latest/zh, target: content, sites: {matrix: {roles: [public], versions: [v4.2], languages: [zh]}}}\n"
+            "    - {source: pub-v41/en, target: content, sites: {matrix: {roles: [public], versions: [v4.1], languages: [en]}}}\n"
+            "    - {source: pub-v41/zh, target: content, sites: {matrix: {roles: [public], versions: [v4.1], languages: [zh]}}}\n"
+            "    - {source: pub-v36/en, target: content, sites: {matrix: {roles: [public], versions: [v3.6], languages: [en]}}}\n"
+            "    - {source: pub-v36/zh, target: content, sites: {matrix: {roles: [public], versions: [v3.6], languages: [zh]}}}\n"
+            "    - {source: ent-latest/en, target: content, sites: {matrix: {roles: [enterprise], versions: [v4.2], languages: [en]}}}\n"
+            "    - {source: ent-latest/zh, target: content, sites: {matrix: {roles: [enterprise], versions: [v4.2], languages: [zh]}}}\n"
+            "    - {source: spec/zh, target: content, sites: {matrix: {roles: [spec], versions: [v4.2], languages: [zh]}}}\n",
+            encoding="utf-8",
+        )
+
+        for ver_dir in ("pub-latest", "pub-v41", "pub-v36"):
+            for lang in ("en", "zh"):
+                root = site / ver_dir / lang
+                (root / "_index.md").write_text("---\ntitle: Public Home\n---\n", encoding="utf-8")
+                (root / "docs/_index.md").write_text("---\ntitle: Docs\noutputs: [HTML, markdown, LLMSFULL]\n---\n", encoding="utf-8")
+                (root / "docs/install.md").write_text("---\ntitle: Install\n---\n\nInstall body.\n\n[Archive or local](/legacy/guide/)\n", encoding="utf-8")
+        (site / "pub-latest/en/docs/en-only.md").write_text("---\ntitle: English Only\n---\n\nEnglish reference.\n", encoding="utf-8")
+        # Deliberate leak from a listed space (v4.1 en) to unlisted spec:
+        (site / "pub-v41/en/docs/leak.md").write_text(
+            "---\ntitle: Leak\n---\n\n[Secret RFC](/spec/rfc/001/) and [Spec Entry](/spec/)\n",
+            encoding="utf-8",
+        )
+
+        for lang in ("en", "zh"):
+            root = site / "ent-latest" / lang
+            (root / "_index.md").write_text("---\ntitle: Enterprise Home\n---\n", encoding="utf-8")
+            (root / "docs/_index.md").write_text("---\ntitle: Enterprise Docs\n---\n", encoding="utf-8")
+            (root / "docs/install.md").write_text("---\ntitle: Enterprise Install\n---\n\nEnterprise install.\n\n[Archive or local](/legacy/guide/)\n", encoding="utf-8")
+
+        # Every site has the same source path. Only public registers it as an archive.
+        for layer in ("pub-latest", "pub-v41", "pub-v36", "ent-latest"):
+            for lang in ("en", "zh"):
+                legacy = site / layer / lang / "legacy"
+                legacy.mkdir()
+                (legacy / "guide.md").write_text("---\ntitle: Local guide\nslug: local-guide\n---\n")
+
+        (site / "spec/zh/_index.md").write_text("---\ntitle: Spec Home\n---\n\nInternal home.\n", encoding="utf-8")
+        (site / "spec/zh/rfc/_index.md").write_text("---\ntitle: RFCs\ntype: docs\ncascade:\n  type: docs\n---\n", encoding="utf-8")
+        (site / "spec/zh/rfc/001.md").write_text(
+            "---\ntitle: RFC 001\n---\n\nSee [Install](/docs/install/) and [English Ref](/docs/en-only/).\n",
+            encoding="utf-8",
+        )
+
+        log = build_site(site, temp, hugo)
+        public = site / "public"
+
+        # 1. Leak warning fires once for leak.md and NEVER for scoped menus/commands/links.
+        leaks = [line for line in log.splitlines() if 'links to unlisted role "spec"' in line]
+        if len(leaks) != 2 or not all("docs/leak.md" in line for line in leaks):
+            raise ValueError(f"{variant}: expected leak warnings only from docs/leak.md, got: {leaks}\nFull log:\n{log}")
+        if any("unresolved site link" in line for line in log.splitlines()):
+            raise ValueError(f"{variant}: unexpected unresolved site link:\n{log}")
+
+        # 2. /spec/ (and /spec/en/ when uncascaded) redirect cleanly to /manual/spec/zh/; 404 remains published.
+        spec_root_redirect = (public / "spec/index.html").read_text(encoding="utf-8")
+        if 'content="0; url=/manual/spec/zh/"' not in spec_root_redirect:
+            raise ValueError(f"{variant}: /spec/index.html did not redirect to /manual/spec/zh/: {spec_root_redirect}")
+        if with_cascade and not (public / "spec/zh/404.html").is_file():
+            raise ValueError(f"{variant}: cascade suppressed /spec/zh/404.html")
+        if not with_cascade:
+            spec_en_redirect = (public / "spec/en/index.html").read_text(encoding="utf-8")
+            if 'content="0; url=/manual/spec/zh/"' not in spec_en_redirect or 'noindex, nofollow' not in spec_en_redirect:
+                raise ValueError(f"{variant}: empty site /spec/en/ did not redirect to /manual/spec/zh/")
+
+        # 3. Role-autonomous UI & confinement on /spec/zh/rfc/001/.
+        spec_html = (public / "spec/zh/rfc/001/index.html").read_text(encoding="utf-8")
+        spec_md = (public / "spec/zh/rfc/001/index.md").read_text(encoding="utf-8")
+        if 'name="robots" content="noindex, nofollow"' not in spec_html:
+            raise ValueError(f"{variant}: spec page missing noindex, nofollow")
+        if 'data-td-history-scope="/manual/spec/"' not in spec_html:
+            raise ValueError(f"{variant}: unlisted spec role did not isolate data-td-history-scope")
+        if "td-language-selector" in spec_html or "td-nav-version-menu" in spec_html or "td-page-notice" in spec_html:
+            raise ValueError(f"{variant}: single-language single-version spec rendered language/version UI")
+        if "td-shell-icon--compass-drafting" not in spec_html or 'href="/manual/zh/"' not in spec_html:
+            raise ValueError(f"{variant}: spec page missing role compass back to public/enterprise")
+        if "RFCMenu" not in spec_html or "SpecBoard" not in spec_html or '"open_rfc"' not in spec_html or "PublicStatus" in spec_html:
+            raise ValueError(f"{variant}: spec scoped menus/links/commands were not applied")
+        # Cross-role default-role fallback links (same language + 4-step fallback to default language):
+        if ('<a href="/manual/zh/docs/install/" data-td-link="role">Install</a>' not in spec_html
+                or '<a href="/manual/en/docs/en-only/" data-td-link="role">English Ref</a>' not in spec_html
+                or "[Install](/manual/zh/docs/install/)" not in spec_md
+                or "[English Ref](/manual/en/docs/en-only/)" not in spec_md):
+            raise ValueError(f"{variant}: cross-role default fallback failed in spec")
+        # Navbar cross-role fallback link must NOT mark DocsMenu active on spec's type:docs page!
+        if re.search(r'<a[^>]*class="[^"]*\bactive\b[^"]*"[^>]*data-td-navbar-label="DocsMenu"', spec_html):
+            raise ValueError(f"{variant}: cross-role navbar fallback link falsely claimed .active on spec")
+
+        # 4. Search index & machine output confinement.
+        spec_tags = PageLinks()
+        spec_tags.feed(spec_html)
+        spec_idx_src = next((a["data-td-index-src"] for _, a in spec_tags.tags if "data-td-index-src" in a), "")
+        if not (spec_idx_src.startswith("/manual/spec/") and "offline-search-index." in spec_idx_src):
+            raise ValueError(f"{variant}: spec search index escaped /manual/spec/: {spec_idx_src}")
+        if not (public / spec_idx_src.removeprefix("/manual/")).is_file():
+            raise ValueError(f"{variant}: spec search index missing on disk: {spec_idx_src}")
+        if list(public.glob("offline-search-index*spec*")):
+            raise ValueError(f"{variant}: spec search index leaked to publication root")
+        for _, _, locs in sitemap_documents(public / "spec"):
+            if locs:
+                raise ValueError(f"{variant}: index:false role spec emitted non-empty sitemap URLs: {locs[:3]}")
+        spec_llms = (public / "spec/zh/llms.txt").read_text(encoding="utf-8")
+        if "DocsMenu" in spec_llms or "RFCMenu" not in spec_llms:
+            raise ValueError(f"{variant}: spec llms.txt included cross-role DocsMenu or omitted RFCMenu")
+
+        # 5. Public & Enterprise spaces never leak spec in switchers, menus, manifests, search, llms or backlinks.
+        pub_html = (public / "en/docs/install/index.html").read_text(encoding="utf-8")
+        if ("Internal Specs" in pub_html or "/manual/spec/" in pub_html
+                or "RFCMenu" in pub_html or "SpecBoard" in pub_html or '"open_rfc"' in pub_html):
+            raise ValueError(f"{variant}: public page leaked unlisted spec role")
+        if 'data-td-history-scope="/manual/"' not in pub_html or "Enterprise" not in pub_html:
+            raise ValueError(f"{variant}: public page lost shared history scope or listed Enterprise role")
+        # Enterprise is single-version (v4.2 only): Legacy v2 external archive entry (unscoped) is hidden on enterprise!
+        ent_html = (public / "enterprise/en/docs/install/index.html").read_text(encoding="utf-8")
+        for lang in ("en", "zh"):
+            for root in ("", "v4.1/", "v3.6/", "enterprise/"):
+                directory = public / root / lang / "docs/install"
+                local = root == "enterprise/"
+                href = f"/manual/enterprise/{lang}/legacy/local-guide/" if local else "/legacy/guide/"
+                marker = "" if local else ' data-td-link="version"'
+                if (f'<a href="{href}"{marker}>Archive or local</a>' not in (directory / "index.html").read_text()
+                        or f"[Archive or local]({href})" not in (directory / "index.md").read_text()):
+                    raise ValueError(f"{variant}: {root}{lang} did not apply its own archive rules to /legacy/guide/")
+        if "archive.example.org" in ent_html or "td-nav-version-menu" in ent_html:
+            raise ValueError(f"{variant}: unversioned enterprise space showed unscoped params.versions")
+        if "td-shell-icon--compass-drafting" not in ent_html or 'href="/manual/en/docs/install/"' not in ent_html:
+            raise ValueError(f"{variant}: enterprise space did not link exact peer page in public")
+        # Explicit cross-role link from (public, v4.1, en) -> (spec, v4.2, zh):
+        leak_html = (public / "v4.1/en/docs/leak/index.html").read_text(encoding="utf-8")
+        if ('<a href="/manual/spec/zh/rfc/001/" data-td-link="role">Secret RFC</a>' not in leak_html
+                or '<a href="/manual/spec/zh/" data-td-link="role">Spec Entry</a>' not in leak_html):
+            raise ValueError(f"{variant}: explicit /spec/ links from (public, v4.1, en) did not resolve to (spec, v4.2, zh)")
+        # Backlinks on public/zh/docs/install must NOT list spec/zh/rfc/001!
+        pub_zh_install = (public / "zh/docs/install/index.html").read_text(encoding="utf-8")
+        if "/spec/" in pub_zh_install or "RFC 001" in pub_zh_install:
+            raise ValueError(f"{variant}: backlinks leaked unlisted spec page onto public page")
+
+
+def check_space_boundaries(temp: Path, hugo: str) -> None:
+    """Check the delivered tree, including roles with no listed page or no home output."""
+    site = temp / "confined"
+    for dirname, title in [("reader", "Manual"), ("protected", "PrivateCanaryTitle")]:
+        docs = site / dirname / "docs"
+        docs.mkdir(parents=True)
+        tags = ["Shared"] if dirname == "reader" else ["Shared", "PrivateCanaryTag"]
+        (docs / "chapter.md").write_text(f"---\ntitle: {title}\ntags: {json.dumps(tags)}\n---\n{title}\n")
+    roles = {"public": {"weight": 1}, "vaultspace": {"weight": 2}}
+    mounts = [{"source": src, "target": "content", "sites": {"matrix": {"roles": [role]}}}
+              for src, role in zip(("reader", "protected"), roles)]
+    config = {
+        "theme": ROOT.name, "baseURL": "https://example.org/manual/", "defaultContentRole": "public",
+        "roles": roles, "module": {"mounts": mounts},
+        "outputs": {"home": ["HTML", "LLMS", "NAVJSON"], "page": ["HTML", "markdown"]},
+        "cascade": [{"target": {"kind": "home", "sites": {"matrix": {"roles": ["vaultspace"]}}},
+                     "build": {"render": "never"}}],
+        "menus": {"main": [{"name": "InvalidMenuCanary", "url": "/vaultspace/docs/chapter/",
+                            "params": {"roles": "vaultspace"}}]},
+        "params": {"offline_search": True, "versions": [{"name": "InvalidArchiveCanary",
+                   "url": "https://example.org/old/", "roles": None}], "ui": {
+            "roles": {"vaultspace": {"listed": False, "index": False}},
+            "command_palette": {"commands": [{"id": "invalid_scope", "title": "InvalidCommandCanary",
+                               "url": "/vaultspace/docs/chapter/", "roles": False}]},
+            "page_context_menu": {"links": [{"name": "InvalidLinkCanary", "url": "/vaultspace/", "roles": 42}]},
+        }},
+    }
+    (site / "hugo.json").write_text(json.dumps(config))
+    log = build_site(site, temp, hugo)
+    if "roles must be a list" not in log or "links to unlisted role" in log:
+        raise ValueError(f"invalid scopes must be diagnosed before resolving their destinations: {log}")
+    public = site / "public"
+    private = public / "vaultspace"
+    search = list(private.glob("offline-search-index.vaultspace.*.json"))
+    if len(search) != 1 or "PrivateCanaryTitle" not in search[0].read_text():
+        raise ValueError("a home-less role must publish its populated index inside the role directory")
+    html = (private / "docs/chapter/index.html").read_text()
+    if 'data-td-history-scope="/manual/vaultspace/"' not in html:
+        raise ValueError("a home-less unlisted role must isolate browsing history")
+    if not (private / "tags/privatecanarytag/index.html").is_file():
+        raise ValueError("the private taxonomy fixture must publish its term inside the role")
+    private_markers = (b"/vaultspace/", b"PrivateCanaryTitle", b"PrivateCanaryTag", b"privatecanarytag")
+    for file in public.rglob("*"):
+        if not file.is_file():
+            continue
+        data = file.read_bytes()
+        if any(marker in data for marker in (b"InvalidMenuCanary", b"InvalidArchiveCanary",
+                                             b"InvalidCommandCanary", b"InvalidLinkCanary")):
+            raise ValueError(f"invalid allowlist produced a visible item in {file.relative_to(public)}")
+        if not file.is_relative_to(private) and any(mark in data for mark in private_markers):
+            raise ValueError(f"protected content escaped into {file.relative_to(public)}")
+
+    # The tree above has no authored references. Exercise explicit references separately.
+    url = "https://example.org/manual/vaultspace/docs/chapter/"
+    config["menus"] = {"main": [{"name": "ExplicitPeer", "url": url}]}
+    config.pop("cascade")
+    (site / "protected/docs/chapter.md").write_text("---\ntitle: Secret\nbuild: {list: never, render: always}\n---\n")
+    (site / "hugo.json").write_text(json.dumps(config))
+    log = build_site(site, temp, hugo)
+    if 'role "vaultspace" has no published content' in log or 'links to unlisted role "vaultspace"' not in log:
+        raise ValueError("a rendered list:never page must keep its role live and diagnose absolute links")
+    if url not in (public / "index.html").read_text() or "ExplicitPeer" in (public / "llms.txt").read_text():
+        raise ValueError("keep the authored URL in navigation and exclude its cross-role row from LLMS")
+
+    # Hugo owns the final location of authored URLs. Refuse a mixed release
+    # if a route override would place a role page in the public directory.
+    (site / "protected/docs/chapter.md").write_text("---\ntitle: Moved chapter\nurl: /chapter/\n---\n")
+    log = build_site(site, temp, hugo)
+    if not role_path_errors(log) or not (public / "chapter/index.html").exists():
+        raise ValueError("the release audit missed a page published outside its role")
+    (site / "protected/docs/chapter.md").write_text("---\ntitle: Moved chapter\nurl: chapter/\n---\n")
+    if role_path_errors(build_site(site, temp, hugo)) or not (private / "chapter/index.html").exists():
+        raise ValueError("a role-relative route should pass the release audit")
+
+    # When the hidden space occupies the root, its URL scope overlaps every
+    # listed role. Neither audience should read the legacy mixed history.
+    config["defaultContentRole"] = "vaultspace"
+    config.pop("menus")
+    (site / "hugo.json").write_text(json.dumps(config))
+    build_site(site, temp, hugo)
+    for path, group in [("chapter", "unlisted"), ("public/docs/chapter", "listed")]:
+        html = (public / path / "index.html").read_text()
+        if f'data-td-history-scope="/manual/" data-td-history-group="{group}"' not in html:
+            raise ValueError(f"{path}: expected independent {group} history under the real site root")
+
+
+def check_sparse_role_routes(temp: Path, hugo: str) -> None:
+    site = temp / "sparse-roles"
+    mounts = []
+    for role, version, lang in [("public", "v3", "en"), ("team", "v2", "zh"), ("team", "v1", "en")]:
+        source = f"{role}-{version}"
+        docs = site / source / "docs"
+        docs.mkdir(parents=True)
+        (docs.parent / "_index.md").write_text(f"---\ntitle: {role}\n---\n")
+        (docs / "guide.md").write_text("---\ntitle: Guide\n---\n[Role](/public/docs/guide/)\n"
+                                       if role == "team" else "---\ntitle: Guide\n---\n[Chinese](/team/zh/docs/guide/)\n")
+        mounts.append({"source": source, "target": "content",
+                       "sites": {"matrix": {"roles": [role], "versions": [version], "languages": [lang]}}})
+    config = {
+        "baseURL": "https://example.org/manual/", "theme": ROOT.name,
+        "defaultContentRole": "public", "defaultContentVersion": "v3", "defaultContentVersionInSubdir": True,
+        "languages": {lang: {"weight": i, "baseURL": f"https://{lang}.example.org/manual/"}
+                      for i, lang in enumerate(("en", "zh"), 1)},
+        "roles": {"public": {"weight": 1}, "team": {"weight": 2}, "empty": {"weight": 3}},
+        "versions": {ver: {"weight": i} for i, ver in enumerate(("v3", "v2", "v1"), 1)},
+        "module": {"mounts": mounts},
+        "params": {"version_home": "/docs/guide", "ui": {"roles": {"team": {"index": False}}}},
+    }
+    (site / "hugo.json").write_text(json.dumps(config))
+    build_site(site, temp, hugo)
+    public = site / "public"
+    cn = (public / "zh/team/v2/docs/guide/index.html").read_text()
+    en = (public / "en/v3/docs/guide/index.html").read_text()
+    if 'href="https://zh.example.org/manual/team/v2/docs/guide/" data-td-link="role"' not in en:
+        raise ValueError("an explicit language must find its edition on the right host")
+    if cn.count('href="https://en.example.org/manual/v3/docs/guide/"') < 2:
+        raise ValueError("both the explicit logical default role and the role chooser must reach the peer")
+    old_home = (public / "en/team/v1/index.html").read_text()
+    if 'http-equiv="refresh"' not in old_home or 'name="robots" content="noindex, nofollow"' not in old_home:
+        raise ValueError("the lower-weight v2 is latest and the archived v1 redirect must carry robots policy")
+    empty_home = (public / "en/empty/index.html").read_text()
+    if "https://en.example.org/manual/v3/" not in empty_home or "noindex, nofollow" not in empty_home:
+        raise ValueError("an entirely empty role must redirect even at its bare directory")
+
+
 def check_standalone_sitemaps(temp: Path, hugo: str) -> None:
     for filename in ("sitemap.xml", "atlas.xml"):
         base = "/manual/" if filename == "sitemap.xml" else "/manual%25/"
@@ -1802,13 +2135,24 @@ def check_multihost(public: Path, hosts: dict[str, str]) -> None:
                 raise ValueError(f"{lang}: multihost {label} link should be {href}")
 
 
+def role_path_errors(log: str) -> list[str]:
+    return [line for line in log.splitlines() if "[oink-role-path]" in line]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--public", type=Path, help="scan an existing publish directory")
+    parser.add_argument("--build-log", type=Path, help="reject role output outside its publication directory")
     parser.add_argument("--base-url", default=BASE)
     parser.add_argument("--version", action="append", help="non-default version directory, repeatable")
     parser.add_argument("--hugo", default="hugo")
     args = parser.parse_args()
+    if args.build_log:
+        if not args.public:
+            parser.error("--build-log requires --public from the same build")
+        diagnostics = role_path_errors(args.build_log.read_text())
+        if diagnostics:
+            raise ValueError("\n".join(diagnostics))
     base = args.base_url.rstrip("/") + "/"
     if args.public:
         count, errors = scan(args.public, args.version, base)
@@ -1883,6 +2227,9 @@ def main() -> int:
             check_language_peers(temp, args.hugo)
             check_published_translations(temp, args.hugo)
             check_role_editions(temp, args.hugo)
+            check_asymmetric_spaces(temp, args.hugo)
+            check_space_boundaries(temp, args.hugo)
+            check_sparse_role_routes(temp, args.hugo)
             check_complement_collections(temp, args.hugo)
             check_prefixed_output(temp, args.hugo)
 

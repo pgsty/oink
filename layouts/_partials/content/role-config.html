@@ -1,0 +1,107 @@
+{{- /* Resolve `params.ui.role_menu` and `params.ui.roles` for one language
+       with targeted warnings and safe fallbacks. Accepts (dict "site" Site "defined" slice). */ -}}
+{{- $ui := .site.Params.ui -}}
+{{- if not (reflect.IsMap $ui) }}{{ $ui = dict }}{{ end -}}
+{{- $defined := .defined -}}
+{{- $canonicalByLower := dict -}}
+{{- range $defined -}}
+  {{- $canonicalByLower = merge $canonicalByLower (dict (lower .) .) -}}
+{{- end -}}
+
+{{- $menuName := T "ui_role" -}}
+{{- if isset $ui "role_menu" -}}
+  {{- $rawMenu := index $ui "role_menu" -}}
+  {{- if ne (printf "%T" $rawMenu) "string" -}}
+    {{- warnidf (printf "validate:string:params.ui.role_menu:%v" $rawMenu) "params.ui.role_menu must be a string; got %v; using %q" $rawMenu $menuName -}}
+  {{- else if ne (strings.TrimSpace $rawMenu) "" -}}
+    {{- $menuName = strings.TrimSpace $rawMenu -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $roles := dict -}}
+{{- range $name := $defined -}}
+  {{- $roles = merge $roles (dict $name (dict
+    "name" $name
+    "label" $name
+    "icon" ""
+    "listed" true
+    "index" true
+  )) -}}
+{{- end -}}
+
+{{- if isset $ui "roles" -}}
+  {{- $rawRoles := index $ui "roles" -}}
+  {{- if not (reflect.IsMap $rawRoles) -}}
+    {{- warnidf (printf "validate:map:params.ui.roles:%v" $rawRoles) "params.ui.roles must be a map of role configurations; got %v; ignoring it" $rawRoles -}}
+  {{- else -}}
+    {{- $allowedKeys := slice "label" "icon" "listed" "index" -}}
+    {{- range $rawKey, $entry := $rawRoles -}}
+      {{- $canonical := index $canonicalByLower (lower $rawKey) -}}
+      {{- if not $canonical -}}
+        {{- warnidf (printf "validate:role:params.ui.roles.%s" $rawKey) "params.ui.roles.%s names an undefined role (defined: %s); ignoring it" $rawKey (delimit $defined ", ") -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- if not (reflect.IsMap $entry) -}}
+        {{- warnidf (printf "validate:map:params.ui.roles.%s:%v" $canonical $entry) "params.ui.roles.%s must be a map; got %v; using defaults" $canonical $entry -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- range $k, $_ := $entry -}}
+        {{- if not (in $allowedKeys $k) -}}
+          {{- warnidf (printf "validate:key:params.ui.roles.%s.%s" $canonical $k) "params.ui.roles.%s has unknown key %q (allowed: label, icon, listed, index); ignoring it" $canonical $k -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $label := $canonical -}}
+      {{- if isset $entry "label" -}}
+        {{- $rawLabel := index $entry "label" -}}
+        {{- if ne (printf "%T" $rawLabel) "string" -}}
+          {{- warnidf (printf "validate:string:params.ui.roles.%s.label:%v" $canonical $rawLabel) "params.ui.roles.%s.label must be a string; got %v; using %q" $canonical $rawLabel $canonical -}}
+        {{- else if eq (strings.TrimSpace $rawLabel) "" -}}
+          {{- warnidf (printf "validate:empty:params.ui.roles.%s.label" $canonical) "params.ui.roles.%s.label must not be empty; using %q" $canonical $canonical -}}
+        {{- else -}}
+          {{- $label = strings.TrimSpace $rawLabel -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $icon := "" -}}
+      {{- if isset $entry "icon" -}}
+        {{- $rawIcon := index $entry "icon" -}}
+        {{- if ne (printf "%T" $rawIcon) "string" -}}
+          {{- warnidf (printf "validate:string:params.ui.roles.%s.icon:%v" $canonical $rawIcon) "params.ui.roles.%s.icon must be one Font Awesome class pair; got %v; dropping icon" $canonical $rawIcon -}}
+        {{- else -}}
+          {{- $trimmedIcon := strings.TrimSpace $rawIcon -}}
+          {{- if and (ne $trimmedIcon "") (not (findRE `^fa-(solid|regular|brands) fa-[a-z0-9-]+$` $trimmedIcon)) -}}
+            {{- warnidf (printf "validate:icon:params.ui.roles.%s.icon:%s" $canonical $trimmedIcon) "params.ui.roles.%s.icon must be one Font Awesome class pair such as \"fa-solid fa-lock\"; got %q; dropping icon" $canonical $trimmedIcon -}}
+          {{- else -}}
+            {{- $icon = $trimmedIcon -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $listed := true -}}
+      {{- if isset $entry "listed" -}}
+        {{- $rawListed := index $entry "listed" -}}
+        {{- if ne (printf "%T" $rawListed) "bool" -}}
+          {{- warnidf (printf "validate:bool:params.ui.roles.%s.listed:%v" $canonical $rawListed) "params.ui.roles.%s.listed must be true or false; got %v; using true" $canonical $rawListed -}}
+        {{- else -}}
+          {{- $listed = $rawListed -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $indexed := true -}}
+      {{- if isset $entry "index" -}}
+        {{- $rawIndex := index $entry "index" -}}
+        {{- if ne (printf "%T" $rawIndex) "bool" -}}
+          {{- warnidf (printf "validate:bool:params.ui.roles.%s.index:%v" $canonical $rawIndex) "params.ui.roles.%s.index must be true or false; got %v; using true" $canonical $rawIndex -}}
+        {{- else -}}
+          {{- $indexed = $rawIndex -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $roles = merge $roles (dict $canonical (dict
+        "name" $canonical
+        "label" $label
+        "icon" $icon
+        "listed" $listed
+        "index" $indexed
+      )) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "menuName" $menuName "roles" $roles "defined" $defined) -}}

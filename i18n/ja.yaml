@@ -77,6 +77,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "目次を非表示"
 ui_toc_show: "目次を表示"
+ui_role: "スペース"
 ui_version: "バージョン"
 ui_language_select: "言語を選択"
 ui_language_switch: "言語を切り替え"
@@ -121,6 +122,7 @@ ui_shortcut_group_navigation: "ナビゲーション"
 ui_shortcut_group_actions: "操作"
 ui_shortcut_group_view: "表示"
 ui_shortcut_heading_move: "前後の見出しへ移動"
+ui_shortcut_role: "スペースを切り替え"
 ui_shortcut_version: "バージョンを切り替え"
 ui_shortcut_history: "閲覧履歴"
 ui_shortcut_home: "ホームへ移動"
@@ -277,6 +279,8 @@ ui_compare_sync_approximate: '両ページで一部の見出しが一致しな�
 ui_compare_sync_progress: '両ページの位置合わせに使える共通の見出しがないため、文書全体をどこまで読み進めたかに応じて同期します。'
 ui_compare_sync_unavailable: '見出しが重複しているか順序が異なるため、同期は利用できません。'
 ui_shortcut_compare: '並列表示を開く'
+ui_shortcut_compare_versions: "バージョンを比較"
+ui_compare_version_select: "バージョンを選択"
 ui_compare_error: "このページを読み込めませんでした。"
 ui_compare_loading: '読み込み中…'
 ui_compare_retry: '再試行'

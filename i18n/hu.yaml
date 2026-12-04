@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Tartalomjegyzék elrejtése"
 ui_toc_show: "Tartalomjegyzék megjelenítése"
+ui_role: "Tér"
 ui_version: "Verzió"
 ui_language_select: "Nyelv választása"
 ui_language_switch: "Nyelv váltása"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Navigáció"
 ui_shortcut_group_actions: "Műveletek"
 ui_shortcut_group_view: "Nézet"
 ui_shortcut_heading_move: "Előző vagy következő címsor"
+ui_shortcut_role: "Tér váltása"
 ui_shortcut_version: "Verzió váltása"
 ui_shortcut_history: "Böngészési előzmények"
 ui_shortcut_home: "Ugrás a kezdőlapra"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Egyes címsorok eltérnek a két oldalon, ezért a
 ui_compare_sync_progress: 'Nincs az oldalak igazítására alkalmas közös címsor, ezért a szinkronizálás a teljes dokumentum olvasási előrehaladását követi.'
 ui_compare_sync_unavailable: 'A szinkronizálás nem érhető el, mert a címsorok ismétlődnek vagy rossz sorrendben vannak.'
 ui_shortcut_compare: 'Kettős nézet megnyitása'
+ui_shortcut_compare_versions: "Verziók összehasonlítása"
+ui_compare_version_select: "Verzió választása"
 ui_compare_error: "Az oldal nem tölthető be."
 ui_compare_loading: 'Betöltés…'
 ui_compare_retry: 'Újra'

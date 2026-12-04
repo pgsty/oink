@@ -1,10 +1,13 @@
 {{- /* Compile localized site commands into inert data. Configuration can
      reference a built-in action or a safe URL, never executable code. */ -}}
-{{- $allowedActions := slice "compare_translations" "copy_markdown" "copy_link" "open_chatgpt" "open_claude" "view_markdown" "view_history" "edit_page" "create_issue" "print" "switch_theme" "switch_preset" "switch_language" "switch_version" "open_github" -}}
-{{- $allowedKeys := slice "id" "title" "description" "icon" "keywords" "url" "action" -}}
-{{- $defaultSite := site -}}
-{{- range partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
-  {{- if .Language.IsDefault }}{{ $defaultSite = . }}{{ end -}}
+{{- $allowedActions := slice "compare_translations" "compare_versions" "copy_markdown" "copy_link" "open_chatgpt" "open_claude" "view_markdown" "view_history" "edit_page" "create_issue" "print" "switch_role" "switch_theme" "switch_preset" "switch_language" "switch_version" "open_github" -}}
+{{- $allowedKeys := slice "id" "title" "description" "icon" "keywords" "url" "action" "roles" -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $defaultSite := $roleIdx.defaultLangSite | default site -}}
+{{- with index $roleIdx.byName .Site.Role.Name -}}
+  {{- range .allSites -}}
+    {{- if and (eq .Version.Name $.Site.Version.Name) .Language.IsDefault }}{{ $defaultSite = . }}{{ end -}}
+  {{- end -}}
 {{- end -}}
 {{- $defaultCommands := slice -}}
 {{- with $defaultSite.Params.ui.command_palette }}{{ with .commands }}{{ $defaultCommands = . }}{{ end }}{{ end -}}
@@ -107,6 +110,10 @@
       {{- warnf "command %q uses unsafe URL %q; dropping the command" $id $url -}}
       {{- $keep = false -}}
     {{- end -}}
+  {{- end -}}
+  {{- if and $keep (isset $record "roles") -}}
+    {{- $roleCheck := partial "content/role-allows.html" (dict "entry" $record "defined" $roleIdx.order "current" $.Site.Role.Name "where" (printf "command %q" $id)) -}}
+    {{- if not $roleCheck.allowed }}{{ $keep = false }}{{ end -}}
   {{- end -}}
   {{- if $keep -}}
   {{- if $url -}}

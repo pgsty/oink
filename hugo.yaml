@@ -146,8 +146,9 @@ params:
     # and ref/relref at build time; no runtime. Pages override with the front
     # matter key `backlinks`.
     backlinks: false
-    # Compare the current HTML page with an existing same-origin translation.
-    # The reader loads on demand; no additional output formats are needed.
+    # Compare the current HTML page with an existing same-origin translation or
+    # version inside the same role. The reader loads on demand; no additional
+    # output formats are needed.
     compare: false
     # Language code of the authoritative version, so a translated page can say
     # so and link to it; false disables the line. Front matter
@@ -192,6 +193,13 @@ params:
     #   ui: "'Source Han Sans SC', sans-serif"
     #   code: "'Sarasa Mono SC', monospace"
 
+    # Per-role metadata lives under params.ui.roles.<role>:
+    # roles:
+    #   public: { label: Docs, icon: fa-solid fa-book }
+    #   spec: { label: Internal Specs, icon: fa-solid fa-lock, listed: false, index: false }
+
+    # Space switcher title. A blank value uses the localized ui_role string.
+    role_menu: ''
     shell_types: [docs, book, blog, swagger, expo]
     # Image albums. Page front matter `expo` overrides this map.
     expo:
@@ -295,9 +303,9 @@ params:
     # block. Plain-text copies are unchanged. Set false to keep the browser's
     # behavior; pages can also opt out via front matter or a section cascade.
     rich_copy: true
-    # Twenty-nine single-key shortcuts in three groups (navigation, actions,
-    # view; press ' for the sheet), the browsing history (H) and the reading
-    # width (- and =). Set false to drop the runtime from the bundle; pages can
+    # Thirty single-key shortcuts in three groups (navigation, actions, view;
+    # press ' for the sheet), the browsing history (H) and the reading width
+    # (- and =). Set false to drop the runtime from the bundle; pages can
     # also opt out via front matter or a section cascade.
     keyboard_nav: true
 

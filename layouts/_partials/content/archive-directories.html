@@ -1,14 +1,19 @@
-{{- /* Only configuration feeds this HTML shortcut. Site.Store can share it
-       across roles and versions. The site index decides which entries denote
-       independent archives in the source site's particular edition. */ -}}
-{{- $base := urls.Parse .BaseURL -}}
+{{- /* Only configuration feeds this HTML shortcut. Each role filters entries
+       before claiming archive directories. */ -}}
+{{- $site := . -}}
+{{- $base := urls.Parse $site.BaseURL -}}
 {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $defaultAllowed := cond (gt $roleIdx.nativeVersions 1) $roleDesc.versioned $roleDesc.listed -}}
 {{- $entries := slice -}}
 {{- $roots := slice -}}
-{{- range $entry := .Params.versions -}}
-  {{- if eq .name "---" }}{{ continue }}{{ end -}}
-  {{- with .url -}}
-    {{- $url := partial "content/url.html" (dict "label" "version link" "position" "params.versions" "kind" "web" "value" .) -}}
+{{- range $entry := $site.Params.versions -}}
+  {{- $check := partial "content/role-allows.html" (dict "entry" $entry "defined" $roleIdx.order "current" $site.Role.Name "where" "params.versions") -}}
+  {{- if not (cond $check.hasRoles $check.allowed $defaultAllowed) }}{{ continue }}{{ end -}}
+  {{- if eq $entry.name "---" }}{{ continue }}{{ end -}}
+  {{- with $entry.url -}}
+    {{- $url := partial "content/url-parse.html" (dict "label" "version link" "position" "params.versions" "kind" "web" "value" .) -}}
     {{- if and $url.valid (or (not $url.scheme) (eq (lower (urls.Parse $url.raw).Host) (lower $base.Host))) -}}
       {{- $dir := strings.TrimSuffix "/" $url.path -}}
       {{- if and (strings.Contains $dir "/.") (findRE `/\.{1,2}(?:/|$)` $dir 1) }}{{ $dir = strings.TrimSuffix "/" (path.Clean $dir) }}{{ end -}}
@@ -20,8 +25,6 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $hook := `^//|[.:?#%\\]` -}}
-{{- with $roots }}{{ $hook = printf "^(?:%s)(?:/|$)|%s" (delimit . "|") $hook }}{{ end -}}
-{{- /* A watching build uses Hugo's dependency-tracked partial cache. */ -}}
-{{- if not .Current.Conf.Watching }}{{ .Store.Set "tdArchiveLinkPattern" $hook }}{{ end -}}
-{{- return (dict "entries" $entries "hook" $hook) -}}
+{{- $pattern := "" -}}
+{{- with $roots }}{{ $pattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
+{{- return (dict "entries" $entries "pattern" $pattern) -}}

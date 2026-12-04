@@ -19,6 +19,7 @@
   {{- $current = eq $page.RelPermalink .RelPermalink -}}
   {{- $active = or $active ($page.IsDescendant .) -}}
 {{- end -}}
+{{- if eq $link.state "role" }}{{ $current = false }}{{ $active = false }}{{ end -}}
 {{- $icon := partial "menu-icon.html" $entry -}}
 {{- $hasIcon := ne $icon "" -}}
 <a class="{{ $class }}{{ if $active }} active{{ end }}" href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}

@@ -1,23 +1,24 @@
 /**
- * Keyboard navigation: twenty-nine single-key shortcuts in three groups,
+ * Keyboard navigation: thirty single-key shortcuts in three groups,
  * matching the shortcut help sheet.
  *
  * Navigation: W/S and the arrow keys move through the sidebar tree, A/D
  * collapse or expand a section, Enter or Space opens the focused page, Q/E
  * page through the visible sidebar order, K/J jump to the previous/next page
- * outline section, X cycles languages, R cycles internal top-level navbar
- * sections, V cycles versions, H opens the browsing history and G goes home.
+ * outline section, X cycles languages, C cycles spaces (roles), R cycles
+ * internal top-level navbar sections, H opens the browsing history and G goes
+ * home.
  *
- * Actions: F (and "/" in the palette) searches, C (and "\\" in the palette)
- * opens commands, U edits the page, N creates a child page, I files an issue,
+ * Actions: F (and "/" in the palette) searches, "\\" in the palette opens
+ * commands, U edits the page, N creates a child page, I files an issue,
  * O expands or collapses everything that folds, P prints, and [ ] hand the
  * page to ChatGPT or Claude.
  *
- * View: B opens the duo view, Z toggles Zen Mode, M opens the Markdown
- * source, T cycles visual styles, Y cycles color modes, L switches index
- * layout forms, ; cycles gallery layouts, , and . (or < >) shrink and enlarge
- * gallery tiles, - and = narrow and widen the reading column, and ' toggles
- * the shortcut help.
+ * View: B opens the translation duo view, V opens the version duo view, Z
+ * toggles Zen Mode, M opens the Markdown source, T cycles visual styles, Y
+ * cycles color modes, L switches index layout forms, ; cycles gallery layouts,
+ * , and . (or < >) shrink and enlarge gallery tiles, - and = narrow and widen
+ * the reading column, and ' toggles the shortcut help.
  *
  * Every binding is a single-character shortcut, so all of them yield to
  * anything the reader could be typing into and to open overlays. Bundled only
@@ -735,6 +736,44 @@
       return true;
     }
 
+    function roleFallback() {
+      var bridge = doc.querySelector('[data-td-role-route][href]');
+      if (bridge) return bridge;
+      var menuRoot = doc.querySelector('[data-td-role-menu]');
+      if (!menuRoot || !menuRoot.querySelectorAll) return null;
+      var links = Array.prototype.slice.call(menuRoot.querySelectorAll('a[href]'));
+      if (!links.length) return null;
+      var active = -1;
+      for (var i = 0; i < links.length; i += 1) {
+        var list = links[i].classList;
+        if (
+          links[i].getAttribute('aria-current') === 'page' ||
+          (list && (list.contains('td-is-active') || list.contains('active')))
+        ) active = i;
+      }
+      for (var step = 1; step <= links.length; step += 1) {
+        var candidate = links[(active + step + links.length) % links.length];
+        var candidateList = candidate && candidate.classList;
+        if (
+          candidate &&
+          candidate.getAttribute('href') &&
+          candidate.getAttribute('aria-current') !== 'page' &&
+          !(candidateList && (candidateList.contains('td-is-active') || candidateList.contains('active')))
+        ) return candidate;
+      }
+      return null;
+    }
+
+    function cycleRole(event) {
+      if (cycleChoice(event, 'switch_role')) return true;
+      if (actionOf('switch_role')) return false;
+      var fallback = roleFallback();
+      if (!fallback) return false;
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      win.location.assign(fallback.getAttribute('href'));
+      return true;
+    }
+
     function homeUrl() {
       var actions = registry();
       var url = actions && typeof actions.home === 'function' ? actions.home() : '';
@@ -998,12 +1037,38 @@
       return true;
     }
 
-    function openCompare(event) {
+    function canCompareAxis(axis) {
       var button = doc.querySelector('[data-td-compare-open]');
-      if (!button || button.hidden || button.disabled || typeof button.click !== 'function') return false;
-      event.preventDefault();
-      button.click();
-      return true;
+      if (button) {
+        if (button.hidden || button.disabled) return false;
+        var hasTranslation = Boolean(button.hasAttribute && button.hasAttribute('data-td-compare-translation'));
+        var hasVersion = Boolean(button.hasAttribute && button.hasAttribute('data-td-compare-version'));
+        if (hasTranslation || hasVersion) {
+          return axis === 'version' ? hasVersion : hasTranslation;
+        }
+        return axis !== 'version';
+      }
+      var id = axis === 'version' ? 'compare_versions' : 'compare_translations';
+      return Boolean(actionOf(id));
+    }
+
+    function openCompare(event, axis) {
+      if (!canCompareAxis(axis)) return false;
+      var id = axis === 'version' ? 'compare_versions' : 'compare_translations';
+      if (runAction(event, id)) return true;
+      var button = doc.querySelector('[data-td-compare-open]');
+      if (!button) return false;
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      if (win.OinkCompareEntry && typeof win.OinkCompareEntry.open === 'function') {
+        var pending = win.OinkCompareEntry.open(axis, button);
+        if (pending && pending.then) pending.then(null, function () {});
+        return true;
+      }
+      if (typeof button.click === 'function') {
+        button.click();
+        return true;
+      }
+      return false;
     }
 
     function cycleBlogLayout(event) {
@@ -1225,22 +1290,22 @@
       return true;
     }
 
-    function openPalette(event, commandMode) {
+    function openPalette(event) {
       var owner = palette();
       var instance = owner && owner.instance;
       if (instance && typeof instance.open === 'function') {
         event.preventDefault();
-        instance.open(event, commandMode ? owner.commandPrefix || '>' : undefined);
+        instance.open(event);
         return true;
       }
       // A deliberately standalone consumer homepage may not load the palette
       // or action registry. Move to its registered search surface, then resume
-      // the requested mode once the full OINK runtime has initialized there.
+      // search once the full OINK runtime has initialized there.
       var fallback = doc.querySelector('[data-td-keyboard-search-route][href]');
       if (!fallback) return false;
       event.preventDefault();
       try {
-        win.sessionStorage.setItem(PALETTE_KEY, commandMode ? 'command' : 'search');
+        win.sessionStorage.setItem(PALETTE_KEY, 'search');
       } catch (_) {
         /* storage may be unavailable; navigation remains useful */
       }
@@ -1366,12 +1431,15 @@
       },
       'heading-move': function () { return hasReadingShortcuts(); },
       language: function () { return Boolean(nextChoice('switch_language') || languageFallback()); },
+      role: function () { return Boolean(nextChoice('switch_role') || (!actionOf('switch_role') && roleFallback())); },
       route: function () { return navbarRoutes().length > 1; },
-      version: function () { return Boolean(nextChoice('switch_version')); },
       history: function () { return Boolean(historyOwner()); },
       home: function () { return Boolean(homeUrl()); },
       search: hasSearch,
-      commands: hasSearch,
+      commands: function () {
+        var owner = palette();
+        return Boolean(owner && owner.instance && typeof owner.instance.open === 'function');
+      },
       edit: hasAction('edit_page'),
       'new-page': hasAction('create_child_page'),
       issue: hasAction('create_issue'),
@@ -1379,7 +1447,8 @@
       print: canPrint,
       chatgpt: hasAction('open_chatgpt'),
       claude: hasAction('open_claude'),
-      duo: function () { return usableControl('[data-td-compare-open]'); },
+      duo: function () { return canCompareAxis('translation'); },
+      'duo-version': function () { return canCompareAxis('version'); },
       zen: function () { return hasReadingShortcuts(); },
       markdown: hasAction('view_markdown'),
       style: function () { return presetCount() > 1; },
@@ -1617,7 +1686,7 @@
       header.appendChild(closeBtn);
       surface.appendChild(header);
 
-      // Twenty-nine rows scroll on a phone and hold nothing focusable, so the
+      // Thirty rows scroll on a phone and hold nothing focusable, so the
       // body itself is a labelled tab stop that the keyboard can scroll.
       var body = doc.createElement('div');
       body.className = 'td-shell-keyboard-dialog__body';
@@ -1841,17 +1910,16 @@
         return;
       }
       if (key === 'x') return cycleLanguage(event);
+      if (key === 'c') return cycleRole(event);
       if (key === 'r') {
         if (cycleNavbar()) event.preventDefault();
         return;
       }
-      if (key === 'v') return cycleChoice(event, 'switch_version');
       if (key === 'h') return openHistory(event);
       if (key === 'g') return goHome(event);
 
       // Actions
-      if (key === 'f') return openPalette(event, false);
-      if (key === 'c') return openPalette(event, true);
+      if (key === 'f') return openPalette(event);
       if (key === 'u') return runAction(event, 'edit_page');
       if (key === 'n') return runAction(event, 'create_child_page');
       if (key === 'i') return runAction(event, 'create_issue');
@@ -1861,7 +1929,8 @@
       if (key === ']') return runAction(event, 'open_claude');
 
       // View
-      if (key === 'b') return openCompare(event);
+      if (key === 'b') return openCompare(event, 'translation');
+      if (key === 'v') return openCompare(event, 'version');
       if (hasReadingShortcuts() && key === 'z') {
         event.preventDefault();
         return setZen(!html.hasAttribute('data-td-kbd-zen'));

@@ -24,17 +24,19 @@
     }
   }
 
-  // The site's base path ("/" or "/project/"), from the overlay markup.
+  // Validate URLs against the real publication path, including when two
+  // audiences share that path but keep separate localStorage keys.
   function scopeOf(doc) {
     var root = doc.getElementById && doc.getElementById('td-shell-history');
     var scope = root && root.getAttribute('data-td-history-scope');
-    return typeof scope === 'string' && scope.charAt(0) === '/' && scope.slice(-1) === '/'
+    var path = typeof scope === 'string' && scope.charAt(0) === '/' && scope.slice(-1) === '/'
       ? scope
       : '/';
+    return { path: path, key: keyOf(path, root && root.getAttribute('data-td-history-group')) };
   }
 
-  function keyOf(scope) {
-    return PREFIX + scope;
+  function keyOf(scope, group) {
+    return PREFIX + scope + (group ? '#' + group : '');
   }
 
   function inScope(pathname, scope) {
@@ -65,11 +67,11 @@
     return { url: url, title: title, time: time };
   }
 
-  function read(win, scope) {
+  function read(win, scope, key) {
     var store = localStore(win);
     if (!store) return [];
     try {
-      var parsed = JSON.parse(store.getItem(keyOf(scope)) || '[]');
+      var parsed = JSON.parse(store.getItem(key || keyOf(scope)) || '[]');
       if (!Array.isArray(parsed)) return [];
       var seen = Object.create(null);
       return parsed.map(function (entry) { return sanitize(entry, scope); }).filter(function (entry) {
@@ -82,12 +84,12 @@
     }
   }
 
-  function write(win, scope, entries) {
+  function write(win, key, entries) {
     var store = localStore(win);
     if (!store) return false;
     try {
-      if (entries.length) store.setItem(keyOf(scope), JSON.stringify(entries.slice(0, LIMIT)));
-      else store.removeItem(keyOf(scope));
+      if (entries.length) store.setItem(key, JSON.stringify(entries.slice(0, LIMIT)));
+      else store.removeItem(key);
       return true;
     } catch (_) {
       return false;
@@ -106,14 +108,14 @@
 
   // The visit lands at the top; an earlier visit of the same address moves
   // up instead of repeating. The fragment is not part of the page identity.
-  function record(doc, win, now) {
+  function record(doc, win, now, scope) {
     if (doc.body && doc.body.classList && doc.body.classList.contains('td-404')) return false;
-    var scope = scopeOf(doc);
-    var entry = sanitize({ url: currentPath(win), title: pageTitle(doc), time: now() }, scope);
+    scope = scope || scopeOf(doc);
+    var entry = sanitize({ url: currentPath(win), title: pageTitle(doc), time: now() }, scope.path);
     if (!entry) return false;
-    var entries = read(win, scope).filter(function (item) { return item.url !== entry.url; });
+    var entries = read(win, scope.path, scope.key).filter(function (item) { return item.url !== entry.url; });
     entries.unshift(entry);
-    return write(win, scope, entries);
+    return write(win, scope.key, entries);
   }
 
   function normalize(value) {
@@ -137,9 +139,10 @@
     var html = doc.documentElement;
     var now = options.now || function () { return Date.now(); };
     var scope = scopeOf(doc);
-    record(doc, win, now);
+    function storedEntries() { return read(win, scope.path, scope.key); }
+    record(doc, win, now, scope);
     if (win.addEventListener) win.addEventListener('pageshow', function (event) {
-      if (event.persisted) record(doc, win, now);
+      if (event.persisted) record(doc, win, now, scope);
     });
 
     var root = doc.getElementById('td-shell-history');
@@ -152,7 +155,7 @@
     if (!root || !input || !list || !panel) {
       return Object.freeze({
         available: false,
-        entries: function () { return read(win, scope); },
+        entries: storedEntries,
         isOpen: function () { return false; },
         open: function () { return false; },
         close: function () {},
@@ -261,7 +264,7 @@
     function render(keepIndex) {
       var needles = normalize(input.value).split(/\s+/).filter(Boolean);
       var here = currentPath(win);
-      var stored = read(win, scope);
+      var stored = storedEntries();
       var entries = stored.filter(function (entry) { return entry.url !== here; });
       rows = needles.length
         ? entries.filter(function (entry) {
@@ -322,7 +325,7 @@
       } catch (_) {
         return;
       }
-      if (target.origin !== win.location.origin || !inScope(target.pathname, scope)) return;
+      if (target.origin !== win.location.origin || !inScope(target.pathname, scope.path)) return;
       if (newTab) {
         win.open(target.href, '_blank', 'noopener');
         return;
@@ -334,13 +337,13 @@
     function remove(index) {
       var entry = rows[index];
       if (!entry) return;
-      write(win, scope, read(win, scope).filter(function (item) { return item.url !== entry.url; }));
+      write(win, scope.key, storedEntries().filter(function (item) { return item.url !== entry.url; }));
       render(index);
       announce(label('removed', 'Removed from history'));
     }
 
     function clear() {
-      write(win, scope, []);
+      write(win, scope.key, []);
       render();
       announce(label('cleared', 'Browsing history cleared'));
       try {
@@ -519,7 +522,7 @@
       available: true,
       clear: clear,
       close: close,
-      entries: function () { return read(win, scope); },
+      entries: storedEntries,
       isOpen: isOpen,
       open: open,
       render: render,

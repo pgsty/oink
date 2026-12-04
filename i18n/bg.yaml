@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Скрий съдържанието"
 ui_toc_show: "Покажи съдържанието"
+ui_role: "Пространство"
 ui_version: "Версия"
 ui_language_select: "Изберете език"
 ui_language_switch: "Промени езика"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Навигация"
 ui_shortcut_group_actions: "Действия"
 ui_shortcut_group_view: "Изглед"
 ui_shortcut_heading_move: "Предишно или следващо заглавие"
+ui_shortcut_role: "Промени пространството"
 ui_shortcut_version: "Промени версията"
 ui_shortcut_history: "История на разглеждането"
 ui_shortcut_home: "Към началната страница"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Някои заглавия се различав�
 ui_compare_sync_progress: 'Няма общо заглавие, по което страниците да се подравнят, затова синхронизацията следва общия напредък в четенето на документа.'
 ui_compare_sync_unavailable: 'Синхронизацията не е налична, защото заглавията се повтарят или са в различен ред.'
 ui_shortcut_compare: 'Отвори двойния изглед'
+ui_shortcut_compare_versions: "Сравни версиите"
+ui_compare_version_select: "Изберете версия"
 ui_compare_error: "Страницата не може да се зареди."
 ui_compare_loading: 'Зареждане…'
 ui_compare_retry: 'Опитай отново'

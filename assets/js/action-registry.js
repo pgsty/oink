@@ -10,6 +10,7 @@
 
   var BUILTINS = new Set([
     'compare_translations',
+    'compare_versions',
     'copy_markdown',
     'copy_link',
     'open_chatgpt',
@@ -22,6 +23,7 @@
     'create_project_issue',
     'print_section',
     'print',
+    'switch_role',
     'switch_preset',
     'switch_theme',
     'switch_language',

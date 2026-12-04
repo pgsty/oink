@@ -5,8 +5,12 @@
        its authored address even when GetPage knows a page with that path. */ -}}
 {{- $page := .PageInner -}}
 {{- $site := $page.Site -}}
-{{- $pattern := or ($site.Store.Get "tdArchiveLinkPattern") (partialCached "content/archive-directories.html" $site $site).hook -}}
-{{- if and $destination (not (findRE $pattern $destination 1)) -}}
+{{- $local := and $destination (not (strings.ContainsAny $destination `.:?#%\`)) (not (hasPrefix $destination "//")) -}}
+{{- if and $local $site.Params.versions (hasPrefix $destination "/") -}}
+  {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $local = not (and $archives.pattern (findRE $archives.pattern $destination 1)) -}}
+{{- end -}}
+{{- if $local -}}
   {{- with $page.GetPage $destination -}}
     {{- $localHref = .RelPermalink -}}
     {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}

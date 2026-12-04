@@ -2,10 +2,14 @@
 {{- $page := . -}}
 {{- $site := .Site -}}
 {{- $identity := partialCached "content/version-identity.html" $page $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-{{- $entries := slice -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $defaultAllowed := cond (gt $roleIdx.nativeVersions 1) $roleDesc.versioned $roleDesc.listed -}}
+{{- $rawEntries := slice -}}
 {{- if $identity.native -}}
   {{- $pages := dict -}}
   {{- range $peer := .Rotate "version" -}}
+    {{- if partialCached "content/site-empty.html" $peer.Site $peer.Site.Language.Lang $peer.Site.Version.Name $peer.Site.Role.Name }}{{ continue }}{{ end -}}
     {{- with partial "content/published-html.html" $peer -}}
       {{- $pages = merge $pages (dict $peer.Site.Version.Name .) -}}
     {{- end -}}
@@ -15,20 +19,36 @@
     {{- $peer := index $pages $name -}}
     {{- $target := or $peer (partial "content/published-html.html" .Home) -}}
     {{- if not $target }}{{ continue }}{{ end -}}
-    {{- $entries = $entries | append (dict "version" $name "name" $name "href" $target.RelPermalink
-      "active" (eq $identity.name $name) "home" (not $peer) "latest" .Version.IsDefault) -}}
+    {{- $rawEntries = $rawEntries | append (dict "version" $name "name" $name "href" $target.RelPermalink
+      "active" (eq $identity.name $name) "home" (not $peer) "latest" (eq $name $roleDesc.defaultVersion)) -}}
   {{- end -}}
 {{- end -}}
 {{- $base := strings.TrimSuffix "/" $site.BaseURL -}}
 {{- range $page.Site.Params.versions -}}
+  {{- $check := partial "content/role-allows.html" (dict "entry" . "defined" $roleIdx.order "current" $site.Role.Name "where" "params.versions") -}}
+  {{- if not (cond $check.hasRoles $check.allowed $defaultAllowed) }}{{ continue }}{{ end -}}
   {{- if eq .name "---" -}}
     {{- if .url }}{{ warnf "version menu %q: a separator must not carry a URL" ($page.Site.Params.version_menu | default (T "ui_version")) }}{{ end -}}
-    {{- $entries = $entries | append (dict "separator" true) -}}
+    {{- $rawEntries = $rawEntries | append (dict "separator" true) -}}
   {{- else -}}
     {{- $href := partial "content/version-url.html" (dict "page" $page "entry" . "native" $identity.native) -}}
     {{- $active := and (not $identity.native) (or (eq .version $identity.name) (eq $base (strings.TrimSuffix "/" (.url | default "")))) -}}
-    {{- $entries = $entries | append (dict "version" .version "name" (.name | default .version) "href" $href
+    {{- $rawEntries = $rawEntries | append (dict "version" .version "name" (.name | default .version) "href" $href
       "active" $active "kind" (.kind | default (cond .url "" "text"))) -}}
   {{- end -}}
+{{- end -}}
+{{- /* Trim leading, trailing and consecutive separators left after role filtering. */ -}}
+{{- $entries := slice -}}
+{{- range $rawEntries -}}
+  {{- if .separator -}}
+    {{- if and (gt (len $entries) 0) (not (index $entries (sub (len $entries) 1)).separator) -}}
+      {{- $entries = $entries | append . -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $entries = $entries | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (gt (len $entries) 0) (index $entries (sub (len $entries) 1)).separator -}}
+  {{- $entries = first (sub (len $entries) 1) $entries -}}
 {{- end -}}
 {{- return $entries -}}

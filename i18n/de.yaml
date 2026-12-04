@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Inhaltsverzeichnis ausblenden"
 ui_toc_show: "Inhaltsverzeichnis anzeigen"
+ui_role: "Bereich"
 ui_version: "Version"
 ui_language_select: "Sprache auswählen"
 ui_language_switch: "Sprache wechseln"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Navigieren"
 ui_shortcut_group_actions: "Aktionen"
 ui_shortcut_group_view: "Ansicht"
 ui_shortcut_heading_move: "Vorherige oder nächste Überschrift"
+ui_shortcut_role: "Bereich wechseln"
 ui_shortcut_version: "Version wechseln"
 ui_shortcut_history: "Besuchsverlauf"
 ui_shortcut_home: "Zur Startseite"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Einige Überschriften unterscheiden sich zwischen 
 ui_compare_sync_progress: 'Keine gemeinsame Überschrift eignet sich zum Ausrichten der Seiten; die Synchronisierung folgt dem Lesefortschritt im gesamten Dokument.'
 ui_compare_sync_unavailable: 'Die Synchronisierung ist nicht verfügbar, weil Überschriften doppelt oder in falscher Reihenfolge vorkommen.'
 ui_shortcut_compare: 'Doppelansicht öffnen'
+ui_shortcut_compare_versions: "Versionen vergleichen"
+ui_compare_version_select: "Version auswählen"
 ui_compare_error: "Diese Seite konnte nicht geladen werden."
 ui_compare_loading: "Wird geladen…"
 ui_compare_retry: 'Erneut versuchen'

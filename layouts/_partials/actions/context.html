@@ -64,10 +64,19 @@
   {{- $presetKeywords = $presetKeywords | append (T (printf "ui_preset_%s" .)) -}}
 {{- end -}}
 {{- $languageOptions := slice -}}
-{{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.RelPermalink $p.Site.Language.Lang -}}
+{{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink $p.Site.Language.Lang -}}
   {{- $languageOptions = $languageOptions | append (dict
     "id" .code "title" .label "url" .url "active" .active
     "available" true "disabledReason" ""
+  ) -}}
+{{- end -}}
+{{- $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
+{{- $roleOptions := slice -}}
+{{- range partialCached "content/role-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
+  {{- $roleOptions = $roleOptions | append (dict
+    "id" .role "title" .label "url" .href "active" .active
+    "available" (ne .href "")
+    "disabledReason" (cond (ne .href "") "" (printf "URL %s" (T "ui_field_required")))
   ) -}}
 {{- end -}}
 {{- $versionOptions := slice -}}
@@ -109,9 +118,10 @@
 {{- $printSectionTitle := T "print_entire_section" -}}
 {{- $themeTitle := T "ui_theme_toggle" -}}
 {{- $languageTitle := T "ui_language_switch" -}}
+{{- $roleTitle := $roleIdx.menuName | plainify -}}
 {{- $versionTitle := $p.Site.Params.version_menu | default (T "ui_version") -}}
 {{- $githubTitle := "GitHub" -}}
-{{- /* Keep choice actions in navbar order: version, language, theme.
+{{- /* Keep choice actions in navbar order: role, language, version, preset, theme.
        `copy_link` is Palette-only: the share bar renders its own button,
        so a page menu row would duplicate it on the one surface that
        already has one, while the Palette gains it site-wide. */ -}}
@@ -166,15 +176,20 @@
     "icon" "fa-solid fa-print" "keywords" (slice (T "ui_print_page") "print")
     "kind" "invoke" "available" true "disabledReason" "" "url" ""
     "target" "self" "placements" $noPlacement "options" (slice))
+  (dict "id" "switch_role" "title" $roleTitle
+    "description" $roleTitle "icon" "fa-solid fa-compass-drafting"
+    "keywords" (slice $roleTitle "space" "role") "kind" "choice"
+    "available" (gt (len $roleOptions) 0) "disabledReason" (cond (gt (len $roleOptions) 0) "" (printf "%s: %s" $roleTitle $unavailable)) "url" ""
+    "target" "self" "placements" (cond (gt (len $roleOptions) 0) $paletteOnly $noPlacement) "options" $roleOptions)
+  (dict "id" "switch_language" "title" $languageTitle "description" $languageTitle
+    "icon" "fa-solid fa-language" "keywords" (slice $languageTitle "language")
+    "kind" "choice" "available" (gt (len $languageOptions) 1) "disabledReason" (cond (gt (len $languageOptions) 1) "" (printf "%s: %s" $languageTitle $unavailable)) "url" ""
+    "target" "self" "placements" $paletteOnly "options" $languageOptions)
   (dict "id" "switch_version" "title" $versionTitle
     "description" $versionTitle "icon" "fa-solid fa-code-branch"
     "keywords" (slice $versionTitle "version") "kind" "choice"
     "available" (gt (len $versionOptions) 0) "disabledReason" (cond (gt (len $versionOptions) 0) "" (printf "%s: %s" $versionTitle $unavailable)) "url" ""
     "target" "self" "placements" $paletteOnly "options" $versionOptions)
-  (dict "id" "switch_language" "title" $languageTitle "description" $languageTitle
-    "icon" "fa-solid fa-language" "keywords" (slice $languageTitle "language")
-    "kind" "choice" "available" (gt (len $languageOptions) 1) "disabledReason" (cond (gt (len $languageOptions) 1) "" (printf "%s: %s" $languageTitle $unavailable)) "url" ""
-    "target" "self" "placements" $paletteOnly "options" $languageOptions)
   (dict "id" "switch_preset" "title" (T "ui_appearance_style") "description" (T "ui_appearance")
     "icon" "fa-solid fa-palette" "keywords" ($presetKeywords | append (T "ui_appearance_style"))
     "kind" "choice" "available" $preset.menu "disabledReason" (cond $preset.menu "" $unavailable) "url" ""
@@ -195,10 +210,16 @@
     "kind" "invoke" "available" $keyboardNav "disabledReason" (cond $keyboardNav "" (printf "%s: %s" $browseTitle $unavailable)) "url" ""
     "target" "self" "placements" (cond $keyboardNav $paletteOnly $noPlacement) "options" (slice))
 -}}
-{{- $compareTargets := partialCached "compare/targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang (partial "compare/page-key.html" $p) ($p.Store.Get "tdOutputFormat" | default "html") -}}
-{{- if $compareTargets -}}
+{{- $compareTargets := partialCached "compare/targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) ($p.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if gt (len (where $compareTargets "version" $p.Site.Version.Name)) 0 -}}
   {{- $actions = $actions | append (dict "id" "compare_translations" "title" (T "ui_compare_view") "description" (T "ui_shortcut_compare")
     "icon" "fa-solid fa-code-compare" "keywords" (slice (T "ui_compare_view") (T "ui_shortcut_compare") "duo" "bilingual" "compare" "side by side" "translation" "language")
+    "kind" "invoke" "available" true "disabledReason" "" "url" ""
+    "target" "self" "placements" $paletteOnly "options" (slice)) -}}
+{{- end -}}
+{{- if gt (len (where $compareTargets "version" "ne" $p.Site.Version.Name)) 0 -}}
+  {{- $actions = $actions | append (dict "id" "compare_versions" "title" (T "ui_shortcut_compare_versions") "description" (T "ui_shortcut_compare_versions")
+    "icon" "fa-solid fa-code-compare" "keywords" (slice (T "ui_shortcut_compare_versions") (T "ui_compare_view") "duo" "version" "compare" "side by side" "diff")
     "kind" "invoke" "available" true "disabledReason" "" "url" ""
     "target" "self" "placements" $paletteOnly "options" (slice)) -}}
 {{- end -}}

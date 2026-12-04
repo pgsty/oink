@@ -2,7 +2,7 @@
 {{- $class := .class | default "" -}}
 {{- $mode := .mode | default "menu" -}}
 {{- $shellIcon := eq (.icon | default "") "shell" -}}
-{{- $targets := partialCached "language-targets.html" $page $page.Site.BaseURL $page.RelPermalink $page.Site.Language.Lang -}}
+{{- $targets := partialCached "language-targets.html" $page $page.Site.BaseURL $page.Site.Version.Name $page.Site.Role.Name $page.RelPermalink $page.Site.Language.Lang -}}
 {{- $count := len $targets -}}
 {{- if gt $count 1 -}}
   {{- $currentIndex := 0 -}}
@@ -28,15 +28,14 @@
   {{- else -}}
 <div class="td-language-selector td-language-selector--menu{{ with $class }} {{ . }}{{ end }}">
   <a class="td-language-selector__trigger" href="{{ $next.url }}"
-    lang="{{ $next.code }}" hreflang="{{ $next.code }}" dir="{{ $next.direction }}"
-    title="{{ T "ui_language_switch" }}: {{ $next.label }}"
-    aria-label="{{ T "ui_language_switch" }}: {{ $next.label }}" aria-haspopup="true" aria-expanded="false">
+    hreflang="{{ $next.code }}"
+    title="{{ T "ui_language_switch" }}: {{ $next.label }}" aria-expanded="false">
     {{- if $shellIcon -}}
       {{- partialCached "shell/icon.html" "languages" "languages" -}}
     {{- else }}
     <i class="fa-solid fa-language" aria-hidden="true"></i>
     {{- end }}
-    <span>{{ $next.label }}</span>
+    <span class="td-language-selector__name"><span class="visually-hidden">{{ T "ui_language_switch" }}: </span><bdi lang="{{ $next.code }}" dir="{{ $next.direction }}">{{ $next.label }}</bdi></span>
   </a>
   <ul aria-label="{{ T "ui_language_select" }}">
     {{- range $targets }}

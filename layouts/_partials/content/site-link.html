@@ -8,7 +8,10 @@
 {{- $path := $raw -}}
 {{- $suffix := "" -}}
 {{- $named := false -}}
-{{- if or (strings.ContainsAny $raw ".:?#%") (hasPrefix $raw "//") -}}
+{{- $unpublished := false -}}
+{{- /* A plain destination missed by the HTML hook has already passed URL,
+       archive and source-page lookup. Continue directly to published routes. */ -}}
+{{- if not .lookupMiss -}}
   {{- if or (strings.ContainsAny $raw ":?#%") (hasPrefix $raw "//") -}}
     {{- $parsed := try (urls.Parse $raw) -}}
     {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
@@ -18,54 +21,62 @@
       {{- if and $u.Scheme (not (in (slice "http" "https" "mailto") $u.Scheme)) -}}
         {{- return (dict "href" $raw "state" "external" "unsupportedScheme" $u.Scheme) -}}
       {{- end -}}
-      {{- if and $u.Host (not $page.Site.Version.IsDefault) (eq (lower $u.Host) (lower (urls.Parse $page.Site.BaseURL).Host)) -}}
-        {{- return (dict "href" $raw "state" "external" "marker" "external") -}}
+      {{- $marker := "" -}}
+      {{- if and $u.Host (not $page.Site.Version.IsDefault) (eq (lower $u.Host) (lower (urls.Parse $page.Site.BaseURL).Host)) }}{{ $marker = "external" }}{{ end -}}
+      {{- $crossRole := false -}}
+      {{- if $u.Host -}}
+        {{- $roleIdx := partialCached "content/role-index.html" $page.Site $page.Site.BaseURL $page.Language.Lang -}}
+        {{- if gt (len $roleIdx.order) 1 -}}
+          {{- with partial "content/address-role.html" (dict "site" $page.Site "roles" $roleIdx "url" $u) -}}
+            {{- $crossRole = ne .name $page.Site.Role.Name -}}
+            {{- if and $crossRole (not $.quiet) (not .listed) (index $roleIdx.byName $page.Site.Role.Name).listed -}}
+              {{- partial "content/role-link-warning.html" (dict "args" $ "role" .name) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
       {{- end -}}
-      {{- return (dict "href" $raw "state" "external") -}}
+      {{- return (dict "href" $raw "state" "external" "marker" $marker "crossRole" $crossRole) -}}
     {{- end -}}
     {{- $path = $u.Path -}}
     {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
   {{- end -}}
   {{- /* A relative .md destination refers to a source file. */ -}}
   {{- $named = and (hasPrefix $path "/") (path.Ext $path) -}}
-{{- end -}}
-{{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
-{{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
-{{- /* A simple URL already tried by the hook also passed its archive check. */ -}}
-{{- if and (not .lookupMiss) $page.Site.Params.versions (hasPrefix $path "/") -}}
-  {{- $site := $page.Site -}}
-  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-  {{- /* Match the directory the browser will request. A rooted path can enter
-         or leave an archive through a dot segment. Keep $raw for the archive href. */ -}}
-  {{- if and (strings.Contains $path "/.") (findRE `/\.{1,2}(?:/|$)` $path 1) -}}
-    {{- $isDir := or (hasSuffix $path "/") (hasSuffix $path "/.") (hasSuffix $path "/..") -}}
-    {{- $path = path.Clean $path -}}
-    {{- if and $isDir (ne $path "/") }}{{ $path = print $path "/" }}{{ end -}}
-    {{- $named = path.Ext $path -}}
-  {{- end -}}
-  {{- if and $index.archivePattern (findRE $index.archivePattern $path 1) -}}
-    {{- $href := $raw -}}
-    {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
-    {{- return (dict "href" $href "state" "external" "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
-  {{- end -}}
-{{- end -}}
-{{- $unpublished := false -}}
-{{- /* The HTML hook may have already tried this exact source path. */ -}}
-{{- with and (not .lookupMiss) ($page.GetPage $path) -}}
-  {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
-    {{- $target := . -}}
-    {{- if $named -}}
-      {{- $site := $page.Site -}}
-      {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-      {{- $target = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
+  {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
+  {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+  {{- if and $page.Site.Params.versions (hasPrefix $path "/") -}}
+    {{- $site := $page.Site -}}
+    {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+    {{- /* Match the directory the browser will request. A rooted path can enter
+           or leave an archive through a dot segment. Keep $raw for the archive href. */ -}}
+    {{- if and (strings.Contains $path "/.") (findRE `/\.{1,2}(?:/|$)` $path 1) -}}
+      {{- $isDir := or (hasSuffix $path "/") (hasSuffix $path "/.") (hasSuffix $path "/..") -}}
+      {{- $path = path.Clean $path -}}
+      {{- if and $isDir (ne $path "/") }}{{ $path = print $path "/" }}{{ end -}}
+      {{- $named = path.Ext $path -}}
     {{- end -}}
-    {{- with $target.RelPermalink -}}
-      {{- $href := . -}}
-      {{- if $suffix }}{{ $href = print . $suffix }}{{ end -}}
-      {{- return (dict "href" $href "state" "page") -}}
+    {{- if and $index.archivePattern (findRE $index.archivePattern $path 1) -}}
+      {{- $href := $raw -}}
+      {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
+      {{- return (dict "href" $href "state" "external" "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
     {{- end -}}
   {{- end -}}
-  {{- $unpublished = true -}}
+  {{- with $page.GetPage $path -}}
+    {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
+      {{- $target := . -}}
+      {{- if $named -}}
+        {{- $site := $page.Site -}}
+        {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+        {{- $target = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
+      {{- end -}}
+      {{- with $target.RelPermalink -}}
+        {{- $href := . -}}
+        {{- if $suffix }}{{ $href = print . $suffix }}{{ end -}}
+        {{- return (dict "href" $href "state" "page") -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $unpublished = true -}}
+  {{- end -}}
 {{- end -}}
 {{- /* Hugo expands angle-delimited shortcodes such as relref after the
        render hook. The placeholder already represents a computed URL. */ -}}
@@ -80,17 +91,20 @@
 {{- else -}}
   {{- $result = partial "content/site-destination.html" $query -}}
 {{- end -}}
+{{- $path = $result.path -}}
+{{- if and (or (not $result.target) (eq $result.state "role")) (not (hasSuffix $path "/")) -}}
+  {{- with or ($page.Resources.Get $path) (resources.Get $path) -}}
+    {{- return (dict "href" (print .RelPermalink $suffix) "state" "resource") -}}
+  {{- end -}}
+{{- end -}}
 {{- with $result.target -}}
+  {{- if and $result.leakedRole (not $.quiet) -}}
+    {{- partial "content/role-link-warning.html" (dict "args" $ "role" $result.leakedRole) -}}
+  {{- end -}}
   {{- $href := .RelPermalink -}}
   {{- if $result.crossHost }}{{ $href = .Permalink }}{{ end -}}
   {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
   {{- return (dict "href" $href "state" $result.state "marker" $result.marker) -}}
-{{- end -}}
-{{- $path = $result.path -}}
-{{- if not (hasSuffix $path "/") -}}
-  {{- with or ($page.Resources.Get $path) (resources.Get $path) -}}
-    {{- return (dict "href" (print .RelPermalink $suffix) "state" "resource") -}}
-  {{- end -}}
 {{- end -}}
 {{- if and $result.file (not $unpublished) (path.Ext $path) -}}
   {{- $ext := lower (path.Ext $path) -}}

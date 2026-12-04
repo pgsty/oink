@@ -34,7 +34,7 @@ navigation (repository, issue tracker, chat); those are chrome, not content, and
 listing them here dilutes the index and fails the markdown-link expectations
 that agent-docs tooling applies to llms.txt entries. */ -}}
 {{ $siteHost := lower (urls.Parse .Site.BaseURL).Host -}}
-{{ range .Site.Menus.main -}}
+{{ range partialCached "content/role-menus.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{ $url := "" -}}
   {{ $description := "" -}}
   {{ $onSite := true -}}
@@ -58,7 +58,7 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
         {{ $onSite = false -}}
       {{ else -}}
         {{ $link := partial "content/menu-link.html" (dict "page" $ "entry" .) -}}
-        {{ if eq $link.state "missing" }}{{ continue }}{{ end -}}
+        {{ if or $link.crossRole (in (slice "missing" "role") $link.state) }}{{ continue }}{{ end -}}
         {{ $url = ((urls.Parse $.Site.BaseURL).ResolveReference (urls.Parse $link.href)).String -}}
       {{ end -}}
     {{ end -}}
@@ -74,7 +74,9 @@ that agent-docs tooling applies to llms.txt entries. */ -}}
 "docs": shell/config.html is the single resolver for it. Every documentation
 page is listed, not only the sections, because an index that stops at the
 section level tells an agent nothing about what the site actually documents. */ -}}
-{{ with .Site.GetPage (printf "/%s" $config.docsSection) -}}
+{{ $docs := .Site.GetPage (printf "/%s" $config.docsSection) -}}
+{{ if and (not $docs) (eq .Site.Home.Type "docs") }}{{ $docs = .Site.Home }}{{ end -}}
+{{ with $docs -}}
   {{ $sections := where .Sections "Site.Home" $.Site.Home -}}
   {{ $pages := where .RegularPages "Site.Home" $.Site.Home -}}
   {{ if or $pages $sections -}}

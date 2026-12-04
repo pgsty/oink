@@ -45,6 +45,7 @@ FRONT_SCHEMA_EXCLUDES = {
     "upstream_attribution": "renamed to the upstream_link companions; read only by the annotation-items.html migration warning",
     "downstream_modified": "renamed to upstream_modified; read only by the annotation-items.html migration warning",
     "columns": "navbar menu-entry parameter (navbar-item.html), not page front matter",
+    "roles": "navbar menu-entry parameter (content/role-menus.html), not page front matter",
     "build": "Hugo controls which pages are listed and rendered",
     "aliases": "Hugo declares redirects for each permalinkable HTML output",
 }
@@ -261,6 +262,68 @@ def build(check_params) -> dict[str, str]:
         {"type": "boolean"},
         {"type": "array", "items": {"type": "string", "enum": presets}},
     ]
+    ui["roles"] = {
+        "description": "Per-role presentation, switcher visibility, and indexing policy keyed by Hugo role name.",
+        "type": "object",
+        "additionalProperties": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "label": {"type": "string", "minLength": 1, "description": "Localized display name for this space."},
+                "icon": {"type": "string", "description": "Optional Font Awesome class pair (for example, fa-solid fa-lock)."},
+                "listed": {"type": "boolean", "default": True, "description": "Include this space in public role switchers and choice commands."},
+                "index": {"type": "boolean", "default": True, "description": "Allow search engines and sitemap.xml to index this space."},
+            },
+        },
+    }
+    roles_filter_prop = {
+        "type": "array",
+        "items": {"type": "string", "minLength": 1},
+        "description": "Restrict this entry to the named Hugo roles.",
+    }
+    ui["page_context_menu"]["properties"]["links"]["items"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["name", "url"],
+        "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "url": {"type": "string", "minLength": 1},
+            "icon": {"type": "string"},
+            "roles": roles_filter_prop,
+        },
+    }
+    command = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["id"],
+        "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "icon": {"type": "string"},
+            "keywords": {"type": "array", "items": {"type": "string"}},
+            "url": {"type": "string"},
+            "action": {"type": "string"},
+            "roles": roles_filter_prop,
+        },
+    }
+    ui["command_palette"].update({
+        "type": "object",
+        "properties": {"commands": {"type": "array", "items": command}},
+    })
+    if "versions" in params_schema["properties"]:
+        params_schema["properties"]["versions"]["type"] = "array"
+        params_schema["properties"]["versions"]["items"] = {
+            "type": "object",
+            "additionalProperties": True,
+            "properties": {
+                "name": {"type": "string"},
+                "version": {"type": "string"},
+                "url": {"type": "string"},
+                "kind": {"type": "string"},
+                "roles": roles_filter_prop,
+            },
+        }
     video_resolver = (ROOT / "layouts/_partials/content/video-embeds.html").read_text()
     video_names = re.search(r'\$known\s*:=\s*slice((?:\s+"[a-z]+")+)', video_resolver)
     if not video_names:

@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "پنهان کردن فهرست مطالب"
 ui_toc_show: "نمایش فهرست مطالب"
+ui_role: "فضا"
 ui_version: "نسخه"
 ui_language_select: "انتخاب زبان"
 ui_language_switch: "تعویض زبان"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "ناوبری"
 ui_shortcut_group_actions: "اقدامات"
 ui_shortcut_group_view: "نما"
 ui_shortcut_heading_move: "عنوان قبلی یا بعدی"
+ui_shortcut_role: "تعویض فضا"
 ui_shortcut_version: "تعویض نسخه"
 ui_shortcut_history: "تاریخچهٔ مرور"
 ui_shortcut_home: "رفتن به صفحهٔ اصلی"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'برخی عنوان‌ها در دو صفحه مت
 ui_compare_sync_progress: 'عنوان مشترک مناسبی برای هم‌تراز کردن صفحه‌ها وجود ندارد، بنابراین همگام‌سازی بر اساس پیشرفت خواندن در کل سند انجام می‌شود.'
 ui_compare_sync_unavailable: 'همگام‌سازی در دسترس نیست، زیرا عنوان‌ها تکراری یا خارج از ترتیب هستند.'
 ui_shortcut_compare: 'باز کردن نمای دوگانه'
+ui_shortcut_compare_versions: "مقایسه نسخه‌ها"
+ui_compare_version_select: "انتخاب نسخه"
 ui_compare_error: 'این صفحه بارگذاری نشد.'
 ui_compare_loading: 'در حال بارگذاری…'
 ui_compare_retry: 'تلاش دوباره'

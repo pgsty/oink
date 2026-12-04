@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Masquer la table des matières"
 ui_toc_show: "Afficher la table des matières"
+ui_role: "Espace"
 ui_version: "Version"
 ui_language_select: "Sélectionner une langue"
 ui_language_switch: "Changer de langue"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Naviguer"
 ui_shortcut_group_actions: "Opérations"
 ui_shortcut_group_view: "Affichage"
 ui_shortcut_heading_move: "Titre précédent ou suivant"
+ui_shortcut_role: "Changer d’espace"
 ui_shortcut_version: "Changer de version"
 ui_shortcut_history: "Historique de navigation"
 ui_shortcut_home: "Aller à l’accueil"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Certains titres diffèrent entre les deux pages ; 
 ui_compare_sync_progress: 'Aucun titre commun ne permet d’aligner ces pages ; la synchronisation suit la progression de lecture dans l’ensemble du document.'
 ui_compare_sync_unavailable: 'La synchronisation est indisponible, car les titres sont dupliqués ou dans le mauvais ordre.'
 ui_shortcut_compare: 'Ouvrir la vue duo'
+ui_shortcut_compare_versions: "Comparer les versions"
+ui_compare_version_select: "Sélectionner une version"
 ui_compare_error: "Impossible de charger cette page."
 ui_compare_loading: 'Chargement…'
 ui_compare_retry: 'Réessayer'

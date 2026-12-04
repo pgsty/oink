@@ -23,12 +23,15 @@
     {{- $unpublished = true -}}
   {{- end -}}
 {{- end -}}
+{{- $origPath := $path -}}
 {{- $explicitVersion := false -}}
 {{- $explicitLanguage := false -}}
 {{- if hasPrefix $path "/" -}}
   {{- /* A published URL may include this role before its version and language. */ -}}
   {{- with $index.rolePrefix -}}
-    {{- if hasPrefix $path (print . "/") }}{{ $path = strings.TrimPrefix . $path }}{{ end -}}
+    {{- if or (eq $path .) (hasPrefix $path (print . "/")) -}}
+      {{- $path = strings.TrimPrefix . $path | default "/" -}}
+    {{- end -}}
   {{- end -}}
   {{- range first 2 (split (strings.TrimPrefix "/" $path) "/") -}}
     {{- if and $index.versionPrefix (not $explicitVersion) (index $index.versions .) -}}
@@ -80,6 +83,10 @@
     {{- end -}}
   {{- end -}}
   {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
+  {{- if $target -}}
+    {{- return (dict "target" $target "state" $state "marker" (cond (eq $state "version") "version" "")
+        "path" $path "crossHost" (ne $targetSite.BaseURL $site.BaseURL)) -}}
+  {{- end -}}
 {{- else if $route -}}
   {{- /* The same address in this site: a relative URL that reaches a page,
          or an alias. Neither is replaced by the page it leads to. */ -}}
@@ -150,6 +157,59 @@
     {{- $state = "latest" -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "target" $target "state" $state "marker" (cond (in (slice "latest" "version") $state) $state "")
-    "crossHost" (ne $targetSite.BaseURL $site.BaseURL)
-    "path" $path "file" (and (not $explicitVersion) (not $unpublished)) "deployed" $deployed) -}}
+{{- $explicitRole := false -}}
+{{- $leakedRole := "" -}}
+{{- $roleIdx := $index.roles -}}
+{{- if and (not $target) $absolute (gt (len $roleIdx.order) 1) -}}
+  {{- $seg := index (split (strings.TrimPrefix "/" $origPath) "/") 0 -}}
+  {{- $desc := index $roleIdx.byName $seg -}}
+  {{- $peerPath := $origPath -}}
+  {{- if $desc -}}
+    {{- $explicitRole = true -}}
+    {{- $peerPath = strings.TrimPrefix (print "/" $seg) $peerPath | default "/" -}}
+  {{- else if not $site.Role.IsDefault -}}
+    {{- $desc = index $roleIdx.byName $roleIdx.defaultRole -}}
+  {{- end -}}
+  {{- if and $desc (not $desc.empty) -}}
+    {{- $ver := "" -}}
+    {{- $language := "" -}}
+    {{- range first 2 (split (strings.TrimPrefix "/" $peerPath) "/") -}}
+      {{- if and (not $ver) (in $roleIdx.versionNames .) -}}
+        {{- $ver = . -}}
+      {{- else if and (not $language) (in $roleIdx.languageNames .) -}}
+        {{- $language = . -}}
+      {{- else -}}
+        {{- break -}}
+      {{- end -}}
+      {{- $peerPath = strings.TrimPrefix (print "/" .) $peerPath | default "/" -}}
+    {{- end -}}
+    {{- range partial "content/role-candidates.html" (dict "role" $desc "site" $site "lang" $language "version" $ver) -}}
+      {{- $candidate := . -}}
+      {{- with .GetPage $peerPath -}}
+        {{- if and .RelPermalink (partial "content/renders-page.html" .) -}}
+          {{- $target = . -}}
+          {{- if $named -}}
+            {{- $root := partialCached "content/site-root.html" $candidate $candidate.BaseURL $candidate.Language.Lang $candidate.Version.Name $candidate.Role.Name -}}
+            {{- $target = partial "content/link-output.html" (dict "target" . "path" $peerPath "root" $root) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $target }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $peerPath "named" $named) }}{{ end -}}
+      {{- if $target -}}
+        {{- $targetSite = . -}}
+        {{- if ne .Role.Name $site.Role.Name -}}
+          {{- $state = "role" -}}
+          {{- if and (index $roleIdx.byName $site.Role.Name).listed (not $desc.listed) }}{{ $leakedRole = $desc.name }}{{ end -}}
+        {{- else if ne .Version.Name $site.Version.Name -}}
+          {{- $state = "version" -}}
+        {{- else if ne .Language.Lang $site.Language.Lang -}}
+          {{- $state = "language" -}}
+        {{- end -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "target" $target "state" $state "marker" (cond (in (slice "latest" "version" "role") $state) $state "")
+    "leakedRole" $leakedRole "crossHost" (ne $targetSite.BaseURL $site.BaseURL)
+    "path" $path "file" (and (not $explicitVersion) (not $explicitRole) (not $unpublished)) "deployed" $deployed) -}}

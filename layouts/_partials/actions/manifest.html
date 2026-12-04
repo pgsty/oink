@@ -1,5 +1,5 @@
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
-{{- $context := partialCached "actions/context.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) $outputFormat -}}
+{{- $context := partialCached "actions/context.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) $outputFormat -}}
 {{- return (dict
   "version" 1
   "language" .Site.Language.Lang
@@ -7,5 +7,5 @@
   "actions" $context.actions
   "commands" (partialCached "actions/site-commands.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
   "quickLinks" (partialCached "actions/quick-links.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
-  "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL)
+  "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
 ) -}}

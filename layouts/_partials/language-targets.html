@@ -2,6 +2,7 @@
        for hreflang. Missing translations target the language home page. */ -}}
 {{- $pages := dict -}}
 {{- range $peer := .AllTranslations -}}
+  {{- if partialCached "content/site-empty.html" $peer.Site $peer.Site.Language.Lang $peer.Site.Version.Name $peer.Site.Role.Name }}{{ continue }}{{ end -}}
   {{- with partial "content/published-html.html" $peer -}}
     {{- $pages = merge $pages (dict $peer.Language.Lang .) -}}
   {{- end -}}

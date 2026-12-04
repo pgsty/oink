@@ -7,7 +7,7 @@
 {{- $identity := partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
 {{- if $identity.native }}{{ return partial "content/site-link.html" . }}{{ end -}}
 {{- if or (hasPrefix .value "#") (hasPrefix .value "?") }}{{ return (dict "href" .value "state" "self") }}{{ end -}}
-{{- $link := partial "content/site-link.html" (merge . (dict "quiet" true)) -}}
+{{- $link := partial "content/site-link.html" (merge . (dict "quietMissing" true)) -}}
 {{- if ne $link.state "missing" }}{{ return $link }}{{ end -}}
 {{- $href := .value -}}
 {{- $parsed := try (urls.Parse $href) -}}

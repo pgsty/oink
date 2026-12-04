@@ -27,9 +27,9 @@ PANE_RUNS = {
     'plantuml', 'plantuml-browser', 'search-engine', 'surface-coordinator', 'swagger-init',
     'table-reader', 'tabs', 'redoc-frame', 'rich-copy',
 }
-HOST_ONLY = {'compare-scroll', 'document-compare'}
+HOST_ONLY = {'compare-scroll', 'compare-targets', 'document-compare'}
 # Every visible reader string is localized in Hugo and handed to the runtime.
-READER_LABELS = {'title', 'sync', 'approximate', 'progress', 'unavailable', 'error', 'loading', 'retry', 'close', 'open', 'language'}
+READER_LABELS = {'title', 'sync', 'approximate', 'progress', 'unavailable', 'error', 'loading', 'retry', 'close', 'open', 'language', 'version'}
 PANE_GUARD = re.compile(r"if \((?:typeof window !== 'undefined' && )?window\.OinkComparePane[^)]*\) return;")
 
 
@@ -173,7 +173,7 @@ def check_case(hugo: str, name: str, setting: str, enabled: bool, options: dict,
             if name == 'on' and page == 'docs/chapter':
                 reader = public / 'js/chunks' / Path(data['src']).name
                 source = reader.read_text() if reader.is_file() else ''
-                for export in ('OinkCompareScroll', 'OinkCompare'):
+                for export in ('OinkCompareTargets', 'OinkCompareScroll', 'OinkCompare'):
                     require(re.search(rf'\.{export}\s*=', source) is not None,
                             f'{label}: lazy reader bundle omitted {export}', errors)
             require(not re.search(r'<script[^>]+src="[^"]*document-compare', html), f'{label}: the reader runtime loads eagerly', errors)
@@ -220,6 +220,123 @@ def check_case(hugo: str, name: str, setting: str, enabled: bool, options: dict,
         print(f'Comparison output: {name} built')
 
 
+def check_version_and_role_compare(hugo: str, errors: list[str]) -> None:
+    with tempfile.TemporaryDirectory(prefix='oink-compare-versions-') as temp:
+        site = Path(temp)
+        for folder in ('pub-v2/en/docs', 'pub-v2/zh/docs', 'pub-v1/en/docs', 'pub-v1/zh/docs',
+                       'spec-v2/zh/rfc', 'spec-v1/zh/rfc'):
+            (site / folder).mkdir(parents=True)
+        (site / 'hugo.yaml').write_text(
+            'baseURL: https://example.org/manual/\n'
+            f'theme: {ROOT.name}\n'
+            'defaultContentLanguage: en\n'
+            'defaultContentLanguageInSubdir: true\n'
+            'defaultContentVersion: v2\n'
+            'defaultContentRole: public\n'
+            'disableKinds: [RSS, sitemap, taxonomy, term]\n'
+            'versions:\n  v2: {weight: 1}\n  v1: {weight: 2}\n'
+            'languages:\n  en: {weight: 1, label: English}\n  zh: {weight: 2, label: 中文}\n'
+            'roles:\n  public: {weight: 1}\n  spec: {weight: 2}\n'
+            'params:\n  offline_search: true\n  ui:\n    compare: true\n'
+            '    roles:\n      spec: {listed: false, index: false}\n'
+            'module:\n  mounts:\n'
+            '    - {source: pub-v2/en, target: content, sites: {matrix: {roles: [public], versions: [v2], languages: [en]}}}\n'
+            '    - {source: pub-v2/zh, target: content, sites: {matrix: {roles: [public], versions: [v2], languages: [zh]}}}\n'
+            '    - {source: pub-v1/en, target: content, sites: {matrix: {roles: [public], versions: [v1], languages: [en]}}}\n'
+            '    - {source: pub-v1/zh, target: content, sites: {matrix: {roles: [public], versions: [v1], languages: [zh]}}}\n'
+            '    - {source: spec-v2/zh, target: content, sites: {matrix: {roles: [spec], versions: [v2], languages: [zh]}}}\n'
+            '    - {source: spec-v1/zh, target: content, sites: {matrix: {roles: [spec], versions: [v1], languages: [zh]}}}\n',
+            encoding='utf-8',
+        )
+        for root in ('pub-v2/en', 'pub-v2/zh', 'pub-v1/en', 'pub-v1/zh'):
+            (site / root / 'docs/_index.md').write_text('---\ntitle: Docs\n---\n', encoding='utf-8')
+            (site / root / 'docs/both.md').write_text('---\ntitle: Both\n---\n\nBody.\n', encoding='utf-8')
+        # Transitive two-edge counterpart: (v2, en) <-> (v2, zh) <-> (v1, zh), with NO (v1, en).
+        for root in ('pub-v2/en', 'pub-v2/zh', 'pub-v1/zh'):
+            (site / root / 'docs/bridge.md').write_text('---\ntitle: Bridge\n---\n\nBody.\n', encoding='utf-8')
+        # Version-only single-language page in en.
+        for root in ('pub-v2/en', 'pub-v1/en'):
+            (site / root / 'docs/ver-only.md').write_text('---\ntitle: Version only\n---\n\nBody.\n', encoding='utf-8')
+        # Spec role (zh-only, versioned): isolated from public even if path matches.
+        for root in ('spec-v2/zh', 'spec-v1/zh'):
+            (site / root / 'rfc/_index.md').write_text('---\ntitle: RFC\ntype: docs\ncascade:\n  type: docs\n---\n', encoding='utf-8')
+            (site / root / 'rfc/001.md').write_text('---\ntitle: RFC 001\n---\n\nSpec.\n', encoding='utf-8')
+
+        public = site / 'public'
+        result = run_hugo_process(
+            [hugo, '--source', str(site), '--themesDir', str(ROOT.parent), '--destination', str(public), '--logLevel', 'warn'],
+            capture_output=True, text=True, check=False,
+        )
+        log = result.stdout + result.stderr
+        require(result.returncode == 0, f'version/role compare fixture failed:\n{log}', errors)
+        require(not theme_warnings(log), f'version/role compare fixture warned: {theme_warnings(log)}', errors)
+
+        both_html = (public / 'en/docs/both/index.html').read_text(encoding='utf-8')
+        both_cfg = manifest(both_html)
+        require(both_cfg is not None and len(both_cfg['targets']) == 3,
+                f'both: expected 3 counterparts, got {both_cfg and len(both_cfg["targets"])}', errors)
+        require(both_cfg['shortcuts'] == {'translation': 'B', 'version': 'V'},
+                f'both: unexpected shortcuts {both_cfg["shortcuts"]}', errors)
+        require('data-td-compare-translation' in both_html and 'data-td-compare-version' in both_html
+                and 'aria-keyshortcuts="B"' in both_html,
+                'both: entry button lost dual-axis markers or B primary key', errors)
+        require('"compare_translations"' in both_html and '"compare_versions"' in both_html,
+                'both: action manifest omitted compare_translations or compare_versions', errors)
+        require(not any('/spec/' in t['url'] for t in both_cfg['targets']),
+                'both: public compare leaked spec role URLs', errors)
+
+        bridge_cfg = manifest((public / 'en/docs/bridge/index.html').read_text(encoding='utf-8'))
+        require(bridge_cfg is not None and {(t['version'], t['code']) for t in bridge_cfg['targets']} == {('v2', 'zh'), ('v1', 'zh')},
+                f'bridge: transitive closure missed 3-hop (v1, zh) target: {bridge_cfg and bridge_cfg["targets"]}', errors)
+
+        ver_html = (public / 'en/docs/ver-only/index.html').read_text(encoding='utf-8')
+        ver_cfg = manifest(ver_html)
+        require(ver_cfg is not None and len(ver_cfg['targets']) == 1 and ver_cfg['targets'][0]['version'] == 'v1',
+                f'ver-only: expected 1 v1 target, got {ver_cfg and ver_cfg["targets"]}', errors)
+        require(ver_cfg['shortcut'] == 'V' and ver_cfg['shortcuts'] == {'translation': '', 'version': 'V'},
+                f'ver-only: expected V shortcut only, got {ver_cfg}', errors)
+        require('data-td-compare-version' in ver_html and 'data-td-compare-translation' not in ver_html
+                and 'aria-keyshortcuts="V"' in ver_html,
+                'ver-only: entry button must advertise V when no same-version translation exists', errors)
+        require('"compare_versions"' in ver_html and '"compare_translations"' not in ver_html,
+                'ver-only: action manifest should offer compare_versions without compare_translations', errors)
+
+        spec_html = (public / 'spec/zh/rfc/001/index.html').read_text(encoding='utf-8')
+        spec_cfg = manifest(spec_html)
+        require(spec_cfg is not None and [t['url'] for t in spec_cfg['targets']] == ['/manual/spec/v1/zh/rfc/001/'],
+                f'spec: expected isolated spec v1 target, got {spec_cfg and spec_cfg["targets"]}', errors)
+        print('Comparison output: version + role isolation built')
+
+
+def check_long_chain(hugo: str, errors: list[str]) -> None:
+    languages = ['en', 'de', 'fr', 'es', 'it', 'zh']
+    versions = ['v6', 'v5', 'v4', 'v3', 'v2', 'v1']
+    with tempfile.TemporaryDirectory(prefix='oink-compare-chain-') as temp:
+        site = Path(temp)
+        mounts = []
+        for i, version in enumerate(versions):
+            for lang in languages[i:i + 2]:
+                source = f'{version}-{lang}'
+                docs = site / source / 'docs'
+                docs.mkdir(parents=True)
+                (docs / 'guide.md').write_text('---\ntitle: Guide\n---\n')
+                mounts.append({'source': source, 'target': 'content',
+                               'sites': {'matrix': {'languages': [lang], 'versions': [version]}}})
+        config = {'theme': ROOT.name, 'baseURL': 'https://example.org/', 'defaultContentVersion': versions[0],
+                  'languages': {lang: {'weight': i + 1} for i, lang in enumerate(languages)},
+                  'versions': {ver: {'weight': i + 1} for i, ver in enumerate(versions)},
+                  'module': {'mounts': mounts}, 'params': {'ui': {'compare': True}},
+                  'disableKinds': ['taxonomy', 'term', 'rss', 'sitemap', '404']}
+        (site / 'hugo.json').write_text(json.dumps(config))
+        run_hugo_process([hugo, '--source', str(site), '--themesDir', str(ROOT.parent)], check=True,
+                         capture_output=True, text=True)
+        cfg = manifest((site / 'public/docs/guide/index.html').read_text())
+        expected = [(versions[v], lang)
+                    for v in range(len(versions)) for lang in languages[v:v + 2]][1:]
+        require(cfg and [(t['version'], t['code']) for t in cfg['targets']] == expected,
+                'the alternating language/edition chain must reach all ten counterparts in order', errors)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--hugo', default='hugo')
@@ -228,6 +345,8 @@ def main() -> int:
     check_pane_guards(errors)
     for name, setting, enabled, options in CASES:
         check_case(args.hugo, name, setting, enabled, options, errors)
+    check_version_and_role_compare(args.hugo, errors)
+    check_long_chain(args.hugo, errors)
     if errors:
         print('Comparison checks failed:', file=sys.stderr)
         for error in errors:

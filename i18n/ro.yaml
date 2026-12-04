@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Ascunde cuprinsul"
 ui_toc_show: "Afișează cuprinsul"
+ui_role: "Spațiu"
 ui_version: "Versiune"
 ui_language_select: "Alege limba"
 ui_language_switch: "Comută limba"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Navigare"
 ui_shortcut_group_actions: "Acțiuni"
 ui_shortcut_group_view: "Afișare"
 ui_shortcut_heading_move: "Titlu anterior sau următor"
+ui_shortcut_role: "Comută spațiul"
 ui_shortcut_version: "Comută versiunea"
 ui_shortcut_history: "Istoric de navigare"
 ui_shortcut_home: "Mergi la pagina principală"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Unele titluri diferă între cele două pagini, a�
 ui_compare_sync_progress: 'Nu există un titlu comun care să permită alinierea paginilor, așa că sincronizarea se bazează pe progresul lecturii în întregul document.'
 ui_compare_sync_unavailable: 'Sincronizarea nu este disponibilă deoarece titlurile sunt duplicate sau în ordine greșită.'
 ui_shortcut_compare: "Deschide modul dublu"
+ui_shortcut_compare_versions: "Compară versiunile"
+ui_compare_version_select: "Alege versiunea"
 ui_compare_error: "Această pagină nu a putut fi încărcată."
 ui_compare_loading: 'Se încarcă…'
 ui_compare_retry: 'Reîncearcă'

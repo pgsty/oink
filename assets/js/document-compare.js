@@ -2,13 +2,14 @@
 (function () {
   'use strict';
   const geometry = window.OinkCompareScroll;
+  const targetsHelper = window.OinkCompareTargets;
   const paneFlag = 'oink_compare_pane';
   let active = null;
   let leavingHistory = false;
   let queuedOpen = null;
 
-  // The last explicit target and Sync choice, per viewer and per site. Storage
-  // can be unavailable (private windows, blocked site data): use defaults then.
+  // The last explicit language, version and Sync choices, per viewer and per
+  // site. Storage can be unavailable (private windows, blocked site data).
   const preferenceKey = 'td-compare-reader';
   function readPreference() {
     try {
@@ -97,8 +98,6 @@
     document.documentElement.classList.remove('td-compare-open');
     window.scrollTo({ top: state.y, left: state.x, behavior: 'instant' });
     if (restoreFocus) {
-      // Return to where the reader was invoked (a reading link for B, the page
-      // after a palette closes); the entry is the fallback when that is gone.
       const origin = state.returnFocus;
       const target = origin?.isConnected && origin.getClientRects().length && !origin.closest('[inert], dialog:not([open])')
         ? origin : state.trigger;
@@ -113,6 +112,218 @@
     }
   }
 
+  function createPicker({ kind, iconClass, menuLabel, signal, onCloseOthers }) {
+    const root = element('div', `td-language-selector td-language-selector--menu td-compare__menu td-compare__${kind}-menu`);
+    root.setAttribute('data-td-menu-ready', '');
+    const trigger = element('button', `td-language-selector__trigger td-compare__menu-trigger td-compare__${kind}-trigger`);
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute(`data-td-compare-${kind}`, '');
+    const icon = element('i', iconClass);
+    icon.setAttribute('aria-hidden', 'true');
+    const triggerLabel = element('bdi', 'td-compare__value');
+    const prompt = element('span', 'visually-hidden', menuLabel);
+    trigger.append(icon, prompt, triggerLabel);
+    const list = element('ul', `td-compare__menu-list td-compare__${kind}-list`);
+    list.id = `td-compare-${kind}-list`;
+    prompt.id = `td-compare-${kind}-prompt`;
+    triggerLabel.id = `td-compare-${kind}-value`;
+    trigger.setAttribute('aria-labelledby', `${prompt.id} ${triggerLabel.id}`);
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', menuLabel);
+    trigger.setAttribute('aria-controls', list.id);
+    root.append(trigger, list);
+
+    let options = [];
+    let optionSignature = '';
+    let selectCallback = null;
+    let currentItems = [];
+    let activeIdx = 0;
+    let closeTimer = 0;
+    let suppressOpen = false;
+    let pointerFocusedTrigger = false;
+    let openedByActivation = false;
+    let query = '';
+    let typedAt = 0;
+
+    function focusOption(index) {
+      if (!options.length) return;
+      const safeIndex = (index + options.length) % options.length;
+      options[safeIndex].focus();
+    }
+    function openMenu(focusIndex = null, explicit = false) {
+      window.clearTimeout(closeTimer);
+      onCloseOthers?.();
+      if (explicit) openedByActivation = true;
+      root.classList.add('td-is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+      if (focusIndex !== null) focusOption(focusIndex);
+    }
+    function closeMenu(returnFocus = list.contains(document.activeElement)) {
+      window.clearTimeout(closeTimer);
+      query = '';
+      openedByActivation = false;
+      root.classList.remove('td-is-open');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (returnFocus && root.isConnected) {
+        suppressOpen = true;
+        trigger.focus({ preventScroll: true });
+        suppressOpen = false;
+      }
+    }
+    function closeMenuSoon() {
+      window.clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(() => closeMenu(), 140);
+    }
+    function setOptions(items, selectedPos, onSelect) {
+      selectCallback = onSelect;
+      currentItems = items;
+      activeIdx = Math.max(0, selectedPos);
+      const nextSig = items.map(item => `${item.optionValue}\u0000${item.label}\u0000${item.code || ''}\u0000${item.direction || ''}`).join('\u0001');
+      if (nextSig !== optionSignature || options.length !== items.length) {
+        optionSignature = nextSig;
+        list.replaceChildren();
+        options = items.map((item, pos) => {
+          const li = element('li');
+          li.setAttribute('role', 'presentation');
+          const btn = element('button', 'td-language-selector__item');
+          btn.type = 'button';
+          btn.tabIndex = -1;
+          btn.setAttribute('role', 'option');
+          btn.setAttribute(`data-td-compare-${kind}-option`, String(item.optionValue));
+          const label = element('bdi', '', item.label);
+          if (item.code) label.lang = item.code;
+          if (item.direction) label.dir = item.direction;
+          btn.append(label);
+          btn.addEventListener('click', () => {
+            const latest = currentItems[pos];
+            if (latest && selectCallback) selectCallback(latest);
+          }, { signal });
+          li.append(btn);
+          list.append(li);
+          return btn;
+        });
+      }
+      options.forEach((btn, pos) => {
+        const isSelected = pos === activeIdx;
+        btn.classList.toggle('active', isSelected);
+        btn.setAttribute('aria-selected', String(isSelected));
+      });
+      const currentItem = items[activeIdx];
+      if (currentItem) {
+        triggerLabel.textContent = currentItem.label;
+        if (currentItem.code) triggerLabel.lang = currentItem.code;
+        if (currentItem.direction) triggerLabel.dir = currentItem.direction;
+        trigger.title = `${menuLabel}: ${currentItem.label}`;
+      }
+    }
+
+    trigger.addEventListener('pointerdown', () => { pointerFocusedTrigger = true; }, { signal });
+    trigger.addEventListener('pointercancel', () => { pointerFocusedTrigger = false; }, { signal });
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const focusedByPointer = pointerFocusedTrigger;
+      pointerFocusedTrigger = false;
+      if (root.classList.contains('td-is-open') && openedByActivation) closeMenu();
+      else openMenu(null, focusedByPointer || !root.classList.contains('td-is-open'));
+    }, { signal });
+    trigger.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openMenu(event.key === 'ArrowUp' ? options.length - 1 : activeIdx, true);
+      } else if (event.key === 'Escape' && root.classList.contains('td-is-open')) {
+        event.preventDefault();
+        closeMenu();
+      }
+    }, { signal });
+    list.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const current = options.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        focusOption(current + (event.key === 'ArrowDown' ? 1 : -1));
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        focusOption(event.key === 'Home' ? 0 : options.length - 1);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
+      } else if (event.key === 'Tab') {
+        // Continue from the trigger, including when Tab moves backwards.
+        closeMenu(true);
+      }
+    }, { signal });
+    // Keyboard focus can still be on the trigger of an already open list.
+    root.addEventListener('keydown', event => {
+      if (!root.classList.contains('td-is-open') || event.defaultPrevented ||
+          event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey ||
+          [...event.key].length !== 1 || !event.key.trim()) return;
+      event.preventDefault();
+      const now = performance.now();
+      const key = event.key.normalize('NFKC').toLowerCase();
+      query = now - typedAt < 700 && query !== key ? query + key : key;
+      typedAt = now;
+      const current = document.activeElement === trigger ? activeIdx : options.indexOf(document.activeElement);
+      for (let step = 1; step <= options.length; step++) {
+        const pos = (current + step + options.length) % options.length;
+        const item = currentItems[pos];
+        if ([item.label, item.code].some(value => value?.normalize('NFKC').toLowerCase().startsWith(query))) {
+          focusOption(pos);
+          break;
+        }
+      }
+    }, { signal });
+    root.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') openMenu();
+    }, { signal });
+    root.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch' && !list.contains(document.activeElement)) closeMenuSoon();
+    }, { signal });
+    root.addEventListener('focusin', () => {
+      if (suppressOpen) {
+        suppressOpen = false;
+        return;
+      }
+      if (pointerFocusedTrigger && document.activeElement === trigger) return;
+      openMenu();
+    }, { signal });
+    root.addEventListener('focusout', event => {
+      if (!root.contains(event.relatedTarget)) closeMenuSoon();
+    }, { signal });
+
+    return {
+      root,
+      trigger,
+      isOpen: () => root.classList.contains('td-is-open'),
+      close: closeMenu,
+      setOptions,
+      snapshotFocus: () => ({
+        focusedTrigger: document.activeElement === trigger,
+        focusedOptionPos: options.indexOf(document.activeElement),
+        wasOpen: root.classList.contains('td-is-open'),
+        wasActivated: openedByActivation,
+      }),
+      restoreFocusSnapshot: snap => {
+        if (!snap || !root.isConnected) return;
+        const focusTarget = snap.focusedTrigger
+          ? trigger
+          : (snap.focusedOptionPos >= 0 && snap.focusedOptionPos < options.length ? options[snap.focusedOptionPos] : null);
+        if (focusTarget && document.activeElement !== focusTarget) {
+          suppressOpen = true;
+          focusTarget.focus({ preventScroll: true });
+          suppressOpen = false;
+        }
+        window.clearTimeout(closeTimer);
+        root.classList.toggle('td-is-open', snap.wasOpen);
+        trigger.setAttribute('aria-expanded', String(snap.wasOpen));
+        openedByActivation = snap.wasActivated;
+      },
+    };
+  }
+
   // A restore belongs to one existing history token, including after a lazy
   // load or a queued open. It must never create a new entry after Back.
   function open(config, trigger, options = {}) {
@@ -120,8 +331,6 @@
     if (resumeToken && history.state?.oinkCompareReader !== resumeToken) return;
     if (active) return;
     if (leavingHistory) {
-      // An explicit close is already leaving this entry. Automatic restore
-      // must not replace a user's queued reopen while that traversal finishes.
       if (!resumeToken) queuedOpen = { config, trigger, options };
       return;
     }
@@ -129,21 +338,31 @@
     const targets = config.targets.map(target => ({ ...target, parsed: pageURL(target.url) }))
       .filter(target => target.parsed && target.parsed.pathname !== currentURL?.pathname);
     if (!currentURL || !targets.length) return;
+    const model = targetsHelper.createModel(config.current, targets);
+    function paneLabel(descriptor) {
+      const label = element('span', 'td-compare__heading-text');
+      for (const part of targetsHelper.headingParts(descriptor, model)) {
+        if (label.hasChildNodes()) label.append(' · ');
+        const value = element('bdi', '', part.text);
+        if (part.lang) value.lang = part.lang;
+        value.dir = part.dir || 'auto';
+        label.append(value);
+      }
+      return label;
+    }
     const labels = config.labels;
     const sourceMark = bookmark(window);
-    // A restored history entry brings back its own session; otherwise the last
-    // explicit choices pick the target and Sync. Unknown targets fall back.
     const saved = resumeToken && history.state?.oinkCompareSession?.token === resumeToken
       ? history.state.oinkCompareSession : null;
     const preference = readPreference();
-    const wanted = saved?.target || preference.target;
-    const exact = wanted ? targets.findIndex(target => target.code === wanted.code && target.label === wanted.label) : -1;
-    const sameCode = wanted ? targets.findIndex(target => target.code === wanted.code) : -1;
-    const initialIndex = Math.max(0, exact >= 0 ? exact : sameCode);
+    const initialIndex = Math.max(0, targetsHelper.selectInitial(model, {
+      axis: options.axis,
+      savedTarget: saved?.target,
+      preference,
+    }));
     const savedSync = saved ? saved.sync : preference.sync;
     const initialMarks = (saved?.marks || []).map(mark => validMark(mark) ? mark : null);
     window.OinkSurfaceCoordinator?.closeOthers('document-compare');
-    // B clicks the entry without moving focus, so this is still the reader's place.
     const returnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     const dialog = element('dialog', 'td-compare');
     dialog.setAttribute('data-td-compare', '');
@@ -152,7 +371,6 @@
     const title = element('h2', 'td-compare__title', labels.title);
     title.id = 'td-compare-title'; title.tabIndex = -1;
     const syncControl = element('div', 'td-compare__sync-control');
-    // A labelled switch: the setting is binary and applies immediately.
     const sync = element('button', 'td-compare__sync');
     sync.type = 'button'; sync.disabled = true;
     sync.setAttribute('role', 'switch');
@@ -161,8 +379,6 @@
     const syncTrack = element('span', 'td-compare__switch');
     syncTrack.setAttribute('aria-hidden', 'true');
     sync.append(element('span', 'td-compare__sync-label', labels.sync), syncTrack);
-    // The note explains reduced sync quality. Its text is the button's name
-    // and appears on hover, keyboard focus or a tap.
     const syncNote = element('span', 'td-compare__sync-note');
     syncNote.hidden = true;
     const syncWarning = element('button', 'td-compare__sync-warning');
@@ -174,46 +390,42 @@
     syncTip.setAttribute('role', 'tooltip');
     syncWarning.setAttribute('aria-labelledby', syncTip.id);
     syncNote.append(syncWarning, syncTip);
-    const shortcut = typeof config.shortcut === 'string' ? config.shortcut.toLowerCase() : '';
+
+    const shortcuts = config.shortcuts || {
+      translation: typeof config.shortcut === 'string' && config.shortcut.toUpperCase() === 'B' ? 'B' : '',
+      version: typeof config.shortcut === 'string' && config.shortcut.toUpperCase() === 'V' ? 'V' : '',
+    };
+    const closeKeys = ['Escape', shortcuts.translation, shortcuts.version].filter(Boolean).join(' ');
     const exit = element('button', 'td-compare__close');
     exit.type = 'button'; exit.setAttribute('data-td-compare-close', '');
     exit.setAttribute('aria-label', labels.close);
-    exit.setAttribute('aria-keyshortcuts', shortcut ? `Escape ${config.shortcut}` : 'Escape');
+    exit.setAttribute('aria-keyshortcuts', closeKeys);
     exit.title = labels.close;
     exit.append(element('i', 'fa-solid fa-xmark', ''));
     syncControl.append(sync, syncNote);
     toolbar.append(title, syncControl, exit);
     const mobile = element('div', 'td-compare__mobile');
     const panesRoot = element('div', 'td-compare__panes');
-    const languageMenu = element('div', 'td-language-selector td-language-selector--menu td-compare__language-menu');
-    const languageTrigger = element('button', 'td-language-selector__trigger td-compare__language-trigger');
-    languageTrigger.type = 'button';
-    languageTrigger.setAttribute('aria-haspopup', 'listbox');
-    languageTrigger.setAttribute('aria-expanded', 'false');
-    languageTrigger.setAttribute('data-td-compare-language', '');
-    languageTrigger.append(element('i', 'fa-solid fa-language'), element('span'));
-    const languageList = element('ul', 'td-compare__language-list');
-    languageList.id = `td-compare-language-${Date.now()}`;
-    languageList.setAttribute('role', 'listbox');
-    languageList.setAttribute('aria-label', labels.language);
-    languageTrigger.setAttribute('aria-controls', languageList.id);
-    const languageOptions = targets.map((target, index) => {
-      const item = element('li');
-      item.setAttribute('role', 'presentation');
-      const option = element('button', 'td-language-selector__item', target.label);
-      option.type = 'button';
-      option.setAttribute('role', 'option');
-      option.setAttribute('data-td-compare-language-option', String(index));
-      option.setAttribute('aria-selected', String(index === 0));
-      option.setAttribute('lang', target.code || '');
-      option.setAttribute('dir', target.direction || 'ltr');
-      item.append(option);
-      languageList.append(item);
-      return option;
-    });
-    languageMenu.append(languageTrigger, languageList);
+
     const controller = new AbortController();
     const signal = controller.signal;
+    let versionPicker;
+    let languagePicker;
+    versionPicker = createPicker({
+      kind: 'version',
+      iconClass: 'fa-solid fa-code-branch',
+      menuLabel: labels.version,
+      signal,
+      onCloseOthers: () => languagePicker?.close(),
+    });
+    languagePicker = createPicker({
+      kind: 'language',
+      iconClass: 'fa-solid fa-language',
+      menuLabel: labels.language,
+      signal,
+      onCloseOthers: () => versionPicker?.close(),
+    });
+
     const state = {
       controller, dialog, trigger, returnFocus, x: scrollX, y: scrollY,
       token: resumeToken || `${Date.now()}-${Math.random()}`, panes: [], owner: 0,
@@ -225,49 +437,6 @@
     const diagramOpen = () => state.panes.some(pane => pane.ready && pane.diagram?.open);
     let waitingForScroll = false;
 
-    function updateLanguageMenu(index) {
-      const descriptor = targets[index];
-      state.targetIndex = index;
-      languageTrigger.querySelector('span').textContent = descriptor.label;
-      languageTrigger.setAttribute('lang', descriptor.code || '');
-      languageTrigger.setAttribute('dir', descriptor.direction || 'ltr');
-      languageTrigger.title = `${labels.language}: ${descriptor.label}`;
-      languageOptions.forEach((option, optionIndex) => {
-        option.classList.toggle('active', optionIndex === index);
-        option.setAttribute('aria-selected', String(optionIndex === index));
-      });
-    }
-    function focusLanguageOption(index) {
-      const safeIndex = (index + languageOptions.length) % languageOptions.length;
-      languageOptions[safeIndex].focus();
-    }
-    let languageCloseTimer = 0;
-    let suppressLanguageOpen = false;
-    let pointerFocusedLanguageTrigger = false;
-    let languageOpenedByActivation = false;
-    function openLanguageMenu(focusIndex = null, explicit = false) {
-      window.clearTimeout(languageCloseTimer);
-      if (explicit) languageOpenedByActivation = true;
-      languageMenu.classList.add('td-is-open');
-      languageTrigger.setAttribute('aria-expanded', 'true');
-      if (focusIndex !== null) focusLanguageOption(focusIndex);
-    }
-    function closeLanguageMenu(returnFocus = false) {
-      window.clearTimeout(languageCloseTimer);
-      languageOpenedByActivation = false;
-      languageMenu.classList.remove('td-is-open');
-      languageTrigger.setAttribute('aria-expanded', 'false');
-      if (returnFocus) {
-        suppressLanguageOpen = true;
-        languageTrigger.focus({ preventScroll: true });
-        suppressLanguageOpen = false;
-      }
-    }
-    function closeLanguageMenuSoon() {
-      window.clearTimeout(languageCloseTimer);
-      languageCloseTimer = window.setTimeout(() => closeLanguageMenu(), 140);
-    }
-
     function acceptsText(target) {
       if (target?.tagName === 'INPUT')
         return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(target.type);
@@ -275,29 +444,28 @@
         Boolean(target.closest('textarea, select, [contenteditable]:not([contenteditable="false"])'));
     }
 
-    // With keyboard navigation on, the key that opened the reader closes it,
-    // under the same guards as the page shortcut: no modifiers, composition
-    // or editable target.
-    function isToggleKey(event) {
-      return Boolean(shortcut) && typeof event.key === 'string' && event.key.toLowerCase() === shortcut &&
-        !document.documentElement.hasAttribute('data-td-shortcuts-off') &&
-        !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
-        !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey &&
-        !acceptsText(event.target) && !acceptsText(event.composedPath?.()[0]);
+    function shortcutDecision(event) {
+      if (
+        typeof event.key !== 'string' ||
+        document.documentElement.hasAttribute('data-td-shortcuts-off') ||
+        event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+        acceptsText(event.target) || acceptsText(event.composedPath?.()[0])
+      ) return null;
+      return targetsHelper.keyAction(model, targets[state.targetIndex], event.key, shortcuts);
     }
 
-    // The session lives on the reader's own history entry, so a reload or a
-    // Back/Forward restore reopens it as it was. Writes are coalesced shortly
-    // after scrolling settles (browsers throttle replaceState, and history
-    // writes during pagehide are not reliably kept) and never touch another entry.
     function saveSession() {
       clearTimeout(state.saveTimer);
       if (history.state?.oinkCompareReader !== state.token) return;
       const target = targets[state.targetIndex];
       try {
         history.replaceState({ ...history.state, oinkCompareSession: {
-          token: state.token, target: { code: target.code, label: target.label }, sync: state.syncWanted,
-          side: visibleSide, marks: state.panes.map(pane => validMark(pane.mark) ? pane.mark : null),
+          token: state.token,
+          target: { version: target.version || '', code: target.code, label: target.label },
+          sync: state.syncWanted,
+          side: visibleSide,
+          marks: state.panes.map(pane => validMark(pane.mark) ? pane.mark : null),
         } }, '', location.href);
       } catch (_) {}
     }
@@ -307,9 +475,6 @@
     }
     state.save = saveSession;
 
-    // Focus starts on the title so the dialog is announced. Until the reader
-    // Tabs into a pane, scroll keys pressed there scroll the reading pane (the
-    // visible one on narrow screens), as they would on the page, and sync follows.
     function forwardScroll(event) {
       if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return false;
       const pages = { PageDown: 1, PageUp: -1, ' ': event.shiftKey ? -1 : 1 };
@@ -330,11 +495,6 @@
       return true;
     }
 
-    // A stream of owner frames (trackpad, momentum, a held key, the browser's
-    // own smooth wheel scrolling) is mirrored instantly each frame: restarting
-    // an eased scroll on every frame would leave the follower stalled behind.
-    // A single discrete jump, such as a fragment link, still eases when motion
-    // is allowed.
     function follow() {
       if (!state.map || !state.map.syncable || !state.syncWanted || !alive() || waitingForScroll || diagramOpen()) return;
       const source = state.panes[state.owner], target = state.panes[1 - state.owner];
@@ -348,23 +508,17 @@
       scheduleSave();
     }
 
-    // Record the scroll when it happens. A frame queued by the other pane
-    // while a diagram is open must not catch up after the reader presses Esc.
     function scheduleFollow() {
       waitingForScroll = diagramOpen();
       cancelAnimationFrame(state.pendingScroll);
       if (!waitingForScroll) state.pendingScroll = requestAnimationFrame(follow);
     }
 
-    // While both panes load, the switch keeps the reader's preference and is
-    // only disabled; it turns off when the pair cannot be synced or a pane failed.
     function updateSyncState() {
       const map = state.map;
       const loading = !map && !state.panes.some(pane => pane.failed);
       sync.disabled = !map?.syncable;
       sync.setAttribute('aria-checked', String(state.syncWanted && (map ? map.syncable : loading)));
-      // A partial match with at least one interior anchor interpolates between
-      // headings; an endpoint-only map is overall reading progress.
       const anchored = map?.knots.length > 2;
       const warning = !map ? '' : !map.syncable ? labels.unavailable
         : map.approximate ? (anchored && map.reason === 'partial-headings' ? labels.approximate : labels.progress)
@@ -405,6 +559,23 @@
       state.pendingMeasure = requestAnimationFrame(() => measure(true));
     }
 
+    function handleShortcutDecision(decision) {
+      if (!decision) return false;
+      if (decision.type === 'close') {
+        close();
+        return true;
+      }
+      if (decision.type === 'switch') {
+        const nextIdx = targetsHelper.selectInitial(model, {
+          axis: decision.axis,
+          preference: readPreference(),
+        });
+        if (nextIdx >= 0) switchToTarget(nextIdx, null);
+        return true;
+      }
+      return false;
+    }
+
     function load(pane, descriptor, mark) {
       pane.dispose?.();
       pane.failed = false;
@@ -417,10 +588,10 @@
       pane.body.replaceChildren();
       pane.body.setAttribute('aria-busy', 'true');
       const frame = element('iframe', 'td-compare__frame');
-      frame.title = descriptor.label;
+      frame.title = targetsHelper.formatHeading(descriptor, model) || descriptor.label;
+      if (descriptor.code) frame.lang = descriptor.code;
       frame.setAttribute('data-td-compare-frame', String(pane.index));
       pane.frame = frame;
-      // A quiet note covers the pane until its article is readable.
       const loading = element('div', 'td-compare__loading', labels.loading);
       loading.setAttribute('role', 'status');
       pane.dispose = () => {
@@ -437,7 +608,8 @@
         const retry = element('button', 'td-compare__retry', labels.retry);
         retry.type = 'button';
         retry.addEventListener('click', () => load(pane, descriptor, pane.mark || mark), { signal });
-        const link = element('a', '', `${labels.open} · ${descriptor.label}`);
+        const link = element('a');
+        link.append(labels.open, ' · ', paneLabel(descriptor));
         link.href = descriptor.parsed.href; link.target = '_blank'; link.rel = 'noopener';
         actions.append(retry, link);
         failure.append(actions); pane.body.replaceChildren(failure);
@@ -449,18 +621,11 @@
           Boolean(win.OinkComparePane) && win.document.querySelector('meta[name="oink-compare-page"]')?.content === descriptor.parsed.pathname &&
           Boolean(article(win));
       }
-      // Readiness is the pane's DOMContentLoaded, announced by its bootstrap,
-      // not the load event, which also waits for images and embeds. `final`
-      // marks the load event or the timeout: only then is an invalid document
-      // a failure, and a readable one is never discarded for a slow resource.
       function ready(final, expired = false) {
         if (!alive() || paneSignal.aborted || pane.ready) return;
         const win = frame.contentWindow;
         try {
           if (win.location.href === 'about:blank') {
-            // The iframe can announce its initial empty document before the
-            // replacement request starts. Only the explicit timeout treats a
-            // blank document as a failed target.
             if (expired) fail();
             return;
           }
@@ -483,7 +648,6 @@
           for (const type of ['wheel', 'touchstart', 'pointerdown']) {
             doc.addEventListener(type, own, { passive: true, capture: true, signal: paneSignal });
           }
-          // Frame input never reaches the host dialog, so a pinned note closes here.
           doc.addEventListener('pointerdown', () => syncNote.classList.remove('td-is-open'), { capture: true, signal: paneSignal });
           const hasOpenPaneDialog = () => Boolean(
             doc.querySelector('dialog[open]') ||
@@ -501,14 +665,13 @@
           }
           doc.addEventListener('keydown', event => {
             if (event.defaultPrevented || hasOpenPaneDialog()) return;
-            // Same rule as the palette: the input method keeps an Escape that
-            // cancels a composition, including Safari's trailing 229 keydown.
             if (event.key === 'Escape') {
               if (event.isComposing || (event.keyCode === 229 && Date.now() - compositionEndedAt < 100)) return;
               event.preventDefault(); close(); return;
             }
             if (composing || event.isComposing || event.keyCode === 229) return;
-            if (isToggleKey(event)) { event.preventDefault(); close(); return; }
+            const decision = shortcutDecision(event);
+            if (decision) { event.preventDefault(); handleShortcutDecision(decision); return; }
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) own();
           }, { signal: paneSignal });
           win.addEventListener('scroll', () => {
@@ -559,10 +722,6 @@
               try { decodedId = decodeURIComponent(rawId); } catch (_) {}
               const target = doc.getElementById(decodedId) || doc.getElementById(rawId);
               if (!target) return;
-              // replaceState avoids child entries in the joint session history,
-              // but fires no hashchange. Dispatch it so hash-driven components
-              // (tabs revealing a hidden panel, line highlights) react as they
-              // would to a native fragment jump, then scroll the revealed target.
               const oldURL = win.location.href;
               win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search + url.hash);
               win.dispatchEvent(new win.HashChangeEvent('hashchange', { oldURL, newURL: win.location.href }));
@@ -574,8 +733,6 @@
               event.preventDefault(); window.open(url.href, '_blank', 'noopener');
             } else {
               event.preventDefault(); close(false, true);
-              // Replace the transient reader entry, leaving the original page
-              // immediately behind the destination in browser history.
               location.replace(url.href);
             }
           }, { signal: paneSignal });
@@ -588,17 +745,12 @@
               if (pane.diagram.open) waitingForScroll = true;
             } else scheduleMeasure();
           }, { capture: true, signal: paneSignal });
-          // OINK tabs announce td:tab-shown; equal-height panels change the
-          // visible headings without resizing the article.
           doc.addEventListener('td:tab-shown', scheduleMeasure, { signal: paneSignal });
           doc.fonts?.ready.then(() => { if (!paneSignal.aborted) scheduleMeasure(); });
           measure();
         } catch (_) { fail(); }
       }
       frame.addEventListener('td:compare-pane-ready', () => ready(false), { signal: paneSignal });
-      // Late images and embeds change geometry once the pane is ready. A load of
-      // a different document (script or form navigation) is not this pane any
-      // more: like any invalid document it fails to a direct link and Retry.
       frame.addEventListener('load', () => {
         if (!pane.ready) ready(true);
         else if (frame.contentDocument !== pane.document) fail();
@@ -607,54 +759,28 @@
       pane.body.append(frame, loading);
       const url = new URL(descriptor.parsed);
       url.searchParams.set(paneFlag, '1');
-      // Both initial loading and language changes replace the frame entry.
       frame.contentWindow.location.replace(url.href);
       timeout = setTimeout(() => ready(true, true), 15000);
     }
 
-    // A single target needs no chooser: both headings and the narrow switcher
-    // show plain language labels instead of a one-option menu.
-    const choosable = targets.length > 1;
-    [config.current.label, targets[initialIndex].label].forEach((label, index) => {
+    [model.current, targets[initialIndex]].forEach((descriptor, index) => {
       const panel = element('section', 'td-compare__pane');
       panel.setAttribute('data-td-compare-side', String(index));
       const header = element('div', 'td-compare__pane-heading');
-      if (index && choosable) header.append(languageMenu);
-      else header.append(element('span', '', label));
+      header.append(paneLabel(descriptor));
       const body = element('div', 'td-compare__body');
       panel.append(header, body); panesRoot.append(panel);
-      const tab = element('button', 'td-compare__tab', label);
+      const tab = element('button', 'td-compare__tab');
+      tab.append(paneLabel(descriptor));
+      tab.title = tab.textContent;
       tab.type = 'button'; tab.setAttribute('aria-pressed', String(index === 0));
       mobile.append(tab);
       state.panes.push({ panel, header, body, tab, index, ready: false, expected: null, following: false });
     });
+
     const narrow = matchMedia('(max-width: 899px)');
-    // Narrow screens hide the pane headings, so the target-language menu moves
-    // into the pane switcher row; wide screens keep it above its own pane.
-    function updateLayout() {
-      const host = narrow.matches ? mobile : state.panes[1].header;
-      const focused = languageMenu.contains(document.activeElement) ? document.activeElement : null;
-      const wasOpen = languageMenu.classList.contains('td-is-open');
-      const wasActivated = languageOpenedByActivation;
-      // Capture focus before hiding a pane, and make the destination usable
-      // before restoring it. Moving a focused subtree otherwise blurs to body.
-      showSide(visibleSide);
-      // CSS must not hide the old menu host before this callback can capture
-      // its focus: browsers may update media-query styles before firing change.
-      dialog.classList.toggle('td-compare--narrow', narrow.matches);
-      if (!choosable || languageMenu.parentNode === host) return;
-      host.append(languageMenu);
-      if (focused) {
-        suppressLanguageOpen = true;
-        focused.focus({ preventScroll: true });
-        suppressLanguageOpen = false;
-      }
-      window.clearTimeout(languageCloseTimer);
-      languageMenu.classList.toggle('td-is-open', wasOpen);
-      languageTrigger.setAttribute('aria-expanded', String(wasOpen));
-      languageOpenedByActivation = wasActivated;
-    }
     let visibleSide = saved?.side === 1 ? 1 : 0;
+
     function showSide(index) {
       if (index !== visibleSide) scheduleSave(0);
       visibleSide = index;
@@ -666,93 +792,134 @@
         pane.tab.setAttribute('aria-pressed', String(pane.index === index));
       });
     }
-    state.panes.forEach(pane => pane.tab.addEventListener('click', () => showSide(pane.index), { signal }));
-    narrow.addEventListener('change', () => { updateLayout(); scheduleMeasure(); }, { signal });
-    window.addEventListener('resize', scheduleMeasure, { signal });
-    const mirrorHostAppearance = () => { state.panes.forEach(syncPaneAppearance); scheduleMeasure(); };
-    window.addEventListener('td-theme-change', mirrorHostAppearance, { signal });
-    window.addEventListener('td-preset-change', mirrorHostAppearance, { signal });
-    function chooseLanguage(index) {
-      const descriptor = targets[index];
-      // Choosing the current language again retries it after a failed load.
-      if (!descriptor || (index === state.targetIndex && !state.panes[1].failed)) {
-        closeLanguageMenu(true);
+
+    function syncChildren(parent, nextNodes) {
+      if (parent.childNodes.length === nextNodes.length &&
+          nextNodes.every((node, i) => parent.childNodes[i] === node)) {
         return;
       }
-      updateLanguageMenu(index);
-      writePreference({ target: { code: descriptor.code, label: descriptor.label } });
+      parent.replaceChildren(...nextNodes);
+    }
+
+    function switchToTarget(index, prefUpdate, returnTriggerPicker = null) {
+      const descriptor = targets[index];
+      if (!descriptor) return;
+      if (index === state.targetIndex && !state.panes[1].failed) {
+        returnTriggerPicker?.close(true);
+        return;
+      }
+      state.targetIndex = index;
+      if (prefUpdate) writePreference(prefUpdate);
+      returnTriggerPicker?.close(true);
+      renderRightControls();
       scheduleSave(0);
-      state.panes[1].tab.textContent = descriptor.label;
       const mark = state.panes[0].ready ? bookmark(state.panes[0].frame.contentWindow) : sourceMark;
       state.owner = 0;
       load(state.panes[1], descriptor, mark);
       waitingForScroll = diagramOpen();
-      closeLanguageMenu(true);
     }
-    languageOptions.forEach((option, index) => {
-      option.addEventListener('click', () => chooseLanguage(index), { signal });
-    });
-    languageTrigger.addEventListener('pointerdown', () => {
-      pointerFocusedLanguageTrigger = true;
-    }, { signal });
-    languageTrigger.addEventListener('pointercancel', () => {
-      pointerFocusedLanguageTrigger = false;
-    }, { signal });
-    languageTrigger.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      const focusedByPointer = pointerFocusedLanguageTrigger;
-      pointerFocusedLanguageTrigger = false;
-      if (languageMenu.classList.contains('td-is-open') && languageOpenedByActivation) closeLanguageMenu();
-      else openLanguageMenu(null, focusedByPointer || !languageMenu.classList.contains('td-is-open'));
-    }, { signal });
-    languageTrigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openLanguageMenu(event.key === 'ArrowUp' ? languageOptions.length - 1 : state.targetIndex, true);
-      } else if (event.key === 'Escape' && languageMenu.classList.contains('td-is-open')) {
-        // Only an open menu consumes Escape; on a closed trigger it closes the reader.
-        event.preventDefault();
-        closeLanguageMenu();
+
+    function renderRightControls() {
+      const descriptor = targets[state.targetIndex];
+      const versionSnap = versionPicker.snapshotFocus();
+      const langSnap = languagePicker.snapshotFocus();
+
+      const versionList = model.targetVersions;
+      const hasVersionMenu = versionList.length > 1;
+      const hasVersionText = !hasVersionMenu && model.variesVersion && Boolean(descriptor.version);
+
+      const langPool = targetsHelper.languagesForVersion(model, descriptor.version);
+      const hasLangMenu = langPool.length > 1;
+      const hasLangText = !hasLangMenu && (model.variesLanguage || !model.variesVersion);
+
+      if (hasVersionMenu) {
+        const verPos = Math.max(0, versionList.indexOf(descriptor.version));
+        versionPicker.setOptions(
+          versionList.map(v => ({ label: v, optionValue: v })),
+          verPos,
+          chosen => {
+            const nextIdx = targetsHelper.selectForVersion(model, chosen.optionValue, targets[state.targetIndex]);
+            if (nextIdx >= 0) switchToTarget(nextIdx, { version: chosen.optionValue }, versionPicker);
+          },
+        );
+      } else {
+        versionPicker.close(false);
       }
-    }, { signal });
-    languageList.addEventListener('keydown', event => {
-      const current = languageOptions.indexOf(document.activeElement);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        focusLanguageOption(current + (event.key === 'ArrowDown' ? 1 : -1));
-      } else if (event.key === 'Home' || event.key === 'End') {
-        event.preventDefault();
-        focusLanguageOption(event.key === 'Home' ? 0 : languageOptions.length - 1);
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        closeLanguageMenu(true);
-      } else if (event.key === 'Tab') {
-        closeLanguageMenu();
+
+      if (hasLangMenu) {
+        const langPos = Math.max(0, langPool.findIndex(entry => entry.index === state.targetIndex));
+        languagePicker.setOptions(
+          langPool.map(entry => ({
+            label: entry.target.label,
+            code: entry.target.code,
+            direction: entry.target.direction,
+            optionValue: entry.index,
+            target: entry.target,
+          })),
+          langPos,
+          chosen => {
+            const langRecord = { code: chosen.target.code, label: chosen.target.label };
+            switchToTarget(chosen.optionValue, { language: langRecord, target: langRecord }, languagePicker);
+          },
+        );
+      } else {
+        languagePicker.close(false);
       }
-    }, { signal });
-    languageMenu.addEventListener('pointerenter', event => {
-      if (event.pointerType !== 'touch') openLanguageMenu();
-    }, { signal });
-    languageMenu.addEventListener('pointerleave', event => {
-      if (event.pointerType !== 'touch') closeLanguageMenuSoon();
-    }, { signal });
-    languageMenu.addEventListener('focusin', () => {
-      if (suppressLanguageOpen) {
-        suppressLanguageOpen = false;
-        return;
+
+      showSide(visibleSide);
+      dialog.classList.toggle('td-compare--narrow', narrow.matches);
+
+      const rightTab = state.panes[1].tab;
+      rightTab.replaceChildren(paneLabel(descriptor));
+      rightTab.title = rightTab.textContent;
+
+      if (narrow.matches) {
+        state.panes[1].header.replaceChildren(paneLabel(descriptor));
+        const mobileChildren = [state.panes[0].tab, state.panes[1].tab];
+        if (hasLangMenu) mobileChildren.push(languagePicker.root);
+        if (hasVersionMenu) mobileChildren.push(versionPicker.root);
+        syncChildren(mobile, mobileChildren);
+      } else {
+        syncChildren(mobile, [state.panes[0].tab, state.panes[1].tab]);
+        const headerNodes = [];
+        if (hasLangMenu) {
+          headerNodes.push(languagePicker.root);
+        } else if (hasLangText) {
+          const langSpan = element('span', 'td-compare__heading-text', descriptor.label);
+          if (descriptor.code) langSpan.setAttribute('lang', descriptor.code);
+          if (descriptor.direction) langSpan.setAttribute('dir', descriptor.direction);
+          headerNodes.push(langSpan);
+        }
+        if (hasVersionText && hasLangText) {
+          const sep = element('span', 'td-compare__heading-sep', '·');
+          sep.setAttribute('aria-hidden', 'true');
+          headerNodes.push(sep);
+        }
+        if (hasVersionMenu) {
+          headerNodes.push(versionPicker.root);
+        } else if (hasVersionText) {
+          headerNodes.push(element('bdi', 'td-compare__heading-text', descriptor.version));
+        }
+        syncChildren(state.panes[1].header, headerNodes);
       }
-      if (pointerFocusedLanguageTrigger && document.activeElement === languageTrigger) return;
-      openLanguageMenu();
-    }, { signal });
-    languageMenu.addEventListener('focusout', event => {
-      if (!languageMenu.contains(event.relatedTarget)) closeLanguageMenuSoon();
-    }, { signal });
+
+      if (hasVersionMenu) versionPicker.restoreFocusSnapshot(versionSnap);
+      if (hasLangMenu) languagePicker.restoreFocusSnapshot(langSnap);
+    }
+
+    state.panes.forEach(pane => pane.tab.addEventListener('click', () => showSide(pane.index), { signal }));
+    narrow.addEventListener('change', () => { renderRightControls(); scheduleMeasure(); }, { signal });
+    window.addEventListener('resize', scheduleMeasure, { signal });
+    const mirrorHostAppearance = () => { state.panes.forEach(syncPaneAppearance); scheduleMeasure(); };
+    window.addEventListener('td-theme-change', mirrorHostAppearance, { signal });
+    window.addEventListener('td-preset-change', mirrorHostAppearance, { signal });
+
     dialog.addEventListener('pointerdown', event => {
-      if (!languageMenu.contains(event.target)) closeLanguageMenu();
+      if (!versionPicker.root.contains(event.target)) versionPicker.close(false);
+      if (!languagePicker.root.contains(event.target)) languagePicker.close(false);
       if (!syncNote.contains(event.target)) syncNote.classList.remove('td-is-open');
     }, { signal });
-    updateLanguageMenu(initialIndex);
+
     sync.addEventListener('click', () => {
       if (sync.disabled) return;
       state.syncWanted = !state.syncWanted;
@@ -761,7 +928,6 @@
       updateSyncState();
       scheduleFollow();
     }, { signal });
-    // A tap or click pins the note; hover and keyboard focus show it too.
     syncWarning.addEventListener('click', () => {
       syncNote.classList.remove('td-is-dismissed');
       syncNote.classList.toggle('td-is-open');
@@ -769,7 +935,8 @@
     syncWarning.addEventListener('blur', () => syncNote.classList.remove('td-is-open', 'td-is-dismissed'), { signal });
     syncNote.addEventListener('pointerleave', () => syncNote.classList.remove('td-is-dismissed'), { signal });
     dialog.addEventListener('keydown', event => {
-      // Escape first dismisses a visible note (WCAG 1.4.13); the next one closes.
+      // The open picker owns printable keys (including B and V) and Escape.
+      if (event.target.closest?.('.td-compare__menu.td-is-open')) return;
       if (event.key === 'Escape' && syncTipVisible()) {
         event.preventDefault();
         event.stopPropagation();
@@ -777,13 +944,15 @@
         syncNote.classList.add('td-is-dismissed');
         return;
       }
-      if (isToggleKey(event)) { event.preventDefault(); close(); return; }
+      const decision = shortcutDecision(event);
+      if (decision) { event.preventDefault(); handleShortcutDecision(decision); return; }
       if ((document.activeElement === title || document.activeElement === dialog) && forwardScroll(event)) event.preventDefault();
     }, { capture: true, signal });
     exit.addEventListener('click', () => close(), { signal });
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (languageMenu.classList.contains('td-is-open')) { closeLanguageMenu(true); return; }
+      if (versionPicker.isOpen()) { versionPicker.close(true); return; }
+      if (languagePicker.isOpen()) { languagePicker.close(true); return; }
       if (syncTipVisible()) {
         syncNote.classList.remove('td-is-open');
         syncNote.classList.add('td-is-dismissed');
@@ -798,7 +967,7 @@
     dialog.showModal();
     title.focus({ preventScroll: true });
     if (!resumeToken) history.pushState({ ...history.state, oinkCompareReader: state.token }, '', location.href);
-    updateLayout();
+    renderRightControls();
     load(state.panes[0], { ...config.current, parsed: currentURL }, initialMarks[0] || sourceMark);
     load(state.panes[1], targets[initialIndex], initialMarks[1] || sourceMark);
   }
@@ -811,7 +980,6 @@
     if (next && !active) queueMicrotask(() => open(next.config, next.trigger, next.options));
   });
   window.addEventListener('beforeprint', () => close(false));
-  // Record the session on the reader's own entry before a reload or bfcache stop.
   window.addEventListener('pagehide', () => { queuedOpen = null; active?.save(); close(false, true); });
   window.OinkSurfaceCoordinator?.register('document-compare', close);
   window.OinkCompare = { open, close, isOpen: () => Boolean(active) };

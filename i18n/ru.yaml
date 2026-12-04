@@ -80,6 +80,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Скрыть оглавление"
 ui_toc_show: "Показать оглавление"
+ui_role: "Пространство"
 ui_version: "Версия"
 ui_language_select: "Выберите язык"
 ui_language_switch: "Переключить язык"
@@ -124,6 +125,7 @@ ui_shortcut_group_navigation: "Навигация"
 ui_shortcut_group_actions: "Действия"
 ui_shortcut_group_view: "Вид"
 ui_shortcut_heading_move: "Предыдущий/следующий заголовок"
+ui_shortcut_role: "Сменить пространство"
 ui_shortcut_version: "Сменить версию"
 ui_shortcut_history: "История просмотров"
 ui_shortcut_home: "На главную"
@@ -280,6 +282,8 @@ ui_compare_sync_approximate: 'Некоторые заголовки на дву�
 ui_compare_sync_progress: 'Нет общих заголовков, подходящих для выравнивания страниц, поэтому синхронизация основана на общем прогрессе чтения документа.'
 ui_compare_sync_unavailable: 'Синхронизация недоступна: заголовки повторяются или расположены в неправильном порядке.'
 ui_shortcut_compare: "Открыть двойной вид"
+ui_shortcut_compare_versions: "Сравнить версии"
+ui_compare_version_select: "Выберите версию"
 ui_compare_error: "Не удалось загрузить эту страницу."
 ui_compare_loading: 'Загрузка…'
 ui_compare_retry: 'Повторить'

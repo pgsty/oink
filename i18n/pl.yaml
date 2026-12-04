@@ -80,6 +80,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Ukryj spis treści"
 ui_toc_show: "Pokaż spis treści"
+ui_role: "Przestrzeń"
 ui_version: "Wersja"
 ui_language_select: "Wybierz język"
 ui_language_switch: "Przełącz język"
@@ -124,6 +125,7 @@ ui_shortcut_group_navigation: "Nawigacja"
 ui_shortcut_group_actions: "Działania"
 ui_shortcut_group_view: "Widok"
 ui_shortcut_heading_move: "Poprzedni lub następny nagłówek"
+ui_shortcut_role: "Przełącz przestrzeń"
 ui_shortcut_version: "Przełącz wersję"
 ui_shortcut_history: "Historia przeglądania"
 ui_shortcut_home: "Przejdź do strony głównej"
@@ -280,6 +282,8 @@ ui_compare_sync_approximate: 'Niektóre nagłówki różnią się między strona
 ui_compare_sync_progress: 'Żaden wspólny nagłówek nie pozwala wyrównać stron, więc synchronizacja opiera się na ogólnym postępie czytania dokumentu.'
 ui_compare_sync_unavailable: 'Synchronizacja jest niedostępna, ponieważ nagłówki się powtarzają lub są w niewłaściwej kolejności.'
 ui_shortcut_compare: "Otwórz porównanie"
+ui_shortcut_compare_versions: "Porównaj wersje"
+ui_compare_version_select: "Wybierz wersję"
 ui_compare_error: "Nie udało się wczytać tej strony."
 ui_compare_loading: 'Wczytywanie…'
 ui_compare_retry: 'Spróbuj ponownie'

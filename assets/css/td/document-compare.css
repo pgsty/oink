@@ -131,7 +131,7 @@ html.td-compare-open {
   inline-size: 1.75rem;
   block-size: 1rem;
   border-radius: 1rem;
-  background: color-mix(in srgb, var(--bs-body-color) 24%, var(--bs-body-bg));
+  background: var(--bs-secondary-color);
   transition: background-color .15s ease;
 }
 
@@ -257,80 +257,136 @@ html.td-compare-open {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: .4rem;
   min-height: 3rem;
-  padding: .35rem 1rem;
+  position: relative;
+  z-index: 1;
+  padding-inline: 1rem;
   border-bottom: 1px solid var(--bs-border-color);
   background: var(--td-shell-card);
   font-size: .875rem;
 }
 
-.td-compare__language-menu {
-  max-width: 100%;
+.td-compare__heading-sep {
+  color: var(--bs-secondary-color);
 }
 
-/* The shared language-menu rule also opens on :focus-within. Keep that
-   behavior for keyboard entry, while allowing a selection to close the
-   list and return focus to its trigger. */
-.td-compare__language-menu:not(.td-is-open):focus-within > ul {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(-4px) scale(0.98);
+.td-compare__heading-text,
+.td-compare__value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.td-compare__language-menu > .td-language-selector__trigger {
-  max-width: 16rem;
-  border: 0;
+/* Each picker owns the full height down to the divider. Slow or diagonal
+   pointer travel into the list stays inside the same control. */
+.td-compare__menu {
+  align-self: stretch;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.td-compare__menu > .td-compare__menu-trigger {
+  align-self: stretch;
+  max-inline-size: 16rem;
+  min-inline-size: 34px;
+  gap: .45rem;
+  border: 1px solid transparent;
+  border-radius: var(--td-control-radius);
   background: transparent;
-  color: inherit;
+  color: var(--bs-body-color);
   font: inherit;
   cursor: pointer;
 }
 
-.td-compare__language-menu > .td-language-selector__trigger:hover, .td-compare__language-menu > .td-language-selector__trigger:focus-visible {
+.td-compare__menu-trigger::after {
+  content: '';
+  flex: none;
+  inline-size: .4rem;
+  block-size: .4rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.1rem) rotate(45deg);
+}
+
+.td-compare__menu-trigger[aria-expanded='true']::after {
+  transform: translateY(.1rem) rotate(225deg);
+}
+
+.td-compare__menu > .td-compare__menu-trigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  border-color: var(--bs-border-color);
+  background: var(--bs-body-bg);
+  color: var(--bs-link-color);
+}
+
+/* The open tab covers just its own share of the panel's top border. */
+.td-compare__menu.td-is-open > .td-compare__menu-trigger {
+  position: relative;
+  z-index: 2;
+  margin-block-end: -1px;
+  border-block-end-color: var(--bs-body-bg);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.td-compare__menu > .td-compare__menu-list {
+  z-index: 1;
+  inset-block-start: 100%;
+  inline-size: max-content;
+  min-inline-size: min(11rem, calc(100vi - 5rem));
+  max-inline-size: min(22rem, calc(100vi - 5rem));
+  max-block-size: min(26rem, calc(100dvh - 7.5rem));
+  background: var(--bs-body-bg);
+  border-radius: var(--td-experiment-radius, .65rem);
+  border-start-end-radius: 0;
+  box-shadow: var(--td-brand-shadow-md, var(--bs-box-shadow));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.td-compare__menu:not(.td-is-open) > ul,
+.td-compare__menu::after {
+  display: none;
+}
+
+.td-compare__menu .td-language-selector__item {
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 2.125rem;
+  padding-block: .42rem;
+  padding-inline: .65rem 2rem;
+  border: 0;
+  border-radius: var(--td-control-radius);
+  background: transparent;
+  color: var(--bs-body-color);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.td-compare__menu .td-language-selector__item:is(:hover, :focus-visible) {
   background: var(--bs-tertiary-bg);
 }
 
-.td-compare__language-menu > .td-language-selector__trigger > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.td-compare__language-menu > ul {
-  min-width: 10.5rem;
-  max-width: calc(100vw - 2rem);
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-/* Options are buttons: reset the button chrome, then restore the shared
-   language bar's selected and hover states that the reset would hide. */
-.td-compare__language-menu .td-language-selector__item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.td-compare__language-menu .td-language-selector__item.active {
-  background: var(--bs-primary-bg-subtle);
-  color: var(--bs-primary-text-emphasis);
+.td-compare__menu .td-language-selector__item[aria-selected='true'] {
+  background: var(--td-shell-primary-dim);
+  color: var(--bs-emphasis-color);
   font-weight: 600;
 }
 
-.td-compare__language-menu .td-language-selector__item:not(.active):hover, .td-compare__language-menu .td-language-selector__item:not(.active):focus-visible {
-  background: var(--bs-tertiary-bg);
-  color: var(--bs-body-color);
-}
-
-@media (forced-colors: active) {
-  .td-compare__language-menu .td-language-selector__item.active {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
+.td-compare__menu [aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: .8rem;
+  top: 50%;
+  inline-size: .35rem;
+  block-size: .65rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-60%) rotate(45deg);
 }
 
 .td-compare__body {
@@ -402,6 +458,11 @@ html.td-compare-open {
   outline-offset: 3px;
 }
 
+.td-compare .td-compare__menu-trigger:focus-visible,
+.td-compare .td-language-selector__item:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Narrow screens and high zoom keep the reading area dominant: one toolbar
    row (title truncates; Sync and Close stay at the end) and one switcher
    row that also hosts the target-language menu. The language tabs already
@@ -420,18 +481,44 @@ html.td-compare-open {
     white-space: nowrap;
   }
   .td-compare__sync {
+    min-inline-size: 0;
+  }
+  .td-compare__sync-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .td-compare__sync-control {
+    min-inline-size: 0;
+    max-inline-size: 65%;
+  }
+  .td-compare__sync-note {
+    position: static;
+    flex: none;
+  }
+  .td-compare__sync-tip {
+    inset-block-start: 100%;
+    inset-inline-end: .8rem;
+  }
+  .td-compare__sync-tip::before {
+    display: none;
+  }
   .td-compare__mobile {
+    position: relative;
+    z-index: 1;
+    min-block-size: 2.9rem;
     align-items: center;
     gap: .5rem;
-    padding: .4rem .8rem;
+    padding-inline: .8rem;
     border-bottom: 1px solid var(--bs-border-color);
   }
-  .td-compare__mobile > .td-compare__language-menu {
+  .td-compare__mobile > .td-compare__menu:first-of-type {
     margin-inline-start: auto;
   }
-  .td-compare__mobile .td-compare__language-trigger > span {
+  .td-compare__mobile .td-compare__menu-trigger::after {
+    display: none;
+  }
+  .td-compare__mobile .td-compare__value {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -472,19 +559,21 @@ html.td-compare-open {
     padding-block: .25rem;
   }
   .td-compare__mobile {
-    padding-block: .25rem;
+    min-block-size: 2.4rem;
   }
   .td-compare__tab {
     padding-block: .2rem;
   }
   .td-compare__pane-heading {
     min-height: 2.25rem;
-    padding-block: .1rem;
   }
 }
 
 /* Forced colors drop backgrounds; keep the selected pane visible by border. */
 @media (forced-colors: active) {
+  .td-compare .td-language-selector__item:focus-visible {
+    outline-color: Highlight;
+  }
   .td-compare__tab[aria-pressed='true'] {
     border: 2px solid Highlight;
   }

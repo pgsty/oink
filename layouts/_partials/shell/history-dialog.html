@@ -1,9 +1,19 @@
-{{- /* Browsing-history overlay opened by H or the Command Palette. It reuses
-       the palette surface classes, so every preset styles both alike;
-       history.js fills the list from this browser's localStorage, keyed by
-       the site's base path. The markup varies only by language. */ -}}
+{{- /* A prefixed unlisted role owns its actual directory. If the unlisted
+       role lives at the site root, its URL scope overlaps the listed roles:
+       start separate histories and leave any older, ambiguous list alone. */ -}}
+{{- $historyScope := (urls.Parse .Site.BaseURL).EscapedPath -}}
+{{- $group := "" -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
+{{- $default := index $roleIdx.byName $roleIdx.defaultRole -}}
+{{- $defaultInSubdir := .Site.Current.Conf.DefaultContentRoleInSubdir -}}
+{{- if and (not $roleDesc.listed) (or (not .Site.Role.IsDefault) $defaultInSubdir) -}}
+  {{- $historyScope = printf "%s/%s/" (strings.TrimSuffix "/" $historyScope) .Site.Role.Name -}}
+{{- else if and (not $default.listed) (not $defaultInSubdir) -}}
+  {{- $group = cond $roleDesc.listed "listed" "unlisted" -}}
+{{- end -}}
 <div id="td-shell-history" class="td-shell-search td-shell-history" hidden data-td-history
-     data-td-history-scope="{{ (urls.Parse .Site.BaseURL).EscapedPath }}"
+     data-td-history-scope="{{ $historyScope }}"{{ with $group }} data-td-history-group="{{ . }}"{{ end }}
      data-td-t-empty="{{ T "ui_history_empty" }}"
      data-td-t-no-results="{{ T "ui_search_empty" }}"
      data-td-t-results="{{ T "ui_search_results" }}"

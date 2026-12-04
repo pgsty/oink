@@ -1,8 +1,4 @@
-{{- $redirect := "" -}}
-{{- if and .IsHome (not .Site.Version.IsDefault) .Site.Params.version_home -}}
-  {{- $redirect = partial "content/version-home.html" . -}}
-{{- end -}}
-{{- with $redirect -}}{{ . }}{{- else -}}
+{{- with partial "content/home-redirect.html" . -}}{{ . }}{{- else -}}
 {{- .Page.Store.Set "tdOutputFormat" "html" -}}
 <!doctype html>
 <html{{ partial "shell/document-attrs.html" (dict "page" .) }}>

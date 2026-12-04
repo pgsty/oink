@@ -14,8 +14,8 @@
 {{- $site := . -}}
 {{- $parsedBase := urls.Parse $site.BaseURL -}}
 {{- $siteHost := $parsedBase.Host -}}
-{{- $basePath := strings.TrimSuffix "/" $parsedBase.Path -}}
-{{- $prefix := $site.LanguagePrefix -}}
+{{- $siteIndex := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $siteRoot := $siteIndex.root -}}
 {{- $scratch := newScratch -}}
 {{- range $source := where $site.Pages "Kind" "in" (slice "home" "section" "page") -}}
   {{- if or (ne $source.Site.Home $site.Home) (not $source.RelPermalink) (not (partial "content/renders-page.html" $source)) }}{{ continue }}{{ end -}}
@@ -40,11 +40,8 @@
     {{- if and $u.Host (ne $u.Host $siteHost) }}{{ continue }}{{ end -}}
     {{- $path := $u.Path -}}
     {{- if not $path }}{{ continue }}{{ end -}}
-    {{- if and $basePath (hasPrefix $path "/") (or (eq $path $basePath) (hasPrefix $path (printf "%s/" $basePath))) -}}
-      {{- $path = strings.TrimPrefix $basePath $path | default "/" -}}
-    {{- end -}}
-    {{- if and $prefix (or (eq $path $prefix) (hasPrefix $path (printf "%s/" $prefix))) -}}
-      {{- $path = strings.TrimPrefix $prefix $path | default "/" -}}
+    {{- if and $siteRoot (hasPrefix $path "/") (or (eq $path $siteRoot) (hasPrefix $path (printf "%s/" $siteRoot))) -}}
+      {{- $path = strings.TrimPrefix $siteRoot $path | default "/" -}}
     {{- end -}}
     {{- $lookup := strings.TrimSuffix "/" $path | default "/" -}}
     {{- /* GetPage errors on an ambiguous reference; an ambiguous or missing

@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Sakrij sadržaj"
 ui_toc_show: "Prikaži sadržaj"
+ui_role: "Prostor"
 ui_version: "Verzija"
 ui_language_select: "Izaberite jezik"
 ui_language_switch: "Promeni jezik"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Navigacija"
 ui_shortcut_group_actions: "Akcije"
 ui_shortcut_group_view: "Prikaz"
 ui_shortcut_heading_move: "Prethodni ili sledeći naslov"
+ui_shortcut_role: "Promeni prostor"
 ui_shortcut_version: "Promeni verziju"
 ui_shortcut_history: "Istorija pregledanja"
 ui_shortcut_home: "Idi na početnu"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Neki naslovi se razlikuju između dve stranice, pa
 ui_compare_sync_progress: 'Nema zajedničkog naslova pogodnog za poravnanje stranica, pa sinhronizacija prati ukupni napredak čitanja dokumenta.'
 ui_compare_sync_unavailable: 'Sinhronizacija nije dostupna jer se naslovi ponavljaju ili su pogrešno poređani.'
 ui_shortcut_compare: "Otvori poređenje"
+ui_shortcut_compare_versions: "Uporedi verzije"
+ui_compare_version_select: "Izaberite verziju"
 ui_compare_error: "Nije moguće učitati ovu stranicu."
 ui_compare_loading: 'Učitavanje…'
 ui_compare_retry: 'Pokušaj ponovo'

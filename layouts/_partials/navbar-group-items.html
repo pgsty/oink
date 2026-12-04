@@ -4,9 +4,11 @@
 {{- $mode := .mode -}}
 {{- $top := .top -}}
 {{- $depth := .depth -}}
-{{- range .items -}}
+{{- $items := partial "content/role-menus.html" (dict "site" $page.Site "items" .items "where" (printf "menus.main.%s" ($top.Identifier | default $top.Name))) -}}
+{{- range $items -}}
   {{- $entry := . -}}
-  {{- $hasChildren := $entry.HasChildren -}}
+  {{- $children := partial "content/role-menus.html" (dict "site" $page.Site "items" $entry.Children "where" (printf "menus.main.%s" ($entry.Identifier | default $entry.Name))) -}}
+  {{- $hasChildren := gt (len $children) 0 -}}
   {{- if $hasChildren -}}
     {{- warnf "navbar menu %q: only one interactive child level is supported; nested entry %q is rendered as a flat group heading" $top.Name $entry.Name -}}
     <div class="td-navbar-group" data-td-navbar-group data-td-navbar-depth="{{ $depth }}">
@@ -16,7 +18,7 @@
         {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "td-site-nav__menu-link td-site-nav__menu-group-title" "level" $depth "kind" "group" "region" "mobile") }}
       {{- end -}}
       <div class="td-navbar-group__items">
-      {{ partial "navbar-group-items.html" (dict "page" $page "items" $entry.Children "mode" $mode "top" $top "depth" (add $depth 1)) }}
+      {{ partial "navbar-group-items.html" (dict "page" $page "items" $children "mode" $mode "top" $top "depth" (add $depth 1)) }}
       </div>
     </div>
   {{- else -}}

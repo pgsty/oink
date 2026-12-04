@@ -13,7 +13,7 @@
     "where" (cond (isset $page.Params "backlinks") $page.Path "")) -}}
 {{- $sources := slice -}}
 {{- if $enabled -}}
-  {{- $backlinkIndex := partialCached "backlinks-index.html" $page.Site $page.Site.Language.Lang -}}
+  {{- $backlinkIndex := partialCached "backlinks-index.html" $page.Site $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
   {{- range sort (index $backlinkIndex $page.Path | default (slice)) "Path" -}}
     {{- $sources = $sources | append . -}}
   {{- end -}}

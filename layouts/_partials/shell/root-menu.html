@@ -16,7 +16,7 @@
   </a>
 </div>
   {{- else if gt (len $entries) 1 -}}
-    {{- if or (not $current) $current.IsHome }}{{ $current = index $entries 0 }}{{ end -}}
+    {{- if or (not $current) (and $current.IsHome (not (in $entries $current))) }}{{ $current = index $entries 0 }}{{ end -}}
 <div class="td-shell-root">
   <button type="button" class="td-shell-root__trigger" data-td-shell-root-toggle
     aria-haspopup="true" aria-expanded="false" aria-label="{{ $current.LinkTitle }} · {{ T "ui_root_menu_label" }}">
@@ -36,7 +36,7 @@
     {{- /* Cached per section and language: this menu names the same few roots
          on every page of the site, and a root's color does not change between
          them. The logical path carries no language, so the variant needs both. */ -}}
-    {{- $pair := partialCached "_funcs/theme-color-pair.html" . .Language.Lang .Path -}}
+    {{- $pair := partialCached "_funcs/theme-color-pair.html" . .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
     {{- if $pair.light -}}
       {{- $tint = printf "--td-section-light:#%02x%02x%02x;--td-section-dark:#%02x%02x%02x"
           $pair.light.r $pair.light.g $pair.light.b

@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Ocultar tabla de contenidos"
 ui_toc_show: "Mostrar tabla de contenidos"
+ui_role: "Espacio"
 ui_version: "Versión"
 ui_language_select: "Elegir idioma"
 ui_language_switch: "Cambiar idioma"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Navegación"
 ui_shortcut_group_actions: "Acciones"
 ui_shortcut_group_view: "Vista"
 ui_shortcut_heading_move: "Encabezado anterior o siguiente"
+ui_shortcut_role: "Cambiar espacio"
 ui_shortcut_version: "Cambiar versión"
 ui_shortcut_history: "Historial de navegación"
 ui_shortcut_home: "Ir a la página de inicio"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Algunos encabezados difieren entre las dos página
 ui_compare_sync_progress: 'Ningún encabezado común permite alinear estas páginas, así que la sincronización sigue el progreso de lectura de todo el documento.'
 ui_compare_sync_unavailable: 'La sincronización no está disponible porque los encabezados están duplicados o fuera de orden.'
 ui_shortcut_compare: 'Abrir vista doble'
+ui_shortcut_compare_versions: "Comparar versiones"
+ui_compare_version_select: "Elegir versión"
 ui_compare_error: "No se pudo cargar esta página."
 ui_compare_loading: 'Cargando…'
 ui_compare_retry: 'Reintentar'

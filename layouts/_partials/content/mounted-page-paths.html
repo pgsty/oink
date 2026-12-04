@@ -1,0 +1,16 @@
+{{- /* Site.Pages omits list:never pages. Cache the logical paths from Hugo's
+       mounted content tree across role, version and language lookups.
+       GetPage in the calling site still owns draft, mount and cascade policy. */ -}}
+{{- $fs := .fs -}}
+{{- $dir := $fs.Open .dir -}}
+{{- $entries := $dir.ReadDir -1 -}}
+{{- $closed := $dir.Close -}}
+{{- $paths := slice -}}
+{{- range $entries -}}
+  {{- if .IsDir -}}
+    {{- $paths = $paths | append (partialCached "content/mounted-page-paths.html" (dict "fs" $fs "dir" (path.Join $.dir .Name)) (path.Join $.dir .Name)) -}}
+  {{- else -}}
+    {{- with site.Current.Conf.PathParser.Parse "content" (path.Join "/" $.dir .Name) }}{{ if .IsContent }}{{ $paths = $paths | append .Base }}{{ end }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (uniq $paths) -}}

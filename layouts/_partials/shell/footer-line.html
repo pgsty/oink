@@ -29,19 +29,21 @@
   <div class="td-shell-footline__center">{{ $p.RenderString (dict "display" "inline") . }}</div>
   {{- end }}
   <div class="td-shell-footline__right">
-    {{- /* Persistent utility dock for every rendered footer style. The four
-         controls keep the same order and open upward from the bottom bar. */ -}}
-    {{- if partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
-    <div class="td-shell-footline__version">
-      {{ partial "navbar-version-selector.html" (dict "page" . "dropup" true "iconOnly" true) }}
-    </div>
-    {{- end }}
+    {{- /* Persistent utility dock for every rendered footer style. Controls
+         keep the same order (role, language, version, theme, help) and open
+         upward from the bottom bar. */ -}}
+    {{ partial "navbar-role-selector.html" (dict "page" . "mode" "footer") }}
     {{ partial "language-selector.html" (dict "page" . "class" "td-shell-footline__language" "icon" "shell") }}
-    {{- if le (len (partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang)) 1 }}
+    {{- if le (len (partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang)) 1 }}
       {{- with (partial "landing/alt-site.html" .) }}
     <a class="td-shell-iconbtn td-shell-footline__language" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
       title="{{ .label }}" aria-label="{{ .label }}">{{ partialCached "shell/icon.html" "languages" "footer-alt-language" }}</a>
       {{- end }}
+    {{- end }}
+    {{- if partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+    <div class="td-shell-footline__version">
+      {{ partial "navbar-version-selector.html" (dict "page" . "dropup" true "iconOnly" true) }}
+    </div>
     {{- end }}
     {{ partial "shell/appearance-menu.html" (dict "page" . "context" "footer" "class" "td-shell-footline__theme td-appearance--up" "trigger" "td-shell-iconbtn") }}
     {{ partial "shell/keyboard-help.html" . }}

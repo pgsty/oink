@@ -1,0 +1,21 @@
+{{- /* Redirect an empty site's HTML home to its role's entry in the same
+       language, else to the role's primary entry (or the default role's entry
+       when the whole role is empty). */ -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
+{{- $target := false -}}
+{{- $title := .Site.Title -}}
+{{- if and $roleDesc (not $roleDesc.empty) -}}
+  {{- $target = or (index $roleDesc.entryByLanguage .Language.Lang) $roleDesc.entry -}}
+  {{- $title = $roleDesc.label | default $title -}}
+{{- end -}}
+{{- if not $target -}}
+  {{- with index $roleIdx.byName $roleIdx.defaultRole -}}
+    {{- $target = or (index .entryByLanguage $.Language.Lang) .entry -}}
+    {{- $title = .label | default $title -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $target (ne $target.Permalink .Permalink) -}}
+{{- $href := partial "content/target-href.html" (dict "from" .Site.BaseURL "target" $target) -}}
+{{ partial "content/redirect-document.html" (dict "page" . "target" $target "href" $href "title" $title "noindex" true) }}
+{{- end -}}

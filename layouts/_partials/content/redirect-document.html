@@ -1,0 +1,13 @@
+<!doctype html>
+<html{{ partial "shell/document-attrs.html" (dict "page" .page "theme_init" false) }}>
+<head>
+  <meta charset="utf-8">
+  <title>{{ .title }}</title>
+  {{- if .noindex }}
+  <meta name="robots" content="noindex, nofollow">
+  {{- end }}
+  <link rel="canonical" href="{{ .target.Permalink }}">
+  <meta http-equiv="refresh" content="0; url={{ .href }}">
+</head>
+<body><main><a href="{{ .href }}">{{ .title }}</a></main></body>
+</html>

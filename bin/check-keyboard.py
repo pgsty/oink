@@ -22,21 +22,21 @@ from test_site import ROOT
 KEYMAP = [
     # Navigation
     "'w'", "'s'", "'a'", "'d'", "' '", "'q'", "'e'", "'k'", "'j'",
-    "'x'", "'r'", "'v'", "'h'", "'g'",
+    "'x'", "'c'", "'r'", "'h'", "'g'",
     # Actions
-    "'f'", "'c'", "'u'", "'n'", "'i'", "'o'", "'p'", "'['", "']'",
+    "'f'", "'u'", "'n'", "'i'", "'o'", "'p'", "'['", "']'",
     # View
-    "'b'", "'z'", "'m'", "'t'", "'y'", "'l'", "';'", "','", "'<'", "'.'", "'>'",
+    "'b'", "'v'", "'z'", "'m'", "'t'", "'y'", "'l'", "';'", "','", "'<'", "'.'", "'>'",
     "'-'", "'='", "'+'", "\"'\"",
     # Tree and dialog control
     "'Escape'", "'ArrowUp'", "'ArrowDown'",
 ]
 SHEET_ROWS = [
     "tree-move", "tree-toggle", "tree-open", "page-move", "heading-move",
-    "language", "route", "version", "history", "home",
+    "language", "role", "route", "history", "home",
     "search", "commands", "edit", "new-page", "issue",
     "expand-all", "print", "chatgpt", "claude",
-    "duo", "zen", "markdown", "style", "theme",
+    "duo", "duo-version", "zen", "markdown", "style", "theme",
     "layout", "gallery", "image-size", "page-width", "help",
 ]
 
@@ -149,7 +149,7 @@ def check_sources() -> None:
         f"the shortcut sheet is no longer in contract order: {sheet_rows}",
     )
     for action in ("edit_page", "create_child_page", "create_issue", "print", "open_chatgpt",
-                   "open_claude", "view_markdown", "switch_version"):
+                   "open_claude", "view_markdown", "switch_role", "compare_translations", "compare_versions"):
         require(f"'{action}'" in source, f"keyboard-nav no longer reaches the {action} action")
     require(
         "td-shell-article-w" in source and "WIDTH_STEP = 100" in source
@@ -376,8 +376,8 @@ def main() -> int:
             require('data-td-shortcut-preference="/"' in html,
                     "a footerless page must still let the reader turn single-key shortcuts back on")
             require(
-                html.count('class="td-shell-keyboard-help__row" data-td-shortcut=') == 29,
-                "the shortcut help template no longer carries twenty-nine rows",
+                html.count('class="td-shell-keyboard-help__row" data-td-shortcut=') == 30,
+                "the shortcut help template no longer carries thirty rows",
             )
             require(
                 'id="td-shell-history"' in html and "data-td-history-scope=" in html,

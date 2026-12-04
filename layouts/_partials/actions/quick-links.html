@@ -4,7 +4,7 @@
 {{- $config := partialCached "shell/config.html" $p $p.Site.Language.Lang -}}
 {{- $baseURL := urls.Parse $p.Site.BaseURL -}}
 {{- $links := slice -}}
-{{- range $p.Site.Menus.main -}}
+{{- range partialCached "content/role-menus.html" $p.Site $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
   {{- $key := .Identifier -}}
   {{- with .Page }}{{ if not $key }}{{ $key = .Section }}{{ end }}{{ end -}}
   {{- if in $config.quickLinks $key -}}

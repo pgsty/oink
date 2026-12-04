@@ -1,6 +1,14 @@
-{{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
-{{- $runtime := slice (resources.Get "js/compare-scroll.js") (resources.Get "js/document-compare.js") | resources.Concat "js/chunks/document-compare.js" -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
+{{- $hasTranslation := gt (len (where $targets "version" .Site.Version.Name)) 0 -}}
+{{- $hasVersion := gt (len (where $targets "version" "ne" .Site.Version.Name)) 0 -}}
+{{- $runtime := slice
+  (resources.Get "js/compare-targets.js")
+  (resources.Get "js/compare-scroll.js")
+  (resources.Get "js/document-compare.js")
+  | resources.Concat "js/chunks/document-compare.js" -}}
 {{- if hugo.IsProduction }}{{ $runtime = $runtime | minify | fingerprint }}{{ end -}}
 {{- $labels := dict
   "title" (T "ui_compare_view") "sync" (T "ui_compare_sync")
@@ -10,13 +18,29 @@
   "loading" (T "ui_compare_loading") "retry" (T "ui_compare_retry")
   "close" (T "ui_search_close") "open" (T "ui_search_open")
   "language" (T "ui_language_select")
+  "version" (T "ui_compare_version_select")
 -}}
 {{- /* The reader closes on the key that opened it only where the page shortcut exists. */ -}}
 {{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
+{{- $primaryKey := cond $keyboardNav (cond $hasTranslation "B" "V") "" -}}
+{{- $shortcuts := dict
+  "translation" (cond (and $keyboardNav $hasTranslation) "B" "")
+  "version" (cond (and $keyboardNav $hasVersion) "V" "")
+-}}
 <script type="application/json" id="td-compare-config">{{ dict
   "src" $runtime.RelPermalink "integrity" ($runtime.Data.Integrity | default "")
-  "current" (dict "url" .RelPermalink "label" (.Language.Label | default .Language.Lang))
-  "shortcut" (cond $keyboardNav "B" "")
+  "current" (dict
+    "url" .RelPermalink
+    "code" (.Language.Locale | default .Language.Lang | replaceRE "_" "-")
+    "direction" (.Language.Direction | default "ltr")
+    "label" (.Language.Label | default .Language.Lang)
+    "version" .Site.Version.Name
+    "latest" (eq .Site.Version.Name $roleDesc.defaultVersion)
+    "versions" $roleDesc.versions
+  )
+  "shortcut" $primaryKey
+  "shortcuts" $shortcuts
+  "axes" (dict "translation" $hasTranslation "version" $hasVersion)
   "targets" $targets "labels" $labels | jsonify | safeJS }}</script>
 {{- partialCached "script-resource.html" (dict "target" "js/chunks/compare-entry.js" "members" (slice (resources.Get "js/compare-entry.js"))) .Site.BaseURL "js/chunks/compare-entry.js" -}}
 {{- end -}}

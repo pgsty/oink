@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "विषय-सूची छिपाएँ"
 ui_toc_show: "विषय-सूची दिखाएँ"
+ui_role: "स्थान"
 ui_version: "संस्करण"
 ui_language_select: "भाषा चुनें"
 ui_language_switch: "भाषा बदलें"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "नेविगेशन"
 ui_shortcut_group_actions: "क्रियाएँ"
 ui_shortcut_group_view: "दृश्य"
 ui_shortcut_heading_move: "पिछला या अगला शीर्षक"
+ui_shortcut_role: "स्थान बदलें"
 ui_shortcut_version: "संस्करण बदलें"
 ui_shortcut_history: "ब्राउज़िंग इतिहास"
 ui_shortcut_home: "होम पृष्ठ पर जाएँ"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'दोनों पृष्ठों के क�
 ui_compare_sync_progress: 'पृष्ठों को संरेखित करने के लिए कोई उपयुक्त साझा शीर्षक नहीं है, इसलिए सिंक पूरे दस्तावेज़ की पठन प्रगति के अनुसार होता है।'
 ui_compare_sync_unavailable: 'शीर्षक दोहराए गए हैं या गलत क्रम में हैं, इसलिए सिंक उपलब्ध नहीं है।'
 ui_shortcut_compare: 'दोहरा दृश्य खोलें'
+ui_shortcut_compare_versions: "संस्करणों की तुलना करें"
+ui_compare_version_select: "संस्करण चुनें"
 ui_compare_error: "यह पृष्ठ लोड नहीं हो सका।"
 ui_compare_loading: 'लोड हो रहा है…'
 ui_compare_retry: 'फिर से कोशिश करें'

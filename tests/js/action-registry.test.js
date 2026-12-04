@@ -10,6 +10,7 @@ const registryModule = require(
 
 const builtinIds = [
   'compare_translations',
+  'compare_versions',
   'copy_markdown',
   'copy_link',
   'open_chatgpt',
@@ -22,6 +23,7 @@ const builtinIds = [
   'create_project_issue',
   'print_section',
   'print',
+  'switch_role',
   'switch_preset',
   'switch_theme',
   'switch_language',
@@ -157,6 +159,10 @@ function harness({ actions, commands = [], fetchImpl, clipboard = true, fallback
     kind: 'choice',
     options: [{ id: 'zh', title: '中文', url: '/zh/', available: true }],
   });
+  replace('switch_role', {
+    kind: 'choice',
+    options: [{ id: 'spec', title: 'Specs', url: '/spec/zh/', available: true }],
+  });
   replace('switch_version', {
     kind: 'choice',
     options: [{ id: 'v2', title: 'Version 2', url: 'https://v2.example.com/', available: true }],
@@ -169,6 +175,7 @@ function harness({ actions, commands = [], fetchImpl, clipboard = true, fallback
       target: 'blank',
     },
     { id: 'print_now', kind: 'builtin', action: 'print' },
+    { id: 'role_now', kind: 'builtin', action: 'switch_role' },
     { id: 'theme_now', kind: 'builtin', action: 'switch_theme' },
     { id: 'language_now', kind: 'builtin', action: 'switch_language' },
     { id: 'version_now', kind: 'builtin', action: 'switch_version' },
@@ -213,6 +220,7 @@ function harness({ actions, commands = [], fetchImpl, clipboard = true, fallback
   assert.deepEqual(registry.commands().map((command) => command.id), [
     'status',
     'print_now',
+    'role_now',
     'theme_now',
     'language_now',
     'version_now',
@@ -268,6 +276,7 @@ function harness({ actions, commands = [], fetchImpl, clipboard = true, fallback
   await registry.runCommand('status');
   assert.equal(events.opened[3].url, 'https://status.example.com/');
   for (const [command, action] of [
+    ['role_now', 'switch_role'],
     ['theme_now', 'switch_theme'],
     ['language_now', 'switch_language'],
     ['version_now', 'switch_version'],

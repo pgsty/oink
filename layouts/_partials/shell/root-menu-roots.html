@@ -4,6 +4,9 @@
 {{- $entries := slice -}}
 {{- $seen := newScratch -}}
 
+{{- if and (eq $site.Home.Type "docs") (ne $site.Home.Params.sidebar_root_menu false) (partial "content/published-html.html" $site.Home) -}}
+  {{- $entries = $entries | append $site.Home -}}
+{{- end -}}
 {{- range where $site.Home.Sections.ByWeight "Site.Home" $site.Home -}}
   {{- if and .RelPermalink (not .Params.sidebar_divider) (ne .Params.sidebar_root_menu false) -}}
     {{- $key := .RelPermalink -}}

@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Mündəricatı gizlət"
 ui_toc_show: "Mündəricatı göstər"
+ui_role: "Məkan"
 ui_version: "Versiya"
 ui_language_select: "Dil seç"
 ui_language_switch: "Dili dəyiş"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Naviqasiya"
 ui_shortcut_group_actions: "Əməliyyatlar"
 ui_shortcut_group_view: "Görünüş"
 ui_shortcut_heading_move: "Əvvəlki və ya növbəti başlıq"
+ui_shortcut_role: "Məkanı dəyiş"
 ui_shortcut_version: "Versiyanı dəyiş"
 ui_shortcut_history: "Baxış tarixçəsi"
 ui_shortcut_home: "Əsas səhifəyə keç"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Bəzi başlıqlar iki səhifə arasında fərqlən
 ui_compare_sync_progress: 'Səhifələri uyğunlaşdıra biləcək ortaq başlıq yoxdur, ona görə də sinxronlaşdırma bütün sənəd üzrə oxuma irəliləyişini izləyir.'
 ui_compare_sync_unavailable: 'Başlıqlar təkrarlandığı və ya ardıcıllığı pozulduğu üçün sinxronlaşdırma əlçatan deyil.'
 ui_shortcut_compare: 'İkili görünüşü aç'
+ui_shortcut_compare_versions: "Versiyaları müqayisə et"
+ui_compare_version_select: "Versiya seç"
 ui_compare_error: "Bu səhifəni yükləmək mümkün olmadı."
 ui_compare_loading: 'Yüklənir…'
 ui_compare_retry: 'Yenidən cəhd et'

@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: Hide table of contents
 ui_toc_show: Show table of contents
+ui_role: "Space"
 ui_version: Version
 ui_language_select: Choose language
 ui_language_switch: Switch language
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: Navigation
 ui_shortcut_group_actions: Actions
 ui_shortcut_group_view: View
 ui_shortcut_heading_move: Previous or next heading
+ui_shortcut_role: "Switch space"
 ui_shortcut_version: Switch version
 ui_shortcut_history: Browsing history
 ui_shortcut_home: Go to home page
@@ -294,6 +296,8 @@ ui_compare_sync_approximate: 'Some headings differ between the two pages, so pos
 ui_compare_sync_progress: 'No usable shared heading can align these pages, so sync follows overall reading progress.'
 ui_compare_sync_unavailable: 'Sync is unavailable because the headings are duplicated or out of order.'
 ui_shortcut_compare: 'Open duo view'
+ui_shortcut_compare_versions: "Compare versions"
+ui_compare_version_select: "Choose version"
 ui_compare_error: "Could not load this page."
 ui_compare_loading: 'Loading…'
 ui_compare_retry: 'Retry'

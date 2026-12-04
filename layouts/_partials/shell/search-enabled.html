@@ -34,7 +34,9 @@
   {{- warnidf (printf "validate:bool:params.offline_search:%v" $offlineSearch) "params.offline_search must be a boolean; using false" -}}
   {{- $offlineSearch = false -}}
 {{- end -}}
+{{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- return and
+      (not $emptySite)
       $offlineSearch
       (or (not hugo.IsServer) $serveSearch)
       $surface

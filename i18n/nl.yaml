@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Inhoudsopgave verbergen"
 ui_toc_show: "Inhoudsopgave tonen"
+ui_role: "Ruimte"
 ui_version: "Versie"
 ui_language_select: "Taal kiezen"
 ui_language_switch: "Taal wijzigen"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Navigatie"
 ui_shortcut_group_actions: "Acties"
 ui_shortcut_group_view: "Weergave"
 ui_shortcut_heading_move: "Vorige of volgende kop"
+ui_shortcut_role: "Ruimte wijzigen"
 ui_shortcut_version: "Versie wijzigen"
 ui_shortcut_history: "Browsegeschiedenis"
 ui_shortcut_home: "Naar de startpagina"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: "Sommige koppen verschillen tussen beide pagina's; 
 ui_compare_sync_progress: "Geen enkele gedeelde kop kan deze pagina's uitlijnen; synchronisatie volgt de leesvoortgang in het hele document."
 ui_compare_sync_unavailable: 'Synchronisatie is niet beschikbaar omdat koppen dubbel voorkomen of in de verkeerde volgorde staan.'
 ui_shortcut_compare: 'Duoweergave openen'
+ui_shortcut_compare_versions: "Versies vergelijken"
+ui_compare_version_select: "Versie kiezen"
 ui_compare_error: "Deze pagina kon niet worden geladen."
 ui_compare_loading: 'Laden…'
 ui_compare_retry: 'Opnieuw proberen'

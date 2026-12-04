@@ -2,38 +2,29 @@
        isolated even when two sites share a language and version. `all` keeps
        Hugo's order of sites. Only a published-address lookup needs the
        separate table of page outputs and aliases. */ -}}
-{{- $all := where hugo.Sites "Role.Name" .Role.Name -}}
-{{- $sites := dict -}}
-{{- $languages := dict -}}
-{{- $versions := dict -}}
-{{- $default := "" -}}
-{{- range $all -}}
-  {{- $sites = merge $sites (dict (printf "%s|%s" .Version.Name .Language.Lang) .) -}}
-  {{- $languages = merge $languages (dict .Language.Lang true) -}}
-  {{- $versions = merge $versions (dict .Version.Name true) -}}
-  {{- if .Version.IsDefault }}{{ $default = .Version.Name }}{{ end -}}
-{{- end -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+{{- $desc := index $roles.byName .Role.Name -}}
+{{- $members := newScratch -}}
+{{- range $desc.versions }}{{ $members.SetInMap "versions" . true }}{{ end -}}
+{{- range $desc.languages }}{{ $members.SetInMap "languages" . true }}{{ end -}}
 {{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
 {{- $base := urls.Parse .BaseURL -}}
 {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
-{{- $dimensions := strings.TrimPrefix $basePath $root -}}
-{{- $role := print "/" .Role.Name -}}
-{{- if not (hasPrefix (print $dimensions "/") (print $role "/")) }}{{ $role = "" }}{{ end -}}
-{{- /* A single build has a Hugo version name even when it publishes at
-       the root. Only claim that prefix if it is a publication directory. */ -}}
-{{- $editionDir := strings.TrimSuffix .LanguagePrefix (strings.TrimPrefix $role $dimensions) -}}
-{{- $versionPrefix := or (gt (len $versions) 1) (eq $editionDir (print "/" .Version.Name)) -}}
+{{- $role := "" -}}
+{{- if or (not .Role.IsDefault) .Current.Conf.DefaultContentRoleInSubdir }}{{ $role = print "/" .Role.Name }}{{ end -}}
+{{- $versionPrefix := or (gt (len $desc.versions) 1) (not .Version.IsDefault) .Current.Conf.DefaultContentVersionInSubdir -}}
 {{- /* Separately built manuals can share this host. Their configured URL
        owns its directory even though this build cannot look up its pages. */ -}}
 {{- $archives := slice -}}
 {{- with .Params.versions -}}
-  {{- $configured := partialCached "content/archive-directories.html" $ $ -}}
+  {{- $configured := partialCached "content/archive-directories.html" $ $.BaseURL $.Language.Lang $.Version.Name $.Role.Name -}}
   {{- range $configured.entries -}}
-    {{- if or (eq .dir $root) (and (eq (len $versions) 1) $.Params.version (eq .version $.Params.version)) }}{{ continue }}{{ end -}}
+    {{- if or (eq .dir $root) (and (eq (len $desc.versions) 1) $.Params.version (eq .version $.Params.version)) }}{{ continue }}{{ end -}}
     {{- $archives = $archives | append .literal -}}
   {{- end -}}
 {{- end -}}
 {{- $archivePattern := "" -}}
 {{- with $archives }}{{ $archivePattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
-{{- return (dict "all" $all "sites" $sites "languages" $languages "versions" $versions "default" $default
+{{- return (dict "all" $desc.sites "sites" $desc.siteMap "languages" ($members.Get "languages" | default dict) "versions" ($members.Get "versions" | default dict) "default" $desc.defaultVersion
+  "roles" $roles
   "basePath" $basePath "archivePattern" $archivePattern "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

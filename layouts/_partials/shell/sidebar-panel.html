@@ -50,6 +50,15 @@
     {{ partial "shell/root-menu.html" . }}
   </div>
   <div class="td-shell-sidebar__viewport" data-td-shell-sidebar-scroll>
+    {{- with partial "navbar-role-selector.html" (dict "page" . "mode" "drawer") }}
+    <div class="td-shell-sidebar__spaces d-md-none">
+      {{ . }}
+      {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
+      {{- with partialCached "content/version-targets.html" $ $.Site.BaseURL $.Site.Version.Name $.Site.Role.Name $.RelPermalink }}
+        {{ partial "navbar-version-selector.html" (dict "page" $) }}
+      {{- end }}
+    </div>
+    {{- end }}
     {{ partial "shell/sidebar.html" . }}
     {{/* Below xl the TOC rail is hidden; docs-shell.js parks its contents here
          so the table of contents and the taxonomies stay reachable from the drawer. Empty until then. */ -}}

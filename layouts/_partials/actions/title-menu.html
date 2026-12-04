@@ -11,7 +11,7 @@
 {{ if $p.File -}}
 {{ if not (in (slice "term" "taxonomy") $p.Kind) -}}
 {{ $outputFormat := lower ($p.Store.Get "tdOutputFormat" | default "html") -}}
-{{ $actionContext := partialCached "actions/context.html" $p $p.Site.BaseURL $p.Site.Language.Lang (partial "compare/page-key.html" $p) $outputFormat -}}
+{{ $actionContext := partialCached "actions/context.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) $outputFormat -}}
 {{ partial "compare/entry.html" $p -}}
 {{ if $actionContext.pagePlacement -}}
 {{ $assistantLinks := $actionContext.assistantLinks -}}
@@ -19,6 +19,7 @@
 {{ $markdownURL := $actionURLs.markdown -}}
 {{ $byID := $actionContext.byId -}}
 {{ $customLinks := slice -}}
+{{ $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
 {{ with $p.Site.Params.ui.page_context_menu -}}
   {{ if reflect.IsMap . -}}
     {{ $rawLinks := .links -}}
@@ -43,6 +44,10 @@
       {{ if ne (printf "%T" .url) "string" -}}
         {{ warnf "params.ui.page_context_menu.links entry %q needs a string url; skipping it" $name -}}
         {{ continue -}}
+      {{ end -}}
+      {{ if isset . "roles" -}}
+        {{ $roleCheck := partial "content/role-allows.html" (dict "entry" . "defined" $roleIdx.order "current" $p.Site.Role.Name "where" (printf "params.ui.page_context_menu.links entry %q" $name)) -}}
+        {{ if not $roleCheck.allowed }}{{ continue }}{{ end -}}
       {{ end -}}
       {{ $url := partial "url-template.html" (dict "template" .url "values" (dict
         "url" $p.Permalink "title" $p.Title "markdown_url" $markdownURL)) -}}

@@ -1,0 +1,136 @@
+{{- /* Project-wide role shape table, localized for the caller's language.
+       Additional roles derive their available sites from published content.
+       The default role also supports homes built entirely from Landing data. */ -}}
+{{- $callerSite := . -}}
+{{- $defined := slice -}}
+{{- $allVersions := slice -}}
+{{- $allLanguages := slice -}}
+{{- $defaultRole := "" -}}
+{{- $defaultLangSite := $callerSite -}}
+{{- range hugo.Sites -}}
+  {{- if not (in $defined .Role.Name) }}{{ $defined = $defined | append .Role.Name }}{{ end -}}
+  {{- if not (in $allVersions .Version.Name) }}{{ $allVersions = $allVersions | append .Version.Name }}{{ end -}}
+  {{- if not (in $allLanguages .Language.Lang) }}{{ $allLanguages = $allLanguages | append .Language.Lang }}{{ end -}}
+  {{- if and (not $defaultRole) .Role.IsDefault }}{{ $defaultRole = .Role.Name }}{{ end -}}
+  {{- if and (not $defaultLangSite.Language.IsDefault) .Language.IsDefault }}{{ $defaultLangSite = . }}{{ end -}}
+{{- end -}}
+{{- if and (not $defaultRole) (gt (len $defined) 0) }}{{ $defaultRole = index $defined 0 }}{{ end -}}
+{{- $cfg := partialCached "content/role-config.html" (dict "site" $callerSite "defined" $defined) $callerSite.BaseURL $callerSite.Language.Lang -}}
+
+{{- $byName := dict -}}
+{{- $list := slice -}}
+{{- range $roleName := $defined -}}
+  {{- $roleSites := where hugo.Sites "Role.Name" $roleName -}}
+  {{- $firstSite := index $roleSites 0 -}}
+  {{- $isDefault := $firstSite.Role.IsDefault -}}
+  {{- $nonEmpty := slice -}}
+  {{- $siteMap := dict -}}
+  {{- $versions := slice -}}
+  {{- $languages := slice -}}
+  {{- $globalDefaultVer := "" -}}
+  {{- $globalDefaultLang := "" -}}
+  {{- range $s := $roleSites -}}
+    {{- if or (not $isDefault) $s.Current.Conf.DefaultContentRoleInSubdir -}}
+      {{- partialCached "content/role-output-audit.html" $s $s.Language.Lang $s.Version.Name $s.Role.Name -}}
+    {{- end -}}
+    {{- if $s.Version.IsDefault }}{{ $globalDefaultVer = $s.Version.Name }}{{ end -}}
+    {{- if $s.Language.IsDefault }}{{ $globalDefaultLang = $s.Language.Lang }}{{ end -}}
+    {{- if not (partialCached "content/site-empty.html" $s $s.Language.Lang $s.Version.Name $s.Role.Name) -}}
+      {{- $nonEmpty = $nonEmpty | append $s -}}
+      {{- $siteMap = merge $siteMap (dict (printf "%s|%s" $s.Version.Name $s.Language.Lang) $s) -}}
+      {{- if not (in $versions $s.Version.Name) }}{{ $versions = $versions | append $s.Version.Name }}{{ end -}}
+      {{- if not (in $languages $s.Language.Lang) }}{{ $languages = $languages | append $s.Language.Lang }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $versions = intersect $allVersions $versions -}}
+  {{- $languages = intersect $allLanguages $languages -}}
+  {{- if and (eq (len $nonEmpty) 0) (gt (len $defined) 1) -}}
+    {{- warnidf (printf "role-empty:%s" $roleName) "role %q has no published content; omitting it from role navigation" $roleName -}}
+  {{- end -}}
+  {{- $defaultVersion := $globalDefaultVer -}}
+  {{- if and (gt (len $versions) 0) (not (in $versions $defaultVersion)) -}}
+    {{- $defaultVersion = index $versions 0 -}}
+  {{- end -}}
+  {{- $defaultLanguage := $globalDefaultLang -}}
+  {{- if and (gt (len $languages) 0) (not (in $languages $defaultLanguage)) -}}
+    {{- $defaultLanguage = index $languages 0 -}}
+  {{- end -}}
+  {{- $entryByLanguage := dict -}}
+  {{- range $lang := $languages -}}
+    {{- $found := false -}}
+    {{- with index $siteMap (printf "%s|%s" $defaultVersion $lang) -}}
+      {{- $found = partial "content/published-html.html" .Home -}}
+    {{- end -}}
+    {{- if not $found -}}
+      {{- range where $nonEmpty "Language.Lang" $lang -}}
+        {{- with partial "content/published-html.html" .Home -}}
+          {{- $found = . -}}
+          {{- break -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $found -}}
+      {{- $entryByLanguage = merge $entryByLanguage (dict $lang $found) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $entry := index $entryByLanguage $defaultLanguage -}}
+  {{- if not $entry -}}
+    {{- range $nonEmpty -}}
+      {{- with partial "content/published-html.html" .Home -}}
+        {{- $entry = . -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $roleCfg := index $cfg.roles $roleName -}}
+  {{- $listed := $roleCfg.listed -}}
+  {{- $indexed := $roleCfg.index -}}
+  {{- $label := $roleCfg.label -}}
+  {{- $icon := $roleCfg.icon -}}
+  {{- /* If the caller's language lacks this role's own language config, honor
+         an explicit unlisted/noindex switch or fallback label/icon from the
+         role's default-language site as well. */ -}}
+  {{- with first 1 (where $roleSites "Language.Lang" $defaultLanguage) -}}
+    {{- $peerSite := index . 0 -}}
+    {{- if ne $peerSite.Language.Lang $callerSite.Language.Lang -}}
+      {{- $peerCfg := index (partialCached "content/role-config.html" (dict "site" $peerSite "defined" $defined) $peerSite.BaseURL $peerSite.Language.Lang).roles $roleName -}}
+      {{- $listed = and $listed $peerCfg.listed -}}
+      {{- $indexed = and $indexed $peerCfg.index -}}
+      {{- if eq $label $roleName }}{{ $label = $peerCfg.label }}{{ end -}}
+      {{- if not $icon }}{{ $icon = $peerCfg.icon }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $desc := dict
+    "name" $roleName
+    "isDefault" $isDefault
+    "empty" (eq (len $nonEmpty) 0)
+    "allSites" $roleSites
+    "sites" $nonEmpty
+    "siteMap" $siteMap
+    "versions" $versions
+    "versioned" (gt (len $versions) 1)
+    "languages" $languages
+    "defaultVersion" $defaultVersion
+    "defaultLanguage" $defaultLanguage
+    "entry" $entry
+    "entryByLanguage" $entryByLanguage
+    "label" $label
+    "icon" $icon
+    "listed" $listed
+    "index" $indexed
+  -}}
+  {{- $byName = merge $byName (dict $roleName $desc) -}}
+  {{- $list = $list | append $desc -}}
+{{- end -}}
+
+{{- return (dict
+  "menuName" $cfg.menuName
+  "order" $defined
+  "roles" $list
+  "byName" $byName
+  "defaultRole" $defaultRole
+  "defaultLangSite" $defaultLangSite
+  "nativeVersions" (len $allVersions)
+  "versionNames" $allVersions
+  "languageNames" $allLanguages
+) -}}

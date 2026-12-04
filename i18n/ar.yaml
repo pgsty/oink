@@ -82,6 +82,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "إخفاء جدول المحتويات"
 ui_toc_show: "إظهار جدول المحتويات"
+ui_role: "المساحة"
 ui_version: "الإصدار"
 ui_language_select: "اختر اللغة"
 ui_language_switch: "تبديل اللغة"
@@ -126,6 +127,7 @@ ui_shortcut_group_navigation: "التنقل"
 ui_shortcut_group_actions: "الإجراءات"
 ui_shortcut_group_view: "العرض"
 ui_shortcut_heading_move: "العنوان السابق أو التالي"
+ui_shortcut_role: "تبديل المساحة"
 ui_shortcut_version: "تبديل الإصدار"
 ui_shortcut_history: "سجل التصفح"
 ui_shortcut_home: "الانتقال إلى الصفحة الرئيسية"
@@ -282,6 +284,8 @@ ui_compare_sync_approximate: 'بعض العناوين مختلفة بين الص
 ui_compare_sync_progress: 'لا يوجد عنوان مشترك صالح لمحاذاة الصفحتين، لذا تعتمد المزامنة على تقدّم القراءة في المستند بأكمله.'
 ui_compare_sync_unavailable: 'المزامنة غير متاحة لأن العناوين مكررة أو غير مرتبة.'
 ui_shortcut_compare: "فتح العرض المزدوج"
+ui_shortcut_compare_versions: "مقارنة الإصدارات"
+ui_compare_version_select: "اختر الإصدار"
 ui_compare_error: "تعذر تحميل هذه الصفحة."
 ui_compare_loading: 'جارٍ التحميل…'
 ui_compare_retry: 'إعادة المحاولة'

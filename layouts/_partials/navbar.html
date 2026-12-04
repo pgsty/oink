@@ -1,5 +1,5 @@
 {{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
        icon below md that opens the shell drawer (docs tree + relocated
@@ -43,7 +43,8 @@
            navbar-menu.js collapses icon-bearing entries to icons first and
            folds any remaining overflow into the trailing disclosure button. */ -}}
       <div class="td-nav-links td-nav-menu-zone">
-        {{- range $index, $entry := .Site.Menus.main -}}
+        {{- $mainMenu := partialCached "content/role-menus.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+        {{- range $index, $entry := $mainMenu -}}
           {{- if ne .Identifier "github" -}}
             {{- partial "navbar-item.html" (dict "page" $ "entry" $entry "mode" "desktop" "index" $index) -}}
           {{- end -}}
@@ -59,7 +60,7 @@
       </div>
 
       {{- /* Right zone: the search box leads as the elastic boundary before
-           the fixed controls — version, language, theme, GitHub. */ -}}
+           the fixed controls — role, version, language, theme, GitHub. */ -}}
       <div class="td-nav-links td-nav-util-zone">
         {{- if $localSearch }}
         <button type="button" class="td-nav-search-box" data-td-shell-search-open
@@ -69,6 +70,14 @@
           <span class="td-nav-search-box__hint">{{ T "ui_search" }}</span>
           <kbd class="td-nav-search-box__kbd" aria-hidden="true">/</kbd>
         </button>
+        {{- end }}
+        {{ partial "navbar-role-selector.html" (dict "page" . "mode" "navbar") }}
+        {{- if gt (len $targets) 1 }}
+          {{ partial "language-selector.html" (dict "page" . "class" "td-nav-util td-site-nav__language" "icon" "shell") }}
+        {{- else }}{{ with $altSite }}
+        <a class="td-nav-util td-nav-alt-site" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
+           title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
+        {{- end }}
         {{- end }}
         {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
         {{- $menuName := $.Site.Params.version_menu | default (T "ui_version") }}
@@ -94,13 +103,6 @@
             </div>
           </div>
         </div>
-        {{- end }}
-        {{- if gt (len $targets) 1 }}
-          {{ partial "language-selector.html" (dict "page" . "class" "td-nav-util td-site-nav__language") }}
-        {{- else }}{{ with $altSite }}
-        <a class="td-nav-util td-nav-alt-site" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
-           title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
-        {{- end }}
         {{- end }}
         {{- /* Style and color mode share one disclosure; it renders only when
              the site offers a choice (dark_mode.show_menu or preset_menu). */ -}}
@@ -134,12 +136,13 @@
 {{- if $landingSurface }}
 <div class="td-site-drawer d-print-none" id="td-landing-mobile-menu" data-td-landing-menu hidden>
   <nav aria-label="{{ T "ui_main_nav" }}">
-    {{- range .Site.Menus.main }}
+    {{- range $mainMenu }}
       {{- if ne .Identifier "github" }}
         {{- partial "navbar-entry-link.html" (dict "page" $ "entry" . "class" "td-site-nav__menu-link" "region" "mobile") -}}
-        {{- if .HasChildren }}
+        {{- $drawerChildren := partial "content/role-menus.html" (dict "site" $.Site "items" .Children "where" (printf "menus.main.%s" (.Identifier | default .Name))) -}}
+        {{- if gt (len $drawerChildren) 0 }}
         <div class="td-site-drawer__children">
-          {{- partial "navbar-group-items.html" (dict "page" $ "items" .Children "mode" "mobile" "top" . "depth" 1) -}}
+          {{- partial "navbar-group-items.html" (dict "page" $ "items" $drawerChildren "mode" "mobile" "top" . "depth" 1) -}}
         </div>
         {{- end }}
       {{- end }}
@@ -148,6 +151,7 @@
     <button type="button" class="td-site-nav__menu-link td-site-nav__menu-link--button" data-td-shell-search-open data-td-landing-menu-dismiss
       aria-haspopup="dialog" aria-expanded="false">{{ partialCached "shell/icon.html" "search" "landing-mobile-search" }}<span>{{ T "ui_search" }}</span></button>
     {{- end }}
+    {{ partial "navbar-role-selector.html" (dict "page" $ "mode" "drawer") }}
     {{- with $altSite }}
     <a class="td-site-nav__menu-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
     {{- end }}

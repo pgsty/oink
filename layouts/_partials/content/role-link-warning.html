@@ -1,0 +1,26 @@
+{{- $page := .args.page -}}
+{{- $site := $page.Site -}}
+{{- $where := .args.where -}}
+{{- if not $where -}}
+  {{- $position := .args.position -}}
+  {{- with .args.hook }}{{ $position = .Position }}{{ end -}}
+  {{- with $page.File -}}
+    {{- if eq (printf "%T" $position) "text.Position" -}}
+      {{- if eq $position.Filename .Filename -}}
+        {{- $where = .Path -}}
+      {{- else if eq $position.Filename (print .Filename " (rendered from string)") -}}
+        {{- $file := .Path -}}
+        {{- range templates.Current.Ancestors -}}
+          {{- if eq .Name "_markup/render-link.html" -}}
+            {{- if and .Parent (eq .Parent.Name "_partials/print/page-content.html") }}{{ $where = $file }}{{ end -}}
+            {{- break -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $shown := .args.shown | default .args.value -}}
+{{- $msg := printf "listed role %q links to unlisted role %q via %q" $site.Role.Name .role $shown -}}
+{{- with $where }}{{ $msg = printf "%s in %s" $msg . }}{{ end -}}
+{{- warnidf (printf "oink-role-leak:%s:%s:%s:%s" $site.Role.Name .role ($where | default "site") $shown) "%s" $msg -}}

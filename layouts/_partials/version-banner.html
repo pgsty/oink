@@ -1,10 +1,10 @@
 {{- $identity := partialCached "content/version-identity.html" . .Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- if $identity.native -}}
+  {{- $site := .Site -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- $status := partial "validate.html" (dict "value" .Params.version_status "key" "version_status" "where" .Path "allowed" (slice "archived") "fallback" "") -}}
   {{- $archived := eq $status "archived" -}}
-  {{- if or $archived (not .Site.Version.IsDefault) -}}
-    {{- $site := .Site -}}
-    {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- if or $archived (and $index.default (ne $site.Version.Name $index.default)) -}}
     {{- $latest := htmlEscape $index.default -}}
     {{- $link := "" -}}
     {{- range partialCached "content/version-targets.html" . $site.BaseURL $site.Version.Name $site.Role.Name .RelPermalink -}}

@@ -1,0 +1,29 @@
+{{- /* Validate an optional `roles` list on a configured entry and report
+       whether it includes the current role. Unknown role names warn once and
+       are ignored; an omitted key returns `hasRoles: false, allowed: true` so
+       callers with custom defaults (such as params.versions) can apply them. */ -}}
+{{- $raw := index .entry "roles" -}}
+{{- $defined := .defined -}}
+{{- $current := .current -}}
+{{- $where := .where | default "configuration" -}}
+{{- if not (isset .entry "roles") -}}
+  {{- return (dict "hasRoles" false "allowed" true) -}}
+{{- end -}}
+{{- if not (reflect.IsSlice $raw) -}}
+  {{- warnidf (printf "validate:roles-slice:%s:%v" $where $raw) "%s: roles must be a list of role names; got %v; skipping entry" $where $raw -}}
+  {{- return (dict "hasRoles" true "allowed" false) -}}
+{{- end -}}
+{{- $valid := slice -}}
+{{- range $raw -}}
+  {{- if ne (printf "%T" .) "string" -}}
+    {{- warnidf (printf "validate:roles-item:%s:%v" $where .) "%s: role name must be a string; got %v; ignoring it" $where . -}}
+  {{- else -}}
+    {{- $name := strings.TrimSpace . -}}
+    {{- if not (in $defined $name) -}}
+      {{- warnidf (printf "validate:roles-unknown:%s:%s" $where $name) "%s: unknown role %q (defined: %s); ignoring it" $where $name (delimit $defined ", ") -}}
+    {{- else -}}
+      {{- $valid = $valid | append $name -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "hasRoles" true "allowed" (in $valid $current)) -}}

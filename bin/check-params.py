@@ -59,6 +59,7 @@ KEPT_MAPS = {
     "copyright",
     "ui.taxonomy_icons",
     "ui.fonts",
+    "ui.roles",
 }
 
 # Kept maps that also accept a bare-boolean shorthand (`comments: false`,
@@ -169,6 +170,7 @@ ACCEPTED_SITE_CASES = [
     # Font roles by name. Quoted names, bare identifiers, a leading hyphen and
     # a family spelled in its own script are all ordinary CSS.
     "ui:\n  fonts:\n    ui: \"'Source Han Sans SC', 'PingFang SC', sans-serif\"\n    code: \"'Sarasa Mono SC', monospace\"\n    display: -apple-system\n    meta: 苹方",
+    "ui:\n  role_menu: Space\n  roles:\n    guest:\n      label: Public\n      icon: fa-solid fa-globe\n      listed: true\n      index: true",
 ]
 ACCEPTED_PAGE_CASES = [
     "image_zoom: true\nreading_time: false\nannotation: false\npage_context_menu: false\nreading_width: wide\ntranslation_notice: false\nscroll_spy: true",
@@ -275,6 +277,15 @@ INVALID_SITE_CASES = [
      'params.offline_search_summary_length "nope" is not a whole number'),
     ("offline_search: true\noffline_search_max_results: nope",
      'params.offline_search_max_results "nope" is not a whole number'),
+    ("ui:\n  role_menu: 42", "params.ui.role_menu must be a string"),
+    ("ui:\n  roles: nope", "params.ui.roles must be a map"),
+    ("ui:\n  roles:\n    unknown_role:\n      label: Ghost", "params.ui.roles.unknown_role names an undefined role"),
+    ("ui:\n  roles:\n    guest: nope", "params.ui.roles.guest must be a map"),
+    ("ui:\n  roles:\n    guest:\n      extra: 1", 'params.ui.roles.guest has unknown key "extra"'),
+    ("ui:\n  roles:\n    guest:\n      label: ''", "params.ui.roles.guest.label must not be empty"),
+    ("ui:\n  roles:\n    guest:\n      icon: 'fa-solid fa-lock onload=alert(1)'", "params.ui.roles.guest.icon must be one Font Awesome class pair"),
+    ("ui:\n  roles:\n    guest:\n      listed: maybe", "params.ui.roles.guest.listed must be true or false"),
+    ("ui:\n  roles:\n    guest:\n      index: maybe", "params.ui.roles.guest.index must be true or false"),
 ]
 
 INVALID_PAGE_CASES = [
@@ -326,6 +337,11 @@ def check_schema_contract() -> list[str]:
         expected = {'boolean', 'object'} if dotted in BOOLEAN_SHORTHAND_MAPS else {'object'}
         require(set(types) == expected,
                 f'schema misrepresents params.{dotted}: {types}', errors)
+    commands = params['properties']['ui']['properties']['command_palette']['properties']['commands']
+    scope = commands['items']['properties']['roles']
+    require(commands['type'] == 'array' and scope['type'] == 'array' and
+            scope['items']['type'] == 'string' and scope['items']['minLength'] == 1,
+            'command roles must reject scalar filters and empty names', errors)
     front = json.loads((ROOT / 'schema/front-matter.schema.json').read_text())['properties']
     require(not any('.' in key for key in front), 'front-matter schema exposes dotted literal keys', errors)
     feedback = front.get('feedback', {}).get('properties', {})

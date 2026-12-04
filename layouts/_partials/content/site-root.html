@@ -1,9 +1,11 @@
-{{- /* Hugo places role, version and language directories before the home
-       output. Remove that output's filename (or trailing slash) and any
-       format-specific path to recover the site's publication directory. */ -}}
-{{- range .Home.OutputFormats -}}
-  {{- $dir := replaceRE `/[^/]*$` "" .RelPermalink -}}
-  {{- with .Format.Path }}{{ $dir = strings.TrimSuffix (print "/" (strings.Trim . "/")) $dir }}{{ end -}}
-  {{- return $dir -}}
+{{- /* The publication directory exists independently of a home output.
+       Multihost languages have separate origins and no language URL prefix. */ -}}
+{{- $root := strings.TrimSuffix "/" (urls.Parse .BaseURL).Path -}}
+{{- if or (not .Role.IsDefault) .Current.Conf.DefaultContentRoleInSubdir -}}
+  {{- $root = print $root "/" .Role.Name -}}
 {{- end -}}
-{{- return (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) -}}
+{{- if or (not .Version.IsDefault) .Current.Conf.DefaultContentVersionInSubdir -}}
+  {{- $root = print $root "/" .Version.Name -}}
+{{- end -}}
+{{- if not hugo.IsMultihost }}{{ $root = print $root .LanguagePrefix }}{{ end -}}
+{{- return $root -}}

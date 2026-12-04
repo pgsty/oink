@@ -1,0 +1,16 @@
+{{- /* Empty non-default role sites redirect their HTML home before version_home;
+       version_home redirects non-empty non-default version homes of versioned roles. */ -}}
+{{- $redirect := "" -}}
+{{- if .IsHome -}}
+  {{- partialCached "content/role-root-redirect.html" hugo.Sites.Default -}}
+  {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+    {{- $redirect = partial "content/role-home.html" . -}}
+  {{- else if .Site.Params.version_home -}}
+    {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+    {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
+    {{- if and $roleDesc.versioned (ne .Site.Version.Name $roleDesc.defaultVersion) -}}
+      {{- $redirect = partial "content/version-home.html" . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $redirect -}}

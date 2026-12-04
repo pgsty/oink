@@ -156,7 +156,7 @@
   }
 }
 
-/* Persistent bottom-bar utilities. Version, language, theme, and keyboard
+/* Persistent bottom-bar utilities. Space, language, version, appearance and keyboard
    help share one compact target size; their menus rise above the bar. */
 .td-shell-footline__right > .td-shell-iconbtn,
 .td-shell-footline__right .td-shell-keyboard > .td-shell-iconbtn,
@@ -191,7 +191,8 @@
 }
 
 /* The dock sits at the end of the bar, so the version list grows back toward
-   the start; once the bar stacks and centres, it grows from the trigger. */
+   the start. On a stacked bar, anchor the dimension menus to the whole row. */
+.td-shell-footline__role .td-version-menu__list,
 .td-shell-footline__version .td-version-menu__list {
   inset-inline: auto 0;
   max-height: min(26rem, calc(100dvh - 5rem));
@@ -202,12 +203,18 @@
   .td-shell-footline__right {
     position: relative;
   }
+  .td-shell-footline__right .td-language-selector--menu,
+  .td-shell-footline__role .td-version-menu,
   .td-shell-footline__version .td-version-menu {
     position: static;
   }
+  .td-shell-footline .td-shell-footline__right .td-language-selector--menu > ul,
+  .td-shell-footline__role .td-version-menu__list,
   .td-shell-footline__version .td-version-menu__list {
-    inset-inline: auto;
-    inline-size: auto;
+    inset-inline: 0;
+    inline-size: min(13rem, 100%);
+    min-inline-size: 0;
+    margin-inline: auto;
   }
 }
 

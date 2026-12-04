@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Amagar lo somari"
 ui_toc_show: "Mostrar lo somari"
+ui_role: "Espaci"
 ui_version: "Version"
 ui_language_select: "Seleccionar una lenga"
 ui_language_switch: "Cambiar de lenga"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Navigacion"
 ui_shortcut_group_actions: "Accions"
 ui_shortcut_group_view: "Afichatge"
 ui_shortcut_heading_move: "Títol precedent o seguent"
+ui_shortcut_role: "Cambiar d’espaci"
 ui_shortcut_version: "Cambiar de version"
 ui_shortcut_history: "Istoric de navigacion"
 ui_shortcut_home: "Anar a l’acuèlh"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Unes títols son diferents entre las doas paginas 
 ui_compare_sync_progress: 'Cap de títol comun permet pas d’alinhar aquestas paginas ; la sincronizacion seguís la progression de lectura dins tot lo document.'
 ui_compare_sync_unavailable: 'La sincronizacion es pas disponibla perque los títols son duplicats o dins un òrdre incorrècte.'
 ui_shortcut_compare: 'Dobrir la vista dobla'
+ui_shortcut_compare_versions: "Comparar las versions"
+ui_compare_version_select: "Seleccionar una version"
 ui_compare_error: "Impossible de cargar aquesta pagina."
 ui_compare_loading: 'Cargament…'
 ui_compare_retry: 'Tornar ensajar'

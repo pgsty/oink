@@ -77,6 +77,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "목차 숨기기"
 ui_toc_show: "목차 표시"
+ui_role: "공간"
 ui_version: "버전"
 ui_language_select: "언어 선택"
 ui_language_switch: "언어 전환"
@@ -121,6 +122,7 @@ ui_shortcut_group_navigation: "탐색"
 ui_shortcut_group_actions: "작업"
 ui_shortcut_group_view: "보기"
 ui_shortcut_heading_move: "이전/다음 제목"
+ui_shortcut_role: "공간 전환"
 ui_shortcut_version: "버전 전환"
 ui_shortcut_history: "방문 기록"
 ui_shortcut_home: "홈으로 이동"
@@ -277,6 +279,8 @@ ui_compare_sync_approximate: '두 페이지의 일부 제목이 달라, 일치�
 ui_compare_sync_progress: '두 페이지의 위치를 맞출 수 있는 공통 제목이 없어 전체 읽기 진행률에 따라 동기화합니다.'
 ui_compare_sync_unavailable: '제목이 중복되었거나 순서가 달라 동기화를 사용할 수 없습니다.'
 ui_shortcut_compare: '나란히 보기 열기'
+ui_shortcut_compare_versions: "버전 비교"
+ui_compare_version_select: "버전 선택"
 ui_compare_error: "이 페이지를 불러올 수 없습니다."
 ui_compare_loading: '불러오는 중…'
 ui_compare_retry: '다시 시도'

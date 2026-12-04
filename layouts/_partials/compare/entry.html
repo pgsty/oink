@@ -1,9 +1,15 @@
-{{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
+{{- $hasTranslation := gt (len (where $targets "version" .Site.Version.Name)) 0 -}}
+{{- $hasVersion := gt (len (where $targets "version" "ne" .Site.Version.Name)) 0 -}}
+{{- $entryLabel := cond $hasTranslation (T "ui_shortcut_compare") (T "ui_shortcut_compare_versions") -}}
+{{- $entryKey := cond $hasTranslation "B" "V" -}}
 {{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
-<button type="button" class="td-compare-entry d-print-none" data-td-compare-open hidden
-  title="{{ T "ui_shortcut_compare" }}" aria-label="{{ T "ui_shortcut_compare" }}"
-  {{- if $keyboardNav }} data-td-page-shortcut aria-keyshortcuts="B"{{ end }} aria-haspopup="dialog">
+<button type="button" class="td-compare-entry d-print-none" data-td-compare-open
+  {{- if $hasTranslation }} data-td-compare-translation{{ end -}}
+  {{- if $hasVersion }} data-td-compare-version{{ end }} hidden
+  title="{{ $entryLabel }}" aria-label="{{ $entryLabel }}"
+  {{- if $keyboardNav }} data-td-page-shortcut aria-keyshortcuts="{{ $entryKey }}"{{ end }} aria-haspopup="dialog">
   <i class="fa-solid fa-code-compare" aria-hidden="true"></i>
 </button>
 <span class="visually-hidden" role="status" data-td-compare-error></span>

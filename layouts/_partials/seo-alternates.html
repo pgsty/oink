@@ -1,4 +1,8 @@
-{{- $targets := where (partialCached "language-targets.html" . .Site.BaseURL .RelPermalink .Site.Language.Lang) "translated" true -}}
+{{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $targets := slice -}}
+{{- if not $emptySite -}}
+  {{- $targets = where (partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang) "translated" true -}}
+{{- end -}}
 {{- $canonical := .Permalink -}}
 {{- if and (eq (.Store.Get "tdOutputFormat") "html") (.Store.Get "tdBlogPaginated") -}}
   {{- $canonical = .Paginator.URL | absURL -}}

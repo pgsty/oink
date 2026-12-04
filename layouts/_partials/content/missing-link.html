@@ -1,4 +1,4 @@
-{{- if not .quiet -}}
+{{- if not (or .quiet .quietMissing) -}}
   {{- $site := .page.Site -}}
   {{- $policy := .page.Site.Params.links -}}
   {{- if not (reflect.IsMap $policy) -}}

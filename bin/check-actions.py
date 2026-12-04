@@ -22,7 +22,7 @@ from test_site import ROOT, TEST_SITE, fixture_config, run_hugo_process, theme_w
 
 # Order is part of the contract: the title menu renders these in sequence, so
 # this list is also the reading order a visitor sees. The choice trio mirrors
-# the navbar control order — version, language, theme (keyboard-nav contract).
+# the order of the role, language, version and appearance controls.
 BUILTINS = [
     "copy_markdown",
     "copy_link",
@@ -36,8 +36,9 @@ BUILTINS = [
     "create_project_issue",
     "print_section",
     "print",
-    "switch_version",
+    "switch_role",
     "switch_language",
+    "switch_version",
     "switch_preset",
     "switch_theme",
     "open_github",
@@ -331,6 +332,11 @@ def validate_manifest(
     require(
         all(prefix in option["url"] for option in language_options),
         f"{lang} language target lost deployment prefix",
+    )
+    require(
+        by_id["switch_role"]["available"] is False
+        and by_id["switch_role"]["placements"] == {"page": False, "palette": False},
+        f"{lang} single-role site should hide switch_role from Palette placements",
     )
     versions = by_id["switch_version"]["options"]
     require([option["id"] for option in versions] == ["v1", "v2"], f"{lang} version options changed")

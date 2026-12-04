@@ -1,0 +1,25 @@
+{{- /* Filter a Hugo MenuEntry slice by entry.Params.roles for the current role.
+       Accepts a Site or dict {site, items, where}. */ -}}
+{{- $site := . -}}
+{{- $items := slice -}}
+{{- $where := "menus.main" -}}
+{{- if reflect.IsMap . -}}
+  {{- $site = .site -}}
+  {{- $items = .items | default slice -}}
+  {{- $where = .where | default "menus.main" -}}
+{{- else -}}
+  {{- $items = $site.Menus.main -}}
+{{- end -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $filtered := slice -}}
+{{- range $entry := $items -}}
+  {{- if isset $entry.Params "roles" -}}
+    {{- $label := printf "%s entry %q" $where ($entry.Identifier | default $entry.Name) -}}
+    {{- $check := partial "content/role-allows.html" (dict "entry" $entry.Params "defined" $roleIdx.order "current" $site.Role.Name "where" $label) -}}
+    {{- if not $check.allowed -}}
+      {{- continue -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $filtered = $filtered | append $entry -}}
+{{- end -}}
+{{- return $filtered -}}

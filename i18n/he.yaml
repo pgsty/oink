@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "הסתר תוכן עניינים"
 ui_toc_show: "הצג תוכן עניינים"
+ui_role: "מרחב"
 ui_version: "גרסה"
 ui_language_select: "בחר שפה"
 ui_language_switch: "החלף שפה"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "ניווט"
 ui_shortcut_group_actions: "פעולות"
 ui_shortcut_group_view: "תצוגה"
 ui_shortcut_heading_move: "הכותרת הקודמת או הבאה"
+ui_shortcut_role: "החלף מרחב"
 ui_shortcut_version: "החלף גרסה"
 ui_shortcut_history: "היסטוריית גלישה"
 ui_shortcut_home: "מעבר לדף הבית"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'חלק מהכותרות שונות בין שני �
 ui_compare_sync_progress: 'אין כותרת משותפת מתאימה ליישור הדפים, ולכן הסנכרון מתבסס על התקדמות הקריאה במסמך כולו.'
 ui_compare_sync_unavailable: 'הסנכרון אינו זמין כי הכותרות כפולות או מסודרות בסדר שגוי.'
 ui_shortcut_compare: 'פתח תצוגה כפולה'
+ui_shortcut_compare_versions: "השווה גרסאות"
+ui_compare_version_select: "בחר גרסה"
 ui_compare_error: "לא ניתן לטעון דף זה."
 ui_compare_loading: 'טוען…'
 ui_compare_retry: 'נסה שוב'

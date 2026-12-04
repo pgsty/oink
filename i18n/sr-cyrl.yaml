@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Сакриј садржај"
 ui_toc_show: "Прикажи садржај"
+ui_role: "Простор"
 ui_version: "Верзија"
 ui_language_select: "Изаберите језик"
 ui_language_switch: "Промени језик"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Навигација"
 ui_shortcut_group_actions: "Акције"
 ui_shortcut_group_view: "Приказ"
 ui_shortcut_heading_move: "Претходни или следећи наслов"
+ui_shortcut_role: "Промени простор"
 ui_shortcut_version: "Промени верзију"
 ui_shortcut_history: "Историја прегледања"
 ui_shortcut_home: "Иди на почетну"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Неки наслови се разликују и
 ui_compare_sync_progress: 'Нема заједничког наслова погодног за поравнање страница, па синхронизација прати укупни напредак читања документа.'
 ui_compare_sync_unavailable: 'Синхронизација није доступна јер се наслови понављају или су погрешно поређани.'
 ui_shortcut_compare: "Отвори поређење"
+ui_shortcut_compare_versions: "Упореди верзије"
+ui_compare_version_select: "Изаберите верзију"
 ui_compare_error: "Није могуће учитати ову страницу."
 ui_compare_loading: 'Учитавање…'
 ui_compare_retry: 'Покушај поново'

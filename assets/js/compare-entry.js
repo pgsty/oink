@@ -56,7 +56,15 @@
     button.hidden = false;
     button.addEventListener('click', () => { open(button).catch(() => {}); });
   });
-  window.OinkActions?.registerExecutor('compare_translations', () => open(buttons[0]));
+  if (config.axes ? config.axes.translation : true) {
+    window.OinkActions?.registerExecutor('compare_translations', () => open(buttons[0], { axis: 'translation' }));
+  }
+  if (config.axes?.version) {
+    window.OinkActions?.registerExecutor('compare_versions', () => open(buttons[0], { axis: 'version' }));
+  }
+  window.OinkCompareEntry = {
+    open: (axis, trigger) => open(trigger || buttons[0], axis ? { axis } : undefined),
+  };
   // Forward traversal can restore the reader's history entry after the
   // reader itself was closed by Back. Reuse that entry without pushing one.
   window.addEventListener('popstate', () => {

@@ -78,6 +78,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "İçindekileri gizle"
 ui_toc_show: "İçindekileri göster"
+ui_role: "Alan"
 ui_version: "Sürüm"
 ui_language_select: "Dil seç"
 ui_language_switch: "Dili değiştir"
@@ -122,6 +123,7 @@ ui_shortcut_group_navigation: "Gezinme"
 ui_shortcut_group_actions: "Eylemler"
 ui_shortcut_group_view: "Görünüm"
 ui_shortcut_heading_move: "Önceki veya sonraki başlık"
+ui_shortcut_role: "Alan değiştir"
 ui_shortcut_version: "Sürüm değiştir"
 ui_shortcut_history: "Tarama geçmişi"
 ui_shortcut_home: "Ana sayfaya git"
@@ -278,6 +280,8 @@ ui_compare_sync_approximate: 'Bazı başlıklar iki sayfa arasında farklı; eş
 ui_compare_sync_progress: 'Sayfaları hizalayabilecek ortak bir başlık yok; eşitleme belgenin genel okuma ilerlemesini izler.'
 ui_compare_sync_unavailable: 'Başlıklar yinelendiği veya yanlış sırada olduğu için eşitleme kullanılamıyor.'
 ui_shortcut_compare: 'İkili görünümü aç'
+ui_shortcut_compare_versions: "Sürümleri karşılaştır"
+ui_compare_version_select: "Sürüm seç"
 ui_compare_error: "Bu sayfa yüklenemedi."
 ui_compare_loading: 'Yükleniyor…'
 ui_compare_retry: 'Yeniden dene'

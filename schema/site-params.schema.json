@@ -333,7 +333,7 @@
               "default": false
             },
             "compare": {
-              "description": "Compare the current HTML page with an existing same-origin translation. The reader loads on demand; no additional output formats are needed.",
+              "description": "Compare the current HTML page with an existing same-origin translation or version inside the same role. The reader loads on demand; no additional output formats are needed.",
               "type": "boolean",
               "default": false
             },
@@ -407,6 +407,11 @@
             "typography": {
               "type": "string",
               "default": "technical"
+            },
+            "role_menu": {
+              "description": "Space switcher title. A blank value uses the localized ui_role string.",
+              "type": "string",
+              "default": ""
             },
             "shell_types": {
               "type": "array",
@@ -571,7 +576,36 @@
                 "links": {
                   "description": "Optional external actions may use the placeholders {url}, {title}, and {markdown_url}. No custom links are enabled by default.",
                   "type": "array",
-                  "default": []
+                  "default": [],
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "url"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": "Restrict this entry to the named Hugo roles."
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -595,7 +629,7 @@
               "default": true
             },
             "keyboard_nav": {
-              "description": "Twenty-nine single-key shortcuts in three groups (navigation, actions, view; press ' for the sheet), the browsing history (H) and the reading width (- and =). Set false to drop the runtime from the bundle; pages can also opt out via front matter or a section cascade.",
+              "description": "Thirty single-key shortcuts in three groups (navigation, actions, view; press ' for the sheet), the browsing history (H) and the reading width (- and =). Set false to drop the runtime from the bundle; pages can also opt out via front matter or a section cascade.",
               "type": "boolean",
               "default": true
             },
@@ -606,7 +640,55 @@
               "description": "Read by the theme's templates; no declared default."
             },
             "command_palette": {
-              "description": "Read by the theme's templates; no declared default."
+              "description": "Read by the theme's templates; no declared default.",
+              "type": "object",
+              "properties": {
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "keywords": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": "Restrict this entry to the named Hugo roles."
+                      }
+                    }
+                  }
+                }
+              }
             },
             "fonts": {
               "description": "Read by the theme's templates; no declared default."
@@ -622,6 +704,35 @@
             },
             "taxonomy_icons": {
               "description": "Read by the theme's templates; no declared default."
+            },
+            "roles": {
+              "description": "Per-role presentation, switcher visibility, and indexing policy keyed by Hugo role name.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Localized display name for this space."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "Optional Font Awesome class pair (for example, fa-solid fa-lock)."
+                  },
+                  "listed": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Include this space in public role switchers and choice commands."
+                  },
+                  "index": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Allow search engines and sitemap.xml to index this space."
+                  }
+                }
+              }
             }
           }
         },
@@ -703,7 +814,34 @@
           "description": "Read by the theme's templates; no declared default."
         },
         "versions": {
-          "description": "Read by the theme's templates; no declared default."
+          "description": "Read by the theme's templates; no declared default.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Restrict this entry to the named Hugo roles."
+              }
+            }
+          }
         },
         "wordmark": {
           "description": "Read by the theme's templates; no declared default."

@@ -79,6 +79,7 @@ ui_preset_news: "News"
 ui_preset_github: "GitHub"
 ui_toc_hide: "Nascondi sommario"
 ui_toc_show: "Mostra sommario"
+ui_role: "Spazio"
 ui_version: "Versione"
 ui_language_select: "Scegli lingua"
 ui_language_switch: "Cambia lingua"
@@ -123,6 +124,7 @@ ui_shortcut_group_navigation: "Navigazione"
 ui_shortcut_group_actions: "Azioni"
 ui_shortcut_group_view: "Visualizzazione"
 ui_shortcut_heading_move: "Titolo precedente o successivo"
+ui_shortcut_role: "Cambia spazio"
 ui_shortcut_version: "Cambia versione"
 ui_shortcut_history: "Cronologia di navigazione"
 ui_shortcut_home: "Vai alla pagina iniziale"
@@ -279,6 +281,8 @@ ui_compare_sync_approximate: 'Alcuni titoli differiscono tra le due pagine, quin
 ui_compare_sync_progress: 'Nessun titolo comune permette di allineare queste pagine, quindi la sincronizzazione segue l’avanzamento della lettura nell’intero documento.'
 ui_compare_sync_unavailable: 'La sincronizzazione non è disponibile perché i titoli si ripetono o sono in un ordine diverso.'
 ui_shortcut_compare: 'Apri vista doppia'
+ui_shortcut_compare_versions: "Confronta versioni"
+ui_compare_version_select: "Scegli versione"
 ui_compare_error: "Impossibile caricare questa pagina."
 ui_compare_loading: 'Caricamento…'
 ui_compare_retry: 'Riprova'

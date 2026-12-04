@@ -65,7 +65,7 @@
 
   function actionRows(registry, query) {
     // Built-in actions lead in manifest order, which mirrors the navbar
-    // (version, language, theme, GitHub); configured site commands trail in
+    // (Space, language, version, appearance, GitHub); configured site commands trail in
     // their configured order.
     var rows = [];
     registry.list({ placement: 'palette' }).forEach(function (action) {

@@ -976,8 +976,11 @@ def check_css_token_integrity(public: Path) -> list[str]:
     """
 
     errors: list[str] = []
-    sheets = sorted((public / "css").glob("main.min.*.css"))
-    if not sheets:
+    sheets = [
+        sheet for sheet in sorted((public / "css").glob("*.min.*.css"))
+        if not sheet.name.startswith("fontawesome.")
+    ]
+    if not any(sheet.name.startswith("main.min.") for sheet in sheets):
         return ["no compiled stylesheet to check for dangling custom properties"]
     css = "".join(sheet.read_text(encoding="utf-8") for sheet in sheets)
     defined = set(re.findall(r"(--td-[a-z0-9-]+)\s*:", css))

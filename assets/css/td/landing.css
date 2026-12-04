@@ -81,8 +81,10 @@
   z-index: 1;
 }
 
-.td-landing-landing a {
-  text-decoration: none;
+@media screen {
+  .td-landing-landing a {
+    text-decoration: none;
+  }
 }
 
 .td-landing-landing :focus-visible {
@@ -2723,5 +2725,29 @@
   }
   .td-landing-marquee__group > * {
     width: auto;
+  }
+}
+
+/* Paper preset overrides for Landing live here so `[data-td-preset='paper']
+   .td-landing-landing` (0,2,0) stays after `[data-bs-theme='dark']
+   .td-landing-landing` (0,2,0) when Landing loads after `main.css`. */
+@media screen {
+  [data-td-preset='paper'] .td-landing-landing {
+    --td-grid: transparent;
+    --td-glow-opacity: 0;
+    --td-shadow: var(--td-brand-shadow-sm);
+    --td-shadow-lg: var(--td-brand-shadow-md);
+    --td-primary-bg: var(--bs-link-color);
+    --td-primary-bg-hover: var(--bs-link-hover-color);
+    --td-primary-fg: var(--td-on-link);
+    --td-primary-shadow: var(--td-brand-shadow-sm);
+    --td-primary-shadow-hover: var(--td-brand-shadow-sm);
+    /* The code plates stay dark in both modes, in Paper's warm near-black. */
+    --td-terminal: #121110;
+    --td-terminal-line: rgba(236, 233, 227, 0.16);
+  }
+  [data-td-preset='paper'] .td-landing-hero__title {
+    font-weight: 600;
+    letter-spacing: -0.025em;
   }
 }

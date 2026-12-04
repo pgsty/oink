@@ -219,23 +219,4 @@ html[data-td-preset-switching] *::after {
   [data-td-preset='paper'] .td-media--audio {
     background: var(--td-brand-elev);
   }
-  /* Landing keeps its structure; the blueprint grid and glow are Slate's. */
-  [data-td-preset='paper'] .td-landing-landing {
-    --td-grid: transparent;
-    --td-glow-opacity: 0;
-    --td-shadow: var(--td-brand-shadow-sm);
-    --td-shadow-lg: var(--td-brand-shadow-md);
-    --td-primary-bg: var(--bs-link-color);
-    --td-primary-bg-hover: var(--bs-link-hover-color);
-    --td-primary-fg: var(--td-on-link);
-    --td-primary-shadow: var(--td-brand-shadow-sm);
-    --td-primary-shadow-hover: var(--td-brand-shadow-sm);
-    /* The code plates stay dark in both modes, in Paper's warm near-black. */
-    --td-terminal: #121110;
-    --td-terminal-line: rgba(236, 233, 227, 0.16);
-  }
-  [data-td-preset='paper'] .td-landing-hero__title {
-    font-weight: 600;
-    letter-spacing: -0.025em;
-  }
 }

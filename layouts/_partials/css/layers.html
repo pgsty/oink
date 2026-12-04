@@ -1,10 +1,18 @@
 {{- /* The layers of each theme stylesheet, in cascade order. A name is a file
        under assets/css/td/ without its extension; a leading slash names an
-       asset outside that directory. `main` is the stylesheet of every OINK
-       page. The others serve a site-owned shell that does not load `main`:
-       `chrome` (tokens, typography, palettes, navbar and appearance
-       controls), `landing` (Landing sections, loaded after `chrome`),
-       `search` (command palette and local search) and `compare` (Duo View).
+       asset outside that directory.
+
+       Theme pages load `main` plus only the static optional bundles the site
+       configuration or page layout needs: `expo` (Expo pages and Blog gallery
+       lists), `landing-page` (Home and `layout: landing`), `experimental-presets`
+       (sites offering GitHub, Ink, News or Terminal), and `compare` (HTML pages
+       when `params.ui.compare: true`).
+
+       The site-owned shell bundles serve custom shells that do not load `main`:
+       `chrome` (tokens, typography, palettes, navbar and appearance controls),
+       `landing` (Landing sections, loaded after `chrome`), `search` (command
+       palette and local search) and `compare` (Duo View).
+
        Order is the cascade: a later layer wins a tie in specificity. */ -}}
 {{- return (dict
   "main" (slice
@@ -36,14 +44,23 @@
     "language-selector" "version-selector" "main-container" "section-index"
     "taxonomy" "drawio" "scroll" "shortcodes/steps"
     "shortcodes/content-primitives" "markers" "timeline" "update" "filetree" "gallery"
-    "media" "social" "map" "expo"
+    "media" "social" "map"
     "tabs" "content-components" "diagram" "swagger" "rtl" "shell/tokens"
     "shell/layout" "shell/sidebar" "shell/toc" "shell/search" "shell/blog"
-    "shell/blog-gallery" "shell/featured" "shell/page-context"
+    "shell/featured" "shell/page-context"
     "shell/kbd-nav" "/third_party/inter/normal" "/third_party/inter/italic"
     "/third_party/ibm-plex-sans/normal" "/third_party/ibm-plex-sans/italic"
-    "brand" "site-navbar" "landing" "theme-toggle" "appearance" "presets"
-    "experimental-presets" "accessibility" "document-compare" "print"
+    "brand" "site-navbar" "theme-toggle" "appearance" "presets"
+    "accessibility" "print"
+  )
+  "expo" (slice
+    "charset" "expo" "shell/blog-gallery"
+  )
+  "landing-page" (slice
+    "charset" "landing"
+  )
+  "experimental-presets" (slice
+    "charset" "experimental-presets"
   )
   "chrome" (slice
     "charset" "variables" "bootstrap/root"

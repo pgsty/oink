@@ -110,6 +110,17 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   Command Palette `switch_version`). The shortcut help sheet now lists thirty
   rows in three groups (`10 / 9 / 11`).
 
+- **Static stylesheet splitting by layout and site switches.** `main.css` now
+  bundles 118 core layers instead of 123, moving `expo` + `shell/blog-gallery`
+  (`expo.css`), `landing` (`landing-page.css`), `experimental-presets`
+  (`experimental-presets.css`), and `document-compare` (`compare.css`) into
+  static optional bundles loaded in fixed cascade order before `project.css`
+  only on surfaces or sites that use them. Default Paper reading pages with
+  Duo View off drop from 655,253 B (99,583 B gzip) to 528,699 B (78,928 B gzip)
+  with zero extra HTTP requests; site-owned `css/bundle.html` names (`chrome`,
+  `landing`, `search`, `compare`), live preset switching, Print, and RTL
+  cascade order remain unchanged.
+
 - Per-page Markdown and section `llms-full.txt` reuse the rendered document
   within the same site, language, version and role.
 

@@ -6,7 +6,9 @@
        offered -- the presets the Appearance menu offers, the default first
                   when the menu is off (so `len offered` is 1 without a menu);
        menu    -- true when the reader may choose between two or more presets;
-       available -- every preset name this version ships, in menu order.
+       available -- every preset name this version ships, in menu order;
+       hasExperimental -- true when any offered preset requires
+                  experimental-presets.css.
 
      `preset` falls back to paper. GitHub, Ink, News and Terminal are
      experimental and need an explicit preset or menu-list entry. `true` keeps
@@ -70,4 +72,5 @@
   {{- end -}}
 {{- end -}}
 
-{{- return dict "preset" $preset "offered" $offered "menu" (gt (len $offered) 1) "available" $available -}}
+{{- $hasExperimental := gt (len (intersect $offered $experimental)) 0 -}}
+{{- return dict "preset" $preset "offered" $offered "menu" (gt (len $offered) 1) "available" $available "hasExperimental" $hasExperimental -}}

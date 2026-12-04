@@ -9,7 +9,7 @@
 {{- $bundle := false -}}
 {{- $names := index (partialCached "css/layers.html" "layers") $name -}}
 {{- if not $names -}}
-  {{- warnf "stylesheet: unknown stylesheet %q; expected main, chrome, landing, search or compare" $name -}}
+  {{- warnf "stylesheet: unknown stylesheet %q; expected main, expo, landing-page, experimental-presets, chrome, landing, search or compare" $name -}}
 {{- else -}}
   {{- $layers := slice -}}
   {{- range $names -}}

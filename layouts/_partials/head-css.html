@@ -1,11 +1,29 @@
 {{/* The theme stylesheet is plain CSS: the layers under assets/css/td/,
-     concatenated in the order css/layers.html lists. It is published one
-     directory below the site root, where its ../webfonts references
-     resolve. */ -}}
+     concatenated in the order css/layers.html lists. All theme bundles are
+     published one directory below the site root, where their ../webfonts
+     references resolve.
+
+     Every page loads the core `main` bundle. Optional static bundles load only
+     when the page layout or site configuration uses them, in fixed cascade
+     order before `project.css`:
+       1. `expo`                 -- Expo pages and Blog gallery index lists (HTML)
+       2. `landing-page`         -- Home and `layout: landing`
+       3. `experimental-presets` -- sites offering GitHub, Ink, News or Terminal
+       4. `compare`              -- HTML pages when `params.ui.compare: true` */ -}}
 {{ $css := partial "css/bundle.html" "main" -}}
+{{ $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{ $preset := partialCached "preset-config.html" "preset-global" .Site.Language.Lang -}}
+{{ $isLanding := or .IsHome (eq .Layout "landing") -}}
+{{ $isExpo := and (eq $outputFormat "html") (or (eq .Type "expo") (and (eq .Type "blog") .IsSection (ne .Layout "releases"))) -}}
+{{ $isCompare := and (eq $outputFormat "html") (partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL) -}}
+{{ $extras := slice -}}
+{{ if $isExpo }}{{ with partial "css/bundle.html" "expo" }}{{ $extras = $extras | append . }}{{ end }}{{ end -}}
+{{ if $isLanding }}{{ with partial "css/bundle.html" "landing-page" }}{{ $extras = $extras | append . }}{{ end }}{{ end -}}
+{{ if $preset.hasExperimental }}{{ with partial "css/bundle.html" "experimental-presets" }}{{ $extras = $extras | append . }}{{ end }}{{ end -}}
+{{ if $isCompare }}{{ with partial "css/bundle.html" "compare" }}{{ $extras = $extras | append . }}{{ end }}{{ end -}}
 {{/* A site's own rules are plain CSS: css/project.css, then every
      css/project/*.css in path order, published as one separate resource.
-     Editing them leaves the theme bundle and its cache entry untouched. */ -}}
+     Editing them leaves the theme bundles and their cache entries untouched. */ -}}
 {{ $project := slice -}}
 {{ with resources.Get "css/project.css" }}{{ $project = $project | append . }}{{ end -}}
 {{ range sort (resources.Match "css/project/*.css") "Name" -}}
@@ -39,6 +57,9 @@
     {{ $css = . | minify | fingerprint -}}
     <link rel="preload" href="{{ $css.RelPermalink }}" as="style" integrity="{{ $css.Data.Integrity }}" crossorigin="anonymous">
   {{- end }}
+  {{ $minExtras := slice -}}
+  {{ range $extras }}{{ $minExtras = $minExtras | append (. | minify | fingerprint) }}{{ end -}}
+  {{ $extras = $minExtras -}}
 {{ end -}}
 
 {{ with $fontAwesome -}}
@@ -55,6 +76,12 @@
   >
 {{ else -}}
   {{ warnf "stylesheet: the theme stylesheet could not be assembled; the page will render unstyled" -}}
+{{ end -}}
+
+{{ range $extras -}}
+  <link href="{{ .RelPermalink }}" rel="stylesheet"
+  {{- with .Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end -}}
+  >
 {{ end -}}
 
 {{ with $project -}}

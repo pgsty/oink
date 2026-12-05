@@ -186,6 +186,9 @@ side, and share a link to the version they are reading.
 
 ### Fixed
 
+- Root-relative links from a translation can reach articles, aliases and
+  document outputs published only in the default language at that address.
+  Strict link checking accepts these links and keeps their query or fragment.
 - Share QR images publish in their own space. Opening the Command Palette or
   browsing history dismisses the code. Tapping either Duo View article closes
   the language and version menus.

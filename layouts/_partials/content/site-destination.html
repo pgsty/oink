@@ -206,6 +206,23 @@
     {{- $state = "latest" -}}
   {{- end -}}
 {{- end -}}
+{{- /* A translation can link to a page that exists only at the site's
+       unprefixed address. Consult the published route in the same edition
+       and space only after the reader's own language has missed. */ -}}
+{{- if and (not $target) $absolute (not $explicitLanguage) (not $explicitVersion) (not $explicitRole)
+      (not hugo.IsMultihost) (not $site.Language.IsDefault) (not ($site.GetPage $path)) -}}
+  {{- with index $index.sites (printf "%s|%s" $version $roleIdx.defaultLangSite.Language.Lang) -}}
+    {{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+    {{- if eq $root $index.basePath -}}
+      {{- with partial "content/site-route.html" (dict "site" . "path" $path "named" $named) -}}
+        {{- if eq (strings.TrimSuffix "/" (urls.Parse .Permalink).Path) (strings.TrimSuffix "/" (print $root $path)) -}}
+          {{- $target = . -}}
+          {{- $state = "language" -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $leakedRole := "" -}}
 {{- /* Hugo also renders shells for empty edition/language combinations.
        An explicit link back into their own role can use its populated sites. */ -}}

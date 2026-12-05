@@ -1437,15 +1437,26 @@ def check_language_peers(temp: Path, hugo: str) -> None:
     site = temp / "editions"
     docs = site / "content/docs"
     docs.mkdir(parents=True)
-    (site / "hugo.yaml").write_text("baseURL: https://editions.example.org/\ntheme: oink\n"
-                                    "defaultContentLanguage: en\n"
-                                    "languages:\n  en: {weight: 1}\n  zh: {weight: 2}\n")
+    config = site / "hugo.yaml"
+    config.write_text("baseURL: https://editions.example.org/\ntheme: oink\n"
+                      "defaultContentLanguage: en\nparams: {links: {missing: error}}\n"
+                      "languages:\n  en: {weight: 1}\n  zh: {weight: 2}\n")
     (site / "content/_index.md").write_text("---\ntitle: Second edition\ntranslationKey: second\n---\n")
     (site / "content/_index.zh.md").write_text("---\ntitle: First edition\ntranslationKey: first\n---\n")
     for name in ("_index.md", "_index.zh.md"):
         (docs / name).write_text("---\ntitle: Docs\n---\n")
-    (docs / "page.md").write_text("---\ntitle: Page\n---\n")
+    (docs / "page.md").write_text("---\ntitle: Page\naliases: [/former/]\noutputs: [HTML, markdown]\n---\n")
+    (docs / "reader.zh.md").write_text(
+        "---\ntitle: Reader\noutputs: [HTML, markdown]\n---\n"
+        "[root page](/docs/page/?show=1#note) [alias](/former/) "
+        "[document](/docs/page/index.md) [local](/docs/)\n")
     build_site(site, temp, hugo)
+    html = (site / "public/zh/docs/reader/index.html").read_text()
+    markdown = (site / "public/zh/docs/reader/index.md").read_text()
+    for label, href in (("root page", "/docs/page/?show=1#note"), ("alias", "/former/"),
+                        ("document", "/docs/page/index.md"), ("local", "/zh/docs/")):
+        if f'<a href="{href}">{label}</a>' not in html or f'[{label}]({href})' not in markdown:
+            raise ValueError(f"language peer: {label} must resolve to {href} in HTML and Markdown")
     for path, target in (("docs/index.html", "/zh/docs/"), ("docs/page/index.html", "/zh/")):
         page = (site / "public" / path).read_text(encoding="utf-8")
         actions = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', page, re.S)[1])["actions"]
@@ -1456,6 +1467,11 @@ def check_language_peers(temp: Path, hugo: str) -> None:
     if ('hreflang="zh" href="https://editions.example.org/zh/docs/"' not in head
             or 'hreflang="x-default" href="https://editions.example.org/docs/"' not in head):
         raise ValueError("editions: a translated section lost its hreflang or x-default")
+    # Putting every language in a subdirectory removes the root address.
+    config.write_text(config.read_text() + "defaultContentLanguageInSubdir: true\n")
+    log = build_site(site, temp, hugo, expect_error=True)
+    if 'unresolved site link "/docs/page/?show=1#note"' not in log:
+        raise ValueError("an unpublished root address must remain missing")
 
 
 def check_published_translations(temp: Path, hugo: str) -> None:

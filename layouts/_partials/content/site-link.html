@@ -124,15 +124,25 @@
     {{- if not $result.deployed }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
   {{- end -}}
   {{- $directory := or (not $ext) (hasSuffix $path "/") -}}
-  {{- if $directory -}}
-    {{- /* Look in the mounted static tree for this host. A relative URL is
-           relative to the published page, even when its source has a slug. */ -}}
-    {{- $address := ((urls.Parse $page.Permalink).ResolveReference (urls.Parse $href)).Path -}}
+  {{- if or $directory (and (hasPrefix $raw "/") (not $result.deployed)) -}}
+    {{- /* Extensionless static files and directory indexes both have clean
+           URLs. A path outside a subpath deployment can belong to its host. */ -}}
     {{- $base := strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path -}}
+    {{- $address := path.Join $base $path -}}
+    {{- if not (or .root (hasPrefix $raw "/")) -}}
+      {{- $address = ((urls.Parse $page.Permalink).ResolveReference (urls.Parse $raw)).Path -}}
+    {{- end -}}
     {{- if not (hasPrefix $address (print $base "/")) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
-    {{- $fs := $site.Current.PathSpec.BaseFs.StaticFs $site.Language.Lang -}}
-    {{- $index := try ($fs.Stat (path.Join (strings.TrimPrefix $base $address) "index.html")) -}}
-    {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- $fs := (partialCached "hugo/site-config.html" $site $site).staticFS -}}
+    {{- $file := strings.TrimPrefix $base $address -}}
+    {{- $stat := try ($fs.Stat $file) -}}
+    {{- $regular := and (not $stat.Err) $stat.Value.Mode.IsRegular (not (hasSuffix $path "/")) -}}
+    {{- if and $directory (not $regular) -}}
+      {{- $index := try ($fs.Stat (path.Join $file "index.html")) -}}
+      {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- else if and $base (not $regular) -}}
+      {{- $href = (urls.Parse $raw).EscapedPath -}}
+    {{- end -}}
   {{- end -}}
   {{- /* An address that a page, output or alias of another edition or role
          publishes was declined above, as an unshared chapter is; it is not a

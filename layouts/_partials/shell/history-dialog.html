@@ -6,7 +6,7 @@
 {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
 {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
 {{- $default := index $roleIdx.byName $roleIdx.defaultRole -}}
-{{- $defaultInSubdir := .Site.Current.Conf.DefaultContentRoleInSubdir -}}
+{{- $defaultInSubdir := (partialCached "hugo/site-config.html" .Site .Site).roleSubdir -}}
 {{- if and (not $roleDesc.listed) (or (not .Site.Role.IsDefault) $defaultInSubdir) -}}
   {{- $historyScope = printf "%s/%s/" (strings.TrimSuffix "/" $historyScope) .Site.Role.Name -}}
 {{- else if and (not $default.listed) (not $defaultInSubdir) -}}

@@ -1,9 +1,12 @@
 {{- /* Cached per site. Watching builds need Hugo to track the source of each
      record. BuildStats must see the actual dialog while publishing the page. */ -}}
+{{- $key := printf "tdSearchConfig/%s/%s/%s/%s" .Site.BaseURL .Site.Role.Name .Site.Version.Name .Site.Language.Lang -}}
+{{- with .Site.Store.Get $key }}{{ return . }}{{ end -}}
 {{- $template := resources.Get "json/offline-search-index.json" -}}
 {{- $stock := and $template (eq (strings.TrimSpace $template.Content) `{{- partial "search/index-source.html" . -}}`) -}}
-{{- $conf := .Site.Current.Conf -}}
-{{- $defer := and $stock (not hugo.IsServer) (not $conf.Watching) (not ($conf.GetConfigSection "build").BuildStats.Enabled) -}}
+{{- $defer := and $stock (not hugo.IsServer) (partialCached "hugo/site-config.html" .Site .Site).deferSearch -}}
 {{- $cache := newScratch -}}
 {{- if $defer }}{{ $cache.Set "entries" (newScratch) }}{{ end -}}
-{{- return (dict "stock" $stock "defer" $defer "owner" .Path "cache" $cache) -}}
+{{- $cfg := dict "stock" $stock "defer" $defer "owner" .Path "cache" $cache -}}
+{{- if $defer }}{{ .Site.Store.Set $key $cfg }}{{ end -}}
+{{- return $cfg -}}

@@ -1,6 +1,6 @@
 {{- $page := .page -}}
 {{- $data := .data -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- $owner := .owner -}}
 {{- $assetBase := "" -}}
 {{- with $data.repo }}{{ $assetBase = printf "https://github.com/%s/releases/download/%s" . (urls.PathEscape $data.tag) }}{{ end -}}

@@ -18,6 +18,20 @@
       {{- $dir := strings.TrimSuffix "/" $url.path -}}
       {{- if and (strings.Contains $dir "/.") (findRE `/\.{1,2}(?:/|$)` $dir 1) }}{{ $dir = strings.TrimSuffix "/" (path.Clean $dir) }}{{ end -}}
       {{- if and (hasPrefix $dir "/") (ne $dir $basePath) -}}
+        {{- $current := false -}}
+        {{- range $member := $roleDesc.sites -}}
+          {{- if or $url.scheme (ne $member.Version.Name $site.Version.Name) }}{{ continue }}{{ end -}}
+          {{- $root := partialCached "content/site-root.html" $member $member.BaseURL $member.Language.Lang $member.Version.Name $member.Role.Name -}}
+          {{- if eq $dir $root }}{{ $current = true }}{{ break }}{{ end -}}
+          {{- if not (hasPrefix $dir (print $root "/")) }}{{ continue }}{{ end -}}
+          {{- with $member.GetPage (strings.TrimPrefix $root $dir) -}}
+            {{- with partial "content/published-html.html" . -}}
+              {{- if eq (strings.TrimSuffix "/" (urls.Parse .Permalink).Path) $dir }}{{ $current = true }}{{ end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if $current }}{{ break }}{{ end -}}
+        {{- end -}}
+        {{- if $current }}{{ continue }}{{ end -}}
         {{- $literal := replaceRE `([\\.^$|?*+()\[\]{}])` `\$1` $dir -}}
         {{- $entries = $entries | append (dict "dir" $dir "literal" $literal "version" $entry.version) -}}
         {{- $roots = $roots | append $literal -}}

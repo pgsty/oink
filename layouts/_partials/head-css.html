@@ -7,7 +7,7 @@
 {{- end -}}
 {{- $layout := lower $page.Layout -}}
 {{- $surface := $page.Store.Get (printf "tdStyleLayout/%s" $format) -}}
-{{- $landing := or (eq $surface "landing") (and (not $surface) (or $page.IsHome (eq $layout "landing"))) -}}
+{{- $landing := or (eq $surface "landing") (and (not $surface) (or (eq $layout "landing") (and $page.IsHome (ne $page.Type "expo")))) -}}
 {{- $expo := false -}}
 {{- if and (eq $format "html") (not $landing) -}}
   {{- if eq ($surface | default $page.Type) "expo" -}}
@@ -19,10 +19,13 @@
 {{- end -}}
 {{- $site := $page.Site -}}
 {{- $preset := partialCached "preset-config.html" "preset-global" $site.Language.Lang -}}
+{{- $sharedHead := (try (templates.Current.Key)).Value -}}
 {{- $bundles := slice -}}
-{{- if $expo }}{{ $bundles = $bundles | append "expo" }}{{ end -}}
-{{- if $landing }}{{ $bundles = $bundles | append "landing-page" }}{{ end -}}
+{{- if or $expo $sharedHead }}{{ $bundles = $bundles | append "expo" }}{{ end -}}
+{{- if or $landing $sharedHead }}{{ $bundles = $bundles | append "landing-page" }}{{ end -}}
 {{- if $preset.hasExperimental }}{{ $bundles = $bundles | append "experimental-presets" }}{{ end -}}
+{{- /* An overridden targets partial may pair any HTML content type. The
+       stylesheet stays inside a template until the reader or its pane opens. */ -}}
 {{- if and (eq $format "html") (partialCached "compare/enabled.html" $page $site.Language.Lang $site.BaseURL) }}{{ $bundles = $bundles | append "compare" }}{{ end -}}
 {{- partialCached "css/head-links.html" (dict "site" $site "bundles" $bundles)
     $site.BaseURL $site.Language.Lang $site.Language.Direction $site.Version.Name $site.Role.Name $bundles -}}

@@ -16,7 +16,7 @@
       {{- $html := . -}}
       {{- $root := partialCached "content/site-root.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
       {{- if or (eq $html.RelPermalink (print $root "/")) (hasPrefix $html.RelPermalink (print $root "/")) -}}
-        {{- if or (not $p.Site.Version.IsDefault) $p.Site.Current.Conf.DefaultContentVersionInSubdir -}}
+        {{- if or (not $p.Site.Version.IsDefault) (partialCached "hugo/site-config.html" $p.Site $p.Site).versionSubdir -}}
           {{- $result = $html.Permalink -}}
         {{- else -}}
           {{- /* Join decoded paths and escape once: a baseURL path such as
@@ -26,7 +26,7 @@
           {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
           {{- $subpath := strings.TrimPrefix $root $perm.Path -}}
           {{- $versionedRoot := $basePath -}}
-          {{- if or (not $p.Site.Role.IsDefault) $p.Site.Current.Conf.DefaultContentRoleInSubdir -}}
+          {{- if or (not $p.Site.Role.IsDefault) (partialCached "hugo/site-config.html" $p.Site $p.Site).roleSubdir -}}
             {{- $versionedRoot = print $versionedRoot "/" $p.Site.Role.Name -}}
           {{- end -}}
           {{- $versionedRoot = print $versionedRoot "/" $p.Site.Version.Name -}}

@@ -72,10 +72,21 @@
   {{ with partial "css/bundle.html" $name -}}
     {{ $sheet := . -}}
     {{ if hugo.IsProduction }}{{ $sheet = $sheet | minify | fingerprint }}{{ end -}}
+    {{- if eq $name "compare" }}<template data-td-compare-style>{{ end -}}
     <link href="{{ $sheet.RelPermalink }}" rel="stylesheet"
       {{- if eq $name "experimental-presets" }} data-td-experimental-presets{{ end -}}
       {{- with $sheet.Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end -}}
     >
+    {{ if eq $name "compare" }}</template>
+    <script>
+      if (window.OinkComparePane) {
+        const slot = document.currentScript.previousElementSibling;
+        const sheet = slot.content.firstElementChild.cloneNode(false);
+        sheet.setAttribute('blocking', 'render');
+        slot.before(sheet);
+      }
+    </script>
+    {{ end -}}
   {{ end -}}
 {{ end -}}
 

@@ -1531,8 +1531,8 @@ function press(harness, values) {
   assert.deepEqual(opens, [undefined], 'f opens the palette in search mode');
   assert.equal(fEvent.defaultPrevented, true, 'f swallows the literal character');
   const cEvent = press(fc, { key: 'c' });
-  assert.equal(opens.length, 1, 'c no longer opens the palette; \\ owns commands');
-  assert.notEqual(cEvent.defaultPrevented, true, 'c stays inert without roles');
+  assert.deepEqual(opens, [undefined, '>'], 'c opens commands without another space');
+  assert.equal(cEvent.defaultPrevented, true);
 
   const fixedDialog = new Element('div');
   fixedDialog.setAttribute('role', 'dialog');
@@ -1540,10 +1540,10 @@ function press(harness, values) {
   fc.root.appendChild(fixedDialog);
   const ignored = press(fc, { key: 'f' });
   assert.notEqual(ignored.defaultPrevented, true, "f stole a fixed dialog's shortcut");
-  assert.equal(opens.length, 1, 'f opened the Palette through a fixed dialog');
+  assert.equal(opens.length, 2, 'f opened the Palette through a fixed dialog');
   fixedDialog.hidden = true;
   press(fc, { key: 'f' });
-  assert.equal(opens.length, 2, 'a hidden fixed dialog blocked f');
+  assert.equal(opens.length, 3, 'a hidden fixed dialog blocked f');
 
   const noPalette = setup();
   const idle = press(noPalette, { key: 'f' });

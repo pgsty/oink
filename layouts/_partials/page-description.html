@@ -1,3 +1,7 @@
-{{- with strings.TrimSpace .Description }}{{ return . }}{{ end -}}
+{{- with strings.TrimSpace (.Description | htmlUnescape) }}{{ return . }}{{ end -}}
 {{- with strings.TrimSpace (.Summary | plainify | htmlUnescape) }}{{ return . }}{{ end -}}
-{{- return (strings.TrimSpace (.Site.Params.description | default "")) -}}
+{{- with .Site.Params.description -}}
+  {{- if eq (printf "%T" .) "string" }}{{ return (strings.TrimSpace (. | htmlUnescape)) }}{{ end -}}
+  {{- warnf "params.description must be a string; omitting the site description" -}}
+{{- end -}}
+{{- return "" -}}

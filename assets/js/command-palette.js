@@ -77,7 +77,10 @@
   function paletteShortcut(event) {
     var key = event.key;
     var altGraph = event.getModifierState && event.getModifierState('AltGraph');
-    if (event.metaKey || ((event.ctrlKey || event.altKey) && !altGraph)) return '';
+    // Option (sometimes with Shift) types a literal backslash on several Mac layouts.
+    var optionBackslash = event.altKey && !event.ctrlKey && key === '\\' &&
+      /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+    if (event.metaKey || ((event.ctrlKey || event.altKey) && !altGraph && !optionBackslash)) return '';
     if ((event.shiftKey || altGraph) && !['/', '\\', '／', '＼'].includes(key)) return '';
     if (key === '/' || key === '\\') return key;
     if (key === '／') return '/';

@@ -5,7 +5,7 @@
 {{- $dir := print "/" .Role.Name -}}
 {{- if hugo.IsMultihost }}{{ $dir = print "/" .Language.Lang $dir }}{{ end -}}
 {{- $pages := partialCached "content/role-pages.html" . .Language.Lang .Version.Name .Role.Name -}}
-{{- $emitAliases := not .Current.Conf.GetConfig.DisableAliases -}}
+{{- $emitAliases := (partialCached "hugo/site-config.html" . .).emitAliases -}}
 {{- range $page := $pages -}}
   {{- range $page.OutputFormats -}}
     {{- $url := path.Clean (urls.Parse .Permalink).Path -}}

@@ -204,17 +204,20 @@
     break-after: avoid-page;
     color: var(--td-print-strong) !important;
   }
+  .td-content .td-landing-landing :is(h1, .h1),
   .td-content h1, .td-content .h1 {
     margin: 0 0 0.55em;
     font-size: 24pt;
     line-height: 1.2;
   }
+  .td-content .td-landing-landing :is(h2, .h2),
   .td-content h2, .td-content .h2 {
     margin-top: 1.6em;
     padding-bottom: 0.25em;
     border-bottom: 0.6pt solid var(--td-print-line);
     font-size: 17pt;
   }
+  .td-content .td-landing-landing :is(h3, .h3),
   .td-content h3, .td-content .h3 {
     margin-top: 1.3em;
     font-size: 13pt;

@@ -8,6 +8,8 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ## Unreleased
 
+Release target **1.9.0**.
+
 ### Added
 
 - **Language suggestions.** Multilingual HTML pages can offer an existing
@@ -15,6 +17,11 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   dismissal for one target language lasts up to 365 days on the same origin.
   Set `params.ui.language_suggest: false` or the page key
   `language_suggest: false` to disable it.
+- **Share a version-specific address.** `params.ui.version_link: true` enables
+  `copy_version_link` on versioned pages. A page can override `version_link`.
+  Mark shared sections `version_shared: true` to keep their ordinary address.
+  Configure the host's version-prefix routes before enabling the action.
+
 - **Version-aware SEO indexing, `hreflang="x-default"`, and Schema.org JSON-LD.**
   `seo/state.html` unifies indexing decisions across `<meta name="robots">`,
   `<link rel="canonical">`, `hreflang`, and `sitemap.xml`:
@@ -152,29 +159,17 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   keeps metadata and body separately, and writes each JSON array in page
   order. Above 2 MiB, nonempty ref/body pairs go into the page-text resource.
 
-- **Shortcut map (`C`, `\`, `V`).** `C` now cycles spaces (`switch_role`), `\`
-  remains the single-key Command Palette shortcut, and `V` opens version Duo
-  View (`compare_versions`; version switching stays in the version menu and
-  Command Palette `switch_version`). The shortcut help sheet now lists thirty
-  rows in three groups (`10 / 9 / 11`).
+- **Keyboard navigation.** `C` switches to the next space or opens command
+  mode on a single-space site. `V` compares versions when a counterpart is
+  available and otherwise cycles the version menu. A literal backslash opens
+  commands, including when typed with Option on a macOS keyboard.
 
-- **Static stylesheet splitting by layout and site switches.** `main.css` now
-  bundles 118 core layers instead of 123, moving `expo` + `shell/blog-gallery`
-  (`expo.css`), `landing` (`landing-page.css`), `experimental-presets`
-  (`experimental-presets.css`), and `document-compare` (`compare.css`) into
-  static optional bundles loaded in fixed cascade order before `project.css`
-  and the RTL artifact. Blog lists load gallery CSS when they render the
-  gallery. Landing layout names follow Hugo's case-insensitive lookup. A
-  standalone Print layout calling `head-css.html` omits Expo and Duo View.
-  Landing content links retain their printed underline, and site-owned Landing
-  shells keep their print link styling. Site rules can still override Landing
-  heading links at equal specificity. A site-wide `.lead` rule preserves the
-  Expo introduction's width. Open Duo View panes follow the host's preset
-  when a reader changes it in another tab.
-  All 52 Bootstrap layers stay in core. Site-owned shells continue to request
-  `chrome`, `landing`, `search` and `compare` by name. On Hugo 0.171.0 a
-  default Paper reading page with Duo View off loads 528,835 B of theme CSS
-  (78,964 B gzip), down from 655,253 B (99,583 B gzip), with the same request count.
+- **Stylesheets by layout and reader action.** Landing and Expo have separate
+  stylesheets. A site offering the six presets loads the palette stylesheet.
+  Duo View fetches its dialog styles on open, preserving their cascade
+  position before project overrides. Visiting more layouts can add files to
+  a session. Custom shells retain the named `chrome`, `landing`, `search` and
+  `compare` bundles. Call `partial "head-css.html" .` per page in a custom head.
 
 - Per-page Markdown and section `llms-full.txt` reuse the rendered document
   within the same site, language, version and role.
@@ -188,6 +183,24 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   fully visible, and editable images keep their original links.
 
 ### Fixed
+
+- Legacy `compare/targets.html` translations retain their current version,
+  **B** shortcut and palette action. Switching axes from the right iframe
+  keeps keyboard focus in the reader.
+- An Expo home loads its gallery styles. Blog homes retain the home navbar.
+  The legacy Hugo `_internal` Open Graph, Twitter and Schema template names
+  forward to their metadata partials.
+- A version-menu entry for the current manual preserves local and translated
+  links. A missing menu translation on a single-version site falls back to
+  the language home. Extensionless static files resolve under a deployment
+  prefix. A host-owned file path keeps its root when absent from static mounts.
+- Menu destinations are cached per site. Fast search builds retain the
+  assembled index per role, version and language. Relative URL builds and
+  Hugo server use synchronous rendering. Indexing download steps and math
+  uses the HTML markup scope even when another output is active.
+- Descriptions decode HTML entities once. The Docsy repository aliases accept
+  `github_branch: HEAD`, `github_subdir: .` and a product URL with a fragment.
+  A narrower preset menu preserves choices offered by other languages.
 
 - Explicit audience-space links open the article published at the requested
   address, including under a deployment subpath. Static directory indexes and

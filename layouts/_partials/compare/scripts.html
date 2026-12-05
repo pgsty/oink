@@ -1,4 +1,4 @@
-{{- $targets := partialCached "compare/targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $targets := partialCached "compare/page-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
 {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
 {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}

@@ -41,9 +41,8 @@
 </style>
 
 {{ if $preset.menu -}}
-{{/* Apply a reader's stored preset before the stylesheet paints. Only the
-     presets this site offers are accepted; anything else is removed so the
-     site default reaches the reader again. appearance.js owns later changes. */ -}}
+{{/* Apply a stored preset offered by this site before the stylesheet paints.
+     A known preset left by another language stays available on return. */ -}}
 <script>
   (function() {
     {{ if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
@@ -56,8 +55,8 @@
     try {
       preset = localStorage.getItem('td-preset');
       if (preset !== null && allowed.indexOf(preset) < 0) {
+        if (!Object.hasOwn(canvases, preset)) localStorage.removeItem('td-preset');
         preset = null;
-        localStorage.removeItem('td-preset');
       }
     } catch (_) {
       // Storage blocked: the server-rendered site default stays.

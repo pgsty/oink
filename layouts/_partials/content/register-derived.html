@@ -1,5 +1,5 @@
 {{- $page := .page -}}
-{{- if eq (lower ($page.Store.Get "tdOutputFormat" | default "html")) "html" -}}
+{{- if eq (partial "content/markup-format.html" $page) "html" -}}
   {{- $html := printf "%s" .html -}}
   {{- $raw := printf "%s" (.raw | default "") -}}
   {{- if or

@@ -29,6 +29,8 @@
 {{- range $key, $value := $repo -}}
   {{- if not (or (isset $aliases $key) (in (slice "platform" "project_platform" "label" "urls") $key)) -}}
     {{- warnf "%s has unknown key %q at %s; ignoring it" $prefix $key $where -}}
+  {{- else if eq $value nil -}}
+    {{- /* An empty YAML field inherits the resolved setting. */ -}}
   {{- else if and (not $page) (eq (printf "%T" $value) "string") (not (strings.TrimSpace $value)) -}}
     {{- /* The theme's blank site defaults leave legacy settings in effect. */ -}}
   {{- else -}}
@@ -53,7 +55,7 @@
     {{- warnf "%s must be a string at %s; omitting file actions" $labels.branch $where -}}
   {{- else if not $value -}}
     {{- $branch = "main" -}}
-  {{- else if or (findRE `[\x00-\x20\x7f\\?*\[~^:]|\.\.|@\{|//|(^|/)\.|\.lock(/|$)|^[-/]|[./]$` $value) (eq $value "HEAD") -}}
+  {{- else if or (findRE `[\x00-\x20\x7f\\?*\[~^:]|\.\.|@\{|//|(^|/)\.|\.lock(/|$)|^[-/]|[./]$` $value) (and (eq $value "HEAD") (not (hasSuffix $labels.branch "github_branch"))) -}}
     {{- warnf "invalid %s %q at %s; omitting file actions" $labels.branch $value $where -}}
   {{- else -}}
     {{- $branch = $value -}}
@@ -64,6 +66,8 @@
   {{- $subdir = false -}}
   {{- if ne (printf "%T" $value) "string" -}}
     {{- warnf "%s must be a string at %s; omitting file actions" $labels.subdir $where -}}
+  {{- else if and (eq $value ".") (hasSuffix $labels.subdir "github_subdir") -}}
+    {{- $subdir = "" -}}
   {{- else if findRE `[\x00-\x1f\x7f\\]|(^|/)(\.\.?(/|$)|[A-Za-z]:)` $value -}}
     {{- warnf "invalid %s %q at %s; omitting file actions" $labels.subdir $value $where -}}
   {{- else -}}

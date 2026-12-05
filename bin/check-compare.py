@@ -25,7 +25,7 @@ PANE_RUNS = {
     'clipboard', 'code-block', 'content-components', 'dark-mode', 'diagram', 'drawio', 'expo',
     'expo-geometry', 'filetree', 'image-zoom', 'landing', 'markmap', 'media', 'mermaid', 'palette-model',
     'plantuml', 'plantuml-browser', 'search-engine', 'surface-coordinator', 'swagger-init',
-    'table-reader', 'tabs', 'redoc-frame', 'rich-copy',
+    'table-reader', 'tabs', 'redoc-frame', 'rich-copy', 'language-preference', 'language-suggest',
 }
 HOST_ONLY = {'compare-scroll', 'compare-targets', 'document-compare'}
 # Every visible reader string is localized in Hugo and handed to the runtime.
@@ -305,6 +305,18 @@ def check_version_and_role_compare(hugo: str, errors: list[str]) -> None:
         spec_cfg = manifest(spec_html)
         require(spec_cfg is not None and [t['url'] for t in spec_cfg['targets']] == ['/manual/spec/v1/zh/rfc/001/'],
                 f'spec: expected isolated spec v1 target, got {spec_cfg and spec_cfg["targets"]}', errors)
+        override = site / "layouts/_partials/compare/targets.html"
+        override.parent.mkdir(parents=True, exist_ok=True)
+        override.write_text('{{ return (slice (dict "url" "/zh/docs/both/" "code" "zh" "label" "中文" "direction" "ltr")) }}')
+        legacy = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+                                   "--destination", str(public)], capture_output=True, text=True)
+        require(legacy.returncode == 0, legacy.stderr, errors)
+        legacy_html = (public / 'en/docs/both/index.html').read_text()
+        cfg = manifest(legacy_html)
+        require(cfg and cfg["shortcuts"] == {"translation": "B", "version": ""}
+                and cfg["targets"][0]["version"] == cfg["current"]["version"]
+                and "data-td-compare-translation" in legacy_html and '"compare_translations"' in legacy_html,
+                "a translation-only override must keep its B shortcut, label and palette action", errors)
         print('Comparison output: version + role isolation built')
 
 

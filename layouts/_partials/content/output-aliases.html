@@ -16,7 +16,7 @@
 {{- $dir := path.Join "/" $hostDir (strings.TrimPrefix $baseDir (urls.Parse $output.Permalink).Path) -}}
 {{- $suffix := $output.MediaType.FirstSuffix.FullSuffix -}}
 {{- if eq (path.Base $dir) (print $output.Format.BaseName $suffix) }}{{ $dir = path.Dir $dir }}{{ end -}}
-{{- $ugly := $site.Current.Conf.IsUglyURLs $page.Section -}}
+{{- $ugly := (try ($site.Current.Conf.IsUglyURLs $page.Section)).Value -}}
 {{- $aliases := slice -}}
 {{- range $page.Params.aliases -}}
   {{- $alias := path.Join (cond (hasPrefix . "/") $formatRoot (path.Dir $dir)) . -}}

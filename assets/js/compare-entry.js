@@ -9,6 +9,18 @@
   const buttons = [...document.querySelectorAll('[data-td-compare-open]')];
   const status = document.querySelector('[data-td-compare-error]');
   let pending;
+  let stylesheet;
+  function loadStylesheet() {
+    const slot = document.querySelector('template[data-td-compare-style]');
+    if (!slot) return; // Custom shells may supply the public compare bundle themselves.
+    if (!stylesheet) stylesheet = new Promise((resolve, reject) => {
+      const sheet = slot.content.firstElementChild.cloneNode(false);
+      sheet.onload = resolve;
+      sheet.onerror = () => { sheet.remove(); stylesheet = null; reject(new Error(config.labels.error)); };
+      slot.before(sheet);
+    });
+    return stylesheet;
+  }
   let opening;
   let pendingResumeToken = null;
   function open(trigger, options) {
@@ -23,7 +35,7 @@
       document.head.appendChild(script);
     });
     buttons.forEach(button => { button.setAttribute('aria-disabled', 'true'); button.setAttribute('aria-busy', 'true'); });
-    opening = pending.then(() => {
+    opening = Promise.all([pending, loadStylesheet()]).then(() => {
       // A reload can start loading the reader before the user presses Back.
       // Do not turn that completed traversal into a new reader history entry.
       if (options?.resumeToken && history.state?.oinkCompareReader !== options.resumeToken) return;

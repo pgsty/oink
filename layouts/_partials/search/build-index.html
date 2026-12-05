@@ -11,9 +11,9 @@
 {{- range $page := $selection.pages -}}
   {{- with $selection.formats.Get $page.Path -}}
     {{- $entry := $entries.Get $page.Path -}}
-    {{- if $entry -}}
-      {{- $entries.Delete $page.Path -}}
-    {{- else -}}
+    {{- /* Workers can skip pages the assembler has already visited. */ -}}
+    {{- if $.entries }}{{ $entries.Set (print "done:" $page.Path) true }}{{ $entries.Delete $page.Path }}{{ end -}}
+    {{- if not $entry -}}
       {{- $entry = partial "search/page-entry.html" (dict "page" $page "opts" $opts "html" . "publishingHTML" $publishingHTML) -}}
     {{- end -}}
     {{- $rows.Set $page.Path $entry -}}

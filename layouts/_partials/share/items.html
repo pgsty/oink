@@ -81,7 +81,7 @@
     {{- else if eq $entry.form "qr" -}}
       {{- $address := urls.Parse $page.Permalink -}}
       {{- if not (and $address.Hostname (in (slice "http" "https") $address.Scheme)) -}}
-        {{- warnf "share qr: set an absolute HTTP(S) baseURL to share %s across devices; omitting the QR code" $path -}}
+        {{- warnf "share qr: set an absolute HTTP(S) baseURL to share links across devices; omitting QR codes" -}}
         {{- continue -}}
       {{- end -}}
       {{- $result := try (images.QR $page.Permalink (dict "targetDir" "images/qr" "scale" 5)) -}}

@@ -219,7 +219,7 @@
     "kind" "invoke" "available" $keyboardNav "disabledReason" (cond $keyboardNav "" (printf "%s: %s" $browseTitle $unavailable)) "url" ""
     "target" "self" "placements" (cond $keyboardNav $paletteOnly $noPlacement) "options" (slice))
 -}}
-{{- $compareTargets := partialCached "compare/targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) ($p.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $compareTargets := partialCached "compare/page-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) ($p.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if gt (len (where $compareTargets "version" $p.Site.Version.Name)) 0 -}}
   {{- $actions = $actions | append (dict "id" "compare_translations" "title" (T "ui_compare_view") "description" (T "ui_shortcut_compare")
     "icon" "fa-solid fa-code-compare" "keywords" (slice (T "ui_compare_view") (T "ui_shortcut_compare") "duo" "bilingual" "compare" "side by side" "translation" "language")

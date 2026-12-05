@@ -6,8 +6,8 @@
        configuration or page layout needs: `expo` (Expo and rendered Blog
        galleries in HTML), `landing-page` (Home and Landing in HTML and
        Print), `experimental-presets`
-       (sites offering GitHub, Ink, News or Terminal), and `compare` (HTML pages
-       when `params.ui.compare: true`).
+       (sites offering GitHub, Ink, News or Terminal), and `compare` (when
+       opening Duo View on sites with `params.ui.compare: true`).
 
        The site-owned shell bundles serve custom shells that do not load `main`:
        `chrome` (tokens, typography, palettes, navbar and appearance controls),
@@ -48,7 +48,7 @@
     "media" "social" "map"
     "tabs" "content-components" "diagram" "swagger" "rtl" "shell/tokens"
     "shell/layout" "shell/sidebar" "shell/toc" "shell/search" "shell/blog"
-    "shell/featured" "shell/page-context"
+    "shell/featured" "shell/page-context" "shell/compare-entry"
     "shell/kbd-nav" "/third_party/inter/normal" "/third_party/inter/italic"
     "/third_party/ibm-plex-sans/normal" "/third_party/ibm-plex-sans/italic"
     "brand" "site-navbar" "theme-toggle" "appearance" "presets"
@@ -78,6 +78,6 @@
     "charset" "shell/search"
   )
   "compare" (slice
-    "charset" "document-compare"
+    "charset" "shell/compare-entry" "document-compare"
   )
 ) -}}

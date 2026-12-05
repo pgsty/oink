@@ -11,8 +11,8 @@
 {{- $base := urls.Parse .BaseURL -}}
 {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
 {{- $role := "" -}}
-{{- if or (not .Role.IsDefault) .Current.Conf.DefaultContentRoleInSubdir }}{{ $role = print "/" .Role.Name }}{{ end -}}
-{{- $versionPrefix := or (gt (len $desc.versions) 1) (not .Version.IsDefault) .Current.Conf.DefaultContentVersionInSubdir -}}
+{{- if or (not .Role.IsDefault) (partialCached "hugo/site-config.html" . .).roleSubdir }}{{ $role = print "/" .Role.Name }}{{ end -}}
+{{- $versionPrefix := or (gt (len $desc.versions) 1) (not .Version.IsDefault) (partialCached "hugo/site-config.html" . .).versionSubdir -}}
 {{- $dimensions := $desc.languages -}}
 {{- if $versionPrefix }}{{ $dimensions = $dimensions | append $desc.versions }}{{ end -}}
 {{- if or $role (gt (len $roles.order) 1) }}{{ $dimensions = $dimensions | append $roles.order }}{{ end -}}

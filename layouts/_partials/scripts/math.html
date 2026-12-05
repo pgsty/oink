@@ -1,5 +1,5 @@
 {{- $display := not (eq ($.Type) "inline") -}}
-{{- $format := lower ($.Page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $.Page -}}
 {{- $opts := dict "output" "htmlAndMathml" "displayMode" $display -}}
 {{ with try (transform.ToMath .Inner $opts) -}}
   {{ with .Err -}}

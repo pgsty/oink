@@ -516,6 +516,10 @@ function setup({ controlledAnimationFrame = false, dataset = {} } = {}) {
   assert.equal(slash.input.value, '>');
   slash.controller.close();
 
+  pressKey(slash, { key: '\\', code: 'Digit7', altKey: true, shiftKey: true });
+  assert.equal(slash.input.value, '>', 'a Mac Option-produced backslash opens commands');
+  slash.controller.close();
+
   const commandOpened = pressKey(slash, { key: '\\' });
   assert.equal(slash.controller.isOpen(), true, '\\ did not open the Palette');
   assert.equal(slash.input.value, '>', '\\ did not seed command mode');

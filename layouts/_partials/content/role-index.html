@@ -30,7 +30,7 @@
   {{- $globalDefaultVer := "" -}}
   {{- $globalDefaultLang := "" -}}
   {{- range $s := $roleSites -}}
-    {{- if or (not $isDefault) $s.Current.Conf.DefaultContentRoleInSubdir -}}
+    {{- if or (not $isDefault) (partialCached "hugo/site-config.html" $s $s).roleSubdir -}}
       {{- partialCached "content/role-output-audit.html" $s $s.Language.Lang $s.Version.Name $s.Role.Name -}}
     {{- end -}}
     {{- if $s.Version.IsDefault }}{{ $globalDefaultVer = $s.Version.Name }}{{ end -}}

@@ -1,0 +1,13 @@
+{{- /* Optional Hugo internals have no public template equivalents. If the
+       upstream shape changes, keep ordinary builds on the synchronous path. */ -}}
+{{- $role := try (.Current.Conf.DefaultContentRoleInSubdir) -}}
+{{- $version := try (.Current.Conf.DefaultContentVersionInSubdir) -}}
+{{- $aliases := try (not .Current.Conf.GetConfig.DisableAliases) -}}
+{{- $defer := try (not (or .Current.Conf.Watching .Current.Conf.GetConfig.RelativeURLs
+      .Current.Conf.CanonifyURLs (.Current.Conf.GetConfigSection "build").BuildStats.Enabled)) -}}
+{{- $content := try (.Current.PathSpec.BaseFs.Content.Fs) -}}
+{{- $static := try (.Current.PathSpec.BaseFs.StaticFs .Language.Lang) -}}
+{{- $parser := try (.Current.Conf.PathParser) -}}
+{{- return (dict "roleSubdir" $role.Value "versionSubdir" $version.Value
+      "emitAliases" $aliases.Value "deferSearch" $defer.Value
+      "contentFS" $content.Value "staticFS" $static.Value "pathParser" $parser.Value) -}}

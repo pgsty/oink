@@ -1,0 +1,9 @@
+{{- /* Site overrides from 1.8 return translation targets without a version. */ -}}
+{{- $targets := partial "compare/targets.html" . -}}
+{{- $normalized := slice -}}
+{{- range $targets -}}
+  {{- $target := . -}}
+  {{- if not .version }}{{ $target = merge . (dict "version" $.Site.Version.Name "latest" $.Site.Version.IsDefault) }}{{ end -}}
+  {{- $normalized = $normalized | append $target -}}
+{{- end -}}
+{{- return $normalized -}}

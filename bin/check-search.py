@@ -397,6 +397,14 @@ def build_probe(site: Path, **config: Any) -> None:
 
 
 def validate_dialog_callers(workspace: Path) -> None:
+    relative = workspace / "relative"
+    build_probe(relative, relativeURLs=True)
+    run_hugo(relative, relative / "public", workspace / "cache-relative")
+    page = (relative / "public/docs/one/index.html").read_text()
+    match = re.search(r'data-td-index-src="([^"]+)"', page)
+    require(match and match[1].startswith("../../") and
+            (relative / "public/docs/one" / match[1]).is_file(),
+            "relativeURLs search index must resolve from the nested document")
     site, output = workspace / "callers", workspace / "callers-public"
     build_probe(site, languages={"en": {"weight": 1}, "zh": {"weight": 2, "params": {
         "offline_search_max_results": 37}}})
@@ -513,6 +521,11 @@ def validate_server_dependency(workspace: Path) -> None:
     site = workspace / "serve"
     build_probe(site, build={"cacheBusters": [{"source": "[.]md$", "target": "offline-search"}]})
     write_probe(site / "content/docs/one.md", "---\ntitle: One\n---\n{{< related-title >}}\n")
+    write_probe(site / "content/docs/download.md",
+                "---\ntitle: Download\noutputs: [HTML, print, markdown, RSS]\n---\n{{< download \"probe\" >}}\n")
+    write_probe(site / "data/download/probe.yaml",
+                "version: 1.0.0\nchannels:\n  - id: local\n    kind: rolling\n    title: DownloadMarker\n"
+                "    steps:\n      - code: echo DownloadStepMarker\n        lang: sh\n")
     linked = site / "content/docs/two.md"
     write_probe(linked, "---\ntitle: BeforeEdit\n---\nLinked page.\n")
     write_probe(site / "layouts/_shortcodes/related-title.html", '{{ (.Page.Site.GetPage "/docs/two").Title }}')
@@ -537,8 +550,10 @@ def validate_server_dependency(workspace: Path) -> None:
                         src = re.search(r'data-td-index-src="([^"]+)"', html)
                         if src and title in html:
                             with urlopen(url + src[1], timeout=2) as response:
-                                doc = by_suffix(json.load(response), "/docs/one/")
-                            if title in doc["body"]:
+                                index = json.load(response)
+                            doc = by_suffix(index, "/docs/one/")
+                            download = by_suffix(index, "/docs/download/")
+                            if title in doc["body"] and "DownloadStepMarker" in download["body"]:
                                 break
                     except (URLError, TimeoutError, json.JSONDecodeError):
                         pass

@@ -850,6 +850,9 @@ params:
   ui:
     blog_index_size: 1
 """)
+        write("layouts/legacy-head.html", '{{ template "_internal/opengraph.html" . }}'
+              '{{ template "_internal/twitter_cards.html" . }}{{ template "_internal/schema.html" . }}')
+        write("content/docs/legacy-head.md", "---\ntitle: Legacy head\nlayout: legacy-head\ndescription: Tea &amp; coffee\n---\n")
         for mode, toggle in (("list", False), ("cards", False), ("table", False), ("table-toggle", True)):
             fm = f"title: {mode}\ntype: blog\nblog_index: {mode.split('-')[0]}\nblog_index_toggle: {str(toggle).lower()}\n"
             for suffix in ("", ".zh"):
@@ -910,6 +913,10 @@ params:
             if log.count(message) != 1:
                 errors.append(f"expected one diagnostic for {value!r}, got {log.count(message)}")
         public = site / "public"
+        legacy_head = (public / "docs/legacy-head/index.html").read_text()
+        if not all(marker in legacy_head for marker in ('property="og:url"', 'name="twitter:card"', 'application/ld+json', 'Tea &amp; coffee')) or '&amp;amp;' in legacy_head:
+            errors.append("legacy Hugo metadata templates must resolve and escape descriptions once")
+
         for prefix in ("", "zh/"):
             for mode in ("list", "cards", "table-toggle"):
                 relative = f"{prefix}{mode}/page/2/"

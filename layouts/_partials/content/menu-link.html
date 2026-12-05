@@ -3,4 +3,13 @@
 {{- end -}}
 {{- /* MenuEntry.URL may already include the deployment path. Resolve the
        value the author configured, just as for a palette command. */ -}}
-{{- return partial "content/configured-link.html" (dict "page" .page "root" true "where" "the site menu" "value" (or .entry.PageRef .entry.MenuConfig.URL)) -}}
+{{- $site := .page.Site -}}
+{{- $value := or .entry.PageRef .entry.MenuConfig.URL -}}
+{{- if and .entry.PageRef (not .entry.Page) -}}
+  {{- $identity := partialCached "content/version-identity.html" .page $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- if not $identity.native -}}
+    {{- with partial "content/published-html.html" $site.Home }}{{ return (dict "href" .RelPermalink "state" "page") }}{{ end -}}
+    {{- return (dict "href" "" "state" "missing") -}}
+  {{- end -}}
+{{- end -}}
+{{- return partialCached "content/configured-link.html" (dict "page" $site.Home "root" true "where" "the site menu" "value" $value) $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name "main-menu" $value -}}

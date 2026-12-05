@@ -1,6 +1,6 @@
 {{- $page := .page -}}
 {{- $step := .step -}}
-{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
 {{- if eq $format "markdown" -}}
   {{- $fenceLength := 3 -}}
   {{- range findRE "`+" $step.code -}}

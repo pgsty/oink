@@ -1290,9 +1290,11 @@ menus:
     - {{name: Deployed, url: /manual/service/?from=menu#start}}
     - {{name: More, identifier: group}}
     - {{name: Guide, pageRef: /docs/guide, parent: group}}
+    - {{name: English blog, pageRef: /blog}}
 params:
   links: {{missing: error}}
   versions:
+    - {{version: latest, url: /manual/docs/}}
     - {{version: old, url: /manual/v1.0.0/}}
     - {{version: old-zh, url: 'https://VERSIONS.example.org/manual/zh/classic/'}}
     - {{version: foreign, url: 'https://other.example.org/manual/zh/classic-next/'}}
@@ -1321,14 +1323,14 @@ outputs: {{home: [HTML, LLMS], page: [HTML, markdown]}}
     (shadow / "manual.zh.md").write_text("---\ntitle: Local manual\nslug: translated\n---\n")
     static = site / "static"
     for file in ("v1.0.0/docs/guide/index.html", "docs/reader/files/spec.pdf", "zh/docs/reader/files/spec.pdf",
-                 "shared/notes.md", "icon.svg"):
+                 "shared/notes.md", "icon.svg", "key"):
         target = static / file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("fixture")
     body = f"""---
 title: Reader
 ---
-[Old guide]({archived}?q=1#install) [Old ZH]({guide}) [Archive query]({guide}?q=1#install)
+[Key](/key) [Host script](/install.sh) [This manual](/manual/docs/guide.md)\n\n[Old guide]({archived}?q=1#install) [Old ZH]({guide}) [Archive query]({guide}?q=1#install)
 
 [Archive root]({directory}) [Translated shadow]({directory}/manual/?q=1#x) [Adjacent]({directory}-next/guide/)
 
@@ -1349,11 +1351,16 @@ title: Reader
     for lang in ("en", "zh"):
         (docs / f"guide.{lang}.md").write_text("---\ntitle: Current guide\n---\n")
         (docs / f"reader.{lang}.md").write_text(body)
+    (site / "content/blog").mkdir()
+    (site / "content/blog/_index.md").write_text("---\ntitle: English blog\n---\n")
     log = build_site(site, temp, hugo)
     for prefix in ("", "zh/"):
         page = unescape((public / prefix / "docs/reader/index.html").read_text())
         md = (public / prefix / "docs/reader/index.md").read_text()
-        for label, href in (("Old guide", archived + "?q=1#install"), ("Old badge", archived),
+        if prefix and 'href="/manual/zh/"' not in next(
+                tag for tag in re.findall(r"<a [^>]+>", page) if 'data-td-navbar-label="English blog"' in tag):
+            raise ValueError("missing menu pageRef must link to the language home")
+        for label, href in (("Key", "/manual/key"), ("Host script", "/install.sh"), ("This manual", f"/manual/{prefix}docs/guide/"), ("Old guide", archived + "?q=1#install"), ("Old badge", archived),
                             ("Old ZH", guide), ("Archive query", guide + "?q=1#install"), ("Old ZH badge", guide),
                             ("Archive root", directory), ("Translated shadow", directory + "/manual/?q=1#x"),
                             ("Adjacent", f"/manual/{prefix}manual/zh/classic-next/local-guide/"),
@@ -1812,6 +1819,7 @@ module:
     (site / "latest/shelf/_index.md").write_text("---\ntitle: Borrowed shelf\nsidebar_root_for: self\n---\n")
     (site / "downloads").mkdir()
     (site / "downloads/notes.md").write_text("Shared notes")
+    (site / "downloads/favicon.svg").write_bytes((FIXTURE / "static/favicon.svg").read_bytes())
     shared_md = site / "downloads/files/index.md"
     shared_md.parent.mkdir()
     shared_md.write_text("Shared static document")

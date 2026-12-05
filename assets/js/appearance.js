@@ -157,7 +157,6 @@
     if (!names.length) return null;
     if (names.indexOf(name) < 0) {
       name = sitePreset();
-      try { window.localStorage.removeItem(KEY); } catch (_) {}
     }
     if (store) showStorageNote(!remember(name));
 

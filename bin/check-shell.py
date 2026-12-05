@@ -464,8 +464,8 @@ def check_sources() -> list[str]:
             "' no longer toggles the shortcut help dialog", errors)
     require("if (key === 'h') return openHistory(event);" in keyboard
             and "if (key === 'g') return goHome(event);" in keyboard
-            and "if (key === 'c') return cycleRole(event);" in keyboard
-            and "if (key === 'v') return openCompare(event, 'version');" in keyboard
+            and "if (key === 'c') return cycleRole(event) || openPalette(event, true);" in keyboard
+            and "if (key === 'v') return openCompare(event, 'version') || cycleChoice(event, 'switch_version');" in keyboard
             and "if (key === 'o') return toggleAll(event);" in keyboard
             and "if (key === '-') return adjustWidth(event, -1);" in keyboard,
             "H, G, C, V, O or -/= no longer reach history, home, roles, version Duo View, fold-all or the reading width", errors)

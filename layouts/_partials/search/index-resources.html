@@ -15,6 +15,8 @@
      Empty sites publish no index. Roles with a directory prefix publish both
      files under their site directory so a prefix rule confines them.
      Call it through partialCached, keyed by base URL, language, version and role. */ -}}
+{{- $cfg := partialCached "search/config.html" . .Site -}}
+{{- if $cfg.defer }}{{ with $cfg.cache.Get "resources" }}{{ return . }}{{ end }}{{ end -}}
 {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{- return (dict "index" false "body" false "bytes" 0) -}}
 {{- end -}}
@@ -28,7 +30,6 @@
 {{- $key := $lang -}}
 {{- if not .Site.Version.IsDefault }}{{ $key = printf "%s.%s" .Site.Version.Name $key }}{{ end -}}
 {{- if not .Site.Role.IsDefault }}{{ $key = printf "%s.%s" .Site.Role.Name $key }}{{ end -}}
-{{- $cfg := partialCached "search/config.html" . .Site -}}
 {{- $content := "" -}}
 {{- $body := false -}}
 {{- $bytes := 0 -}}

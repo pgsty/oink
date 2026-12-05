@@ -1,10 +1,10 @@
 {{- /* The publication directory exists independently of a home output.
        Multihost languages have separate origins and no language URL prefix. */ -}}
 {{- $root := strings.TrimSuffix "/" (urls.Parse .BaseURL).Path -}}
-{{- if or (not .Role.IsDefault) .Current.Conf.DefaultContentRoleInSubdir -}}
+{{- if or (not .Role.IsDefault) (partialCached "hugo/site-config.html" . .).roleSubdir -}}
   {{- $root = print $root "/" .Role.Name -}}
 {{- end -}}
-{{- if or (not .Version.IsDefault) .Current.Conf.DefaultContentVersionInSubdir -}}
+{{- if or (not .Version.IsDefault) (partialCached "hugo/site-config.html" . .).versionSubdir -}}
   {{- $root = print $root "/" .Version.Name -}}
 {{- end -}}
 {{- if not hugo.IsMultihost }}{{ $root = print $root .LanguagePrefix }}{{ end -}}

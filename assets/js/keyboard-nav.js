@@ -1291,12 +1291,12 @@
       return true;
     }
 
-    function openPalette(event) {
+    function openPalette(event, commandMode) {
       var owner = palette();
       var instance = owner && owner.instance;
       if (instance && typeof instance.open === 'function') {
         event.preventDefault();
-        instance.open(event);
+        instance.open(event, commandMode ? owner.commandPrefix || '>' : undefined);
         return true;
       }
       // A deliberately standalone consumer homepage may not load the palette
@@ -1306,7 +1306,7 @@
       if (!fallback) return false;
       event.preventDefault();
       try {
-        win.sessionStorage.setItem(PALETTE_KEY, 'search');
+        win.sessionStorage.setItem(PALETTE_KEY, commandMode ? 'command' : 'search');
       } catch (_) {
         /* storage may be unavailable; navigation remains useful */
       }
@@ -1473,10 +1473,18 @@
     function markAvailability(root) {
       if (!root || !root.querySelectorAll) return;
       Array.prototype.forEach.call(root.querySelectorAll('[data-td-shortcut]'), function (row) {
-        var check = SHORTCUTS[row.getAttribute('data-td-shortcut')];
+        var id = row.getAttribute('data-td-shortcut');
+        var check = SHORTCUTS[id];
         var available = true;
         try {
           available = !check || Boolean(check());
+          var fallback = row.querySelector('[data-td-shortcut-fallback]');
+          if (fallback) {
+            var useFallback = !available && (id === 'role' ? hasSearch() : Boolean(nextChoice('switch_version')));
+            row.querySelector('[data-td-shortcut-primary]').hidden = useFallback;
+            fallback.hidden = !useFallback;
+            available = available || useFallback;
+          }
         } catch (_) {
           available = false;
         }
@@ -1911,7 +1919,7 @@
         return;
       }
       if (key === 'x') return cycleLanguage(event);
-      if (key === 'c') return cycleRole(event);
+      if (key === 'c') return cycleRole(event) || openPalette(event, true);
       if (key === 'r') {
         if (cycleNavbar()) event.preventDefault();
         return;
@@ -1931,7 +1939,7 @@
 
       // View
       if (key === 'b') return openCompare(event, 'translation');
-      if (key === 'v') return openCompare(event, 'version');
+      if (key === 'v') return openCompare(event, 'version') || cycleChoice(event, 'switch_version');
       if (hasReadingShortcuts() && key === 'z') {
         event.preventDefault();
         return setZen(!html.hasAttribute('data-td-kbd-zen'));

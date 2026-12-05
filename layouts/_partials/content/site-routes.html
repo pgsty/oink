@@ -7,7 +7,7 @@
 {{- $base := urls.Parse .BaseURL -}}
 {{- $origin := print $base.Scheme "://" $base.Host $root -}}
 {{- $routes := newScratch -}}
-{{- $emitAliases := not .Current.Conf.GetConfig.DisableAliases -}}
+{{- $emitAliases := (partialCached "hugo/site-config.html" . .).emitAliases -}}
 {{- if or $known .Pages -}}
   {{- $prefix := print $root "/" -}}
   {{- $baseDir := strings.TrimSuffix "/" $base.Path -}}

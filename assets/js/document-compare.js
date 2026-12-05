@@ -577,6 +577,8 @@
     }
 
     function load(pane, descriptor, mark) {
+      // Removing the focused iframe would leave the keyboard outside the dialog.
+      if (pane.frame && document.activeElement === pane.frame) title.focus({ preventScroll: true });
       pane.dispose?.();
       pane.failed = false;
       state.map = null; updateSyncState();

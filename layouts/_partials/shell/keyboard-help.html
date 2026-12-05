@@ -27,7 +27,7 @@
     (dict "id" "page-move" "keys" (slice "Q" "E") "label" (T "ui_shortcut_page_move"))
     (dict "id" "heading-move" "keys" (slice "K" "J") "label" (T "ui_shortcut_heading_move"))
     (dict "id" "language" "keys" (slice "X") "label" (T "ui_shortcut_language"))
-    (dict "id" "role" "keys" (slice "C") "label" (T "ui_shortcut_role"))
+    (dict "id" "role" "keys" (slice "C") "label" (T "ui_shortcut_role") "fallback" (T "ui_shortcut_commands"))
     (dict "id" "route" "keys" (slice "R") "label" (T "ui_shortcut_route"))
     (dict "id" "history" "keys" (slice "H") "label" (T "ui_shortcut_history"))
     (dict "id" "home" "keys" (slice "G") "label" (T "ui_shortcut_home"))))
@@ -43,7 +43,7 @@
     (dict "id" "claude" "keys" (slice "]") "label" (T "ui_open_in_claude"))))
   (dict "id" "view" "title" (T "ui_shortcut_group_view") "rows" (slice
     (dict "id" "duo" "keys" (slice "B") "label" (T "ui_compare_view"))
-    (dict "id" "duo-version" "keys" (slice "V") "label" (T "ui_shortcut_compare_versions"))
+    (dict "id" "duo-version" "keys" (slice "V") "label" (T "ui_shortcut_compare_versions") "fallback" (T "ui_shortcut_version"))
     (dict "id" "zen" "keys" (slice "Z") "label" (T "ui_shortcut_reading_mode"))
     (dict "id" "markdown" "keys" (slice "M") "label" (T "post_view_markdown"))
     (dict "id" "style" "keys" (slice "T") "label" (T "ui_shortcut_style"))
@@ -68,7 +68,7 @@
         {{- range .rows }}
         <div class="td-shell-keyboard-help__row" data-td-shortcut="{{ .id }}">
           <dt><span class="td-kbd-sequence">{{ range .keys }}<kbd>{{ . }}</kbd>{{ end }}</span></dt>
-          <dd>{{ .label }}</dd>
+          <dd>{{ if .fallback }}<span data-td-shortcut-primary>{{ .label }}</span><span data-td-shortcut-fallback hidden>{{ .fallback }}</span>{{ else }}{{ .label }}{{ end }}</dd>
         </div>
         {{- end }}
       </dl>

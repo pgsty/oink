@@ -20,15 +20,17 @@
       {{- with strings.TrimSpace $value -}}
         {{- $checked := partial "content/url.html" (dict "value" . "kind" "web" "externalOnly" true "label" $.label "position" $.where) -}}
         {{- if and $checked.valid $checked.external -}}
-          {{- if or (strings.Contains . "?") (strings.Contains . "#") -}}
+          {{- $base := . -}}
+          {{- if and $legacy (eq $key "project_url") }}{{ $base = index (split $base "#") 0 }}{{ end -}}
+          {{- if or (strings.Contains $base "?") (strings.Contains $base "#") -}}
             {{- warnf "%s must not contain a query string or fragment at %s; dropping it" $.label $.where -}}
           {{- else -}}
-            {{- $parsed := urls.Parse . -}}
+            {{- $parsed := urls.Parse $base -}}
             {{- $hostname = lower $parsed.Hostname -}}
             {{- $port := $parsed.Port -}}
             {{- if or (and (eq $parsed.Scheme "https") (eq $port "443")) (and (eq $parsed.Scheme "http") (eq $port "80")) }}{{ $port = "" }}{{ end -}}
             {{- $host = printf "%s|%s" $hostname $port -}}
-            {{- $url = cond $legacy . (strings.TrimRight "/" $parsed.String) -}}
+            {{- $url = cond $legacy $base (strings.TrimRight "/" $parsed.String) -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}

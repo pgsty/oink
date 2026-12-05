@@ -5,7 +5,11 @@
 {{- range where .Pages "Site.Home" .Home -}}
   {{- if and .File (partial "content/renders-page.html" .) }}{{ $pages.SetInMap "own" .Path . }}{{ end -}}
 {{- end -}}
-{{- $paths := partialCached "content/mounted-page-paths.html" (dict "fs" .Current.PathSpec.BaseFs.Content.Fs "dir" ".") "." -}}
+{{- $features := partialCached "hugo/site-config.html" . . -}}
+{{- $paths := slice -}}
+{{- if and $features.contentFS $features.pathParser -}}
+  {{- $paths = partialCached "content/mounted-page-paths.html" (dict "fs" $features.contentFS "parser" $features.pathParser "dir" ".") "." -}}
+{{- end -}}
 {{- range $paths -}}
   {{- if index ($pages.Get "own" | default dict) . }}{{ continue }}{{ end -}}
   {{- with $.GetPage . -}}

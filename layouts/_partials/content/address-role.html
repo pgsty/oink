@@ -15,7 +15,7 @@
   {{- $seg := index (split (strings.TrimPrefix "/" (strings.TrimPrefix $basePath $path)) "/") 0 -}}
   {{- $owner = index $.roles.byName $.roles.defaultRole -}}
   {{- with index $.roles.byName $seg -}}
-    {{- if or (not .isDefault) $s.Current.Conf.DefaultContentRoleInSubdir }}{{ $owner = . }}{{ end -}}
+    {{- if or (not .isDefault) (partialCached "hugo/site-config.html" $s $s).roleSubdir }}{{ $owner = . }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- return $owner -}}

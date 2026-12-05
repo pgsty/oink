@@ -48,7 +48,7 @@ PAGE_BUNDLES = {
     "expo": ["charset", "expo", "shell/blog-gallery"],
     "landing-page": ["charset", "landing"],
     "experimental-presets": ["charset", "experimental-presets"],
-    "compare": ["charset", "document-compare"],
+    "compare": ["charset", "shell/compare-entry", "document-compare"],
 }
 SHELL_BUNDLES = ("chrome", "landing", "search", "compare")
 SITE = {
@@ -133,7 +133,7 @@ def check_sources(lists: dict[str, list[str]]) -> None:
     expected_bundles = {"main", *PAGE_BUNDLES, *SHELL_BUNDLES}
     assert set(lists) == expected_bundles, f"unexpected stylesheets in layers.html: {sorted(lists)}"
     main = lists["main"]
-    assert len(main) == 118, f"expected 118 core layers, got {len(main)}"
+    assert len(main) == 119, f"expected 119 core layers, got {len(main)}"
     bootstrap = {p.relative_to(TD).with_suffix("").as_posix() for p in (TD / "bootstrap").rglob("*.css")}
     assert len(bootstrap) == 52 and bootstrap <= set(main), f"missing Bootstrap layers in main: {bootstrap - set(main)}"
     for name, expected in PAGE_BUNDLES.items():
@@ -144,7 +144,7 @@ def check_sources(lists: dict[str, list[str]]) -> None:
         missing = [layer for layer in layers if not layer_file(layer).is_file()]
         assert not missing, f"{name} lists layers that do not exist: {missing}"
         if name in PAGE_BUNDLES:
-            overlap = (set(layers) & set(main)) - {"charset"}
+            overlap = (set(layers) & set(main)) - ({"charset", "shell/compare-entry"} if name == "compare" else {"charset"})
             assert not overlap, f"optional bundle {name} duplicates layers already in main: {sorted(overlap)}"
         if name in SHELL_BUNDLES:
             # A site-owned shell bundle reuses the theme's layers; it has no source of its own.
@@ -192,16 +192,26 @@ def build(hugo: str, files: dict[str, str], environment: str) -> tuple[Path, lis
 
 
 class Stylesheets(HTMLParser):
-    def __init__(self, page: str):
+    def __init__(self, page: str, *, include_templates: bool = False):
         super().__init__()
         self.links = []
+        self.include_templates = include_templates
+        self.template_depth = 0
         self.feed(page)
         self.close()
 
     def handle_starttag(self, tag, attrs):
+        if tag == "template":
+            self.template_depth += 1
+        if self.template_depth and not self.include_templates:
+            return
         link = dict(attrs)
         if tag == "link" and "stylesheet" in link.get("rel", "").lower().split():
             self.links.append(link)
+
+    def handle_endtag(self, tag):
+        if tag == "template":
+            self.template_depth -= 1
 
 
 def stylesheet_links(page: str) -> list[str]:
@@ -275,7 +285,7 @@ def main() -> None:
         assert not (public / "css/experimental-presets.css").exists(), \
             "stable preset_menu: true must not publish experimental-presets.css"
 
-        # Enabling experimental presets and Duo View loads them in exact cascade order:
+        # Enabling experimental presets and Duo View reserves this cascade order:
         # main -> expo/landing-page -> experimental-presets -> compare -> project.
         full_features = {
             **PROJECT,
@@ -297,15 +307,15 @@ def main() -> None:
             assert actual == expected, f"css/{name}.css is not its layers in their listed order"
         assert stylesheet_links((public / "docs/api/index.html").read_text(encoding="utf-8")) == [
             "/css/fontawesome.css", "/css/main.css", "/css/experimental-presets.css",
-            "/css/compare.css", "/css/project.css", "/css/redoc.css",
+            "/css/project.css", "/css/redoc.css",
         ]
         assert stylesheet_links((public / "index.html").read_text(encoding="utf-8")) == [
             "/css/fontawesome.css", "/css/main.css", "/css/landing-page.css",
-            "/css/experimental-presets.css", "/css/compare.css", "/css/project.css",
+            "/css/experimental-presets.css", "/css/project.css",
         ]
         assert stylesheet_links((public / "expo/index.html").read_text(encoding="utf-8")) == [
             "/css/fontawesome.css", "/css/main.css", "/css/expo.css",
-            "/css/experimental-presets.css", "/css/compare.css", "/css/project.css",
+            "/css/experimental-presets.css", "/css/project.css",
         ]
         assert stylesheet_links((public / "_print/docs/index.html").read_text(encoding="utf-8")) == [
             "/css/fontawesome.css", "/css/main.css", "/css/experimental-presets.css",
@@ -315,6 +325,18 @@ def main() -> None:
         assert stylesheet_links((public / "_print/direct/index.html").read_text()) == [
             "/css/fontawesome.css", "/css/main.css", "/css/experimental-presets.css", "/css/project.css",
         ], "standalone Print must omit the HTML Expo and comparison stylesheets"
+
+        for rel in ("docs/api/index.html", "index.html", "expo/index.html"):
+            page = (public / rel).read_text()
+            slot = re.search(r'<template data-td-compare-style>\s*<link href="/css/compare.css"', page)
+            assert slot and slot.start() < page.index('href="/css/project.css"'), \
+                f"{rel} must keep an inert Duo View stylesheet before project overrides"
+        assert "data-td-compare-style" not in (public / "_print/docs/index.html").read_text()
+        expo_home, diagnostics = build(hugo, {"content/_index.md": "---\ntitle: Albums\ntype: expo\n---\n"}, "development")
+        built.append(expo_home.parent)
+        home = (expo_home / "index.html").read_text()
+        assert not diagnostics and "td-expo-content" in home and "/css/expo.css" in stylesheet_links(home)
+        assert "/css/landing-page.css" not in stylesheet_links(home), "Expo home used the Landing bundle"
 
         # Production minifies, fingerprints and protects core and every optional bundle.
         prod_files = {
@@ -334,7 +356,7 @@ def main() -> None:
             ("expo/index.html", (r"/css/expo\.min\.[0-9a-f]{64}\.css",)),
         ):
             page = (public / rel).read_text(encoding="utf-8")
-            links = Stylesheets(page).links
+            links = Stylesheets(page, include_templates=True).links
             for pattern in patterns:
                 matched = [link for link in links if re.fullmatch(pattern, link["href"])]
                 assert len(matched) == 1, f"{rel} must link one stylesheet matching {pattern}"
@@ -408,8 +430,6 @@ cascade:
                 expected.append("landing-page")
             if not lang:
                 expected.append("experimental-presets")
-                if not output:
-                    expected.append("compare")
             expected.append("project")
             links = [f"/guide/css/{name}.css" for name in expected]
             if lang == "ar":

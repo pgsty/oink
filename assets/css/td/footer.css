@@ -17,6 +17,13 @@
   font-size: 0.875rem;
 }
 
+@media screen {
+  .td-site-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
+  }
+}
+
 /* The brand stacks above the columns; the equal tracks of the base rule
    then spread the columns evenly across the full container width. */
 

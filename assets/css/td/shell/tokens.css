@@ -131,13 +131,13 @@
 }
 
 /* Override the inherited anchor offset, which assumes a 4rem fixed navbar. */
-html:has(body.td-shell-chrome) {
+html:has(> body.td-shell-chrome) {
   scroll-padding-top: 1.5rem;
 }
 
 /* With the sticky navbar on, fixed rails and anchor jumps clear its height.
    Set on html so the scroll-padding above and every body descendant share it. */
-html:has(body.td-shell-chrome--navbar) {
+html:has(> body.td-shell-chrome--navbar) {
   --td-shell-nav-h: 50px;
   scroll-padding-top: calc(var(--td-shell-nav-h) + 1.5rem);
 }
@@ -145,7 +145,7 @@ html:has(body.td-shell-chrome--navbar) {
 /* On narrow shell pages the document subnav remains sticky even without the
    desktop navbar. Keep deep-linked headings below that occupied top region. */
 @media (max-width: 767.98px) {
-  html:has(body.td-shell-chrome) {
+  html:has(> body.td-shell-chrome) {
     scroll-padding-top: var(--td-scroll-padding-top);
   }
 }
@@ -196,8 +196,10 @@ html:has(body.td-shell-chrome--navbar) {
   font-size: calc(var(--td-shell-icon-size, 18px) * 0.8);
 }
 
-/* The prepaint script suppresses first-frame animations; docs-shell.js clears it. */
-html[data-td-shell-no-anim] * {
+/* The prepaint script suppresses first-frame shell animations; docs-shell.js clears it.
+   Scoped to shell chrome rather than * so removing the marker never forces a
+   full-document style recalculation across thousands of article nodes. */
+html[data-td-shell-no-anim] :is(.td-shell-layout, .td-shell-sidebar, .td-shell-sidebar__panel, .td-shell-toc, .td-shell-toc__panel, .td-shell-main, .td-shell-tree__children, .td-shell-tree__caret, .td-shell-tree__row, .td-shell-tree__link, .td-shell-float, .td-shell-float-btn, .td-shell-toc__overlay, .td-shell-toc__dot, .td-shell-drawer-backdrop, .td-site-header, .td-navbar-autohide > .td-site-header) {
   transition: none !important;
   animation: none !important;
 }

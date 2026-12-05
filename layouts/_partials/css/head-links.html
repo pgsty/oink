@@ -20,22 +20,48 @@
 {{/* Concatenate Font Awesome's official compiled CSS into one stable vendor
      resource. Keep it separate from the theme and site styles so an ordinary
      style edit does not invalidate the icon distribution. The target is one
-     directory below the site root so Font Awesome's ../webfonts URLs resolve. */ -}}
+     directory below the site root so Font Awesome's ../webfonts URLs resolve.
+     Switch Font Awesome's font-display from block to swap in the published
+     stylesheet to eliminate 3-second icon FOIT while keeping vendored files
+     byte-identical. */ -}}
 {{ $fontAwesome := slice
       (resources.Get "third_party/Font-Awesome/css/fontawesome.css")
       (resources.Get "third_party/Font-Awesome/css/solid.css")
       (resources.Get "third_party/Font-Awesome/css/regular.css")
       (resources.Get "third_party/Font-Awesome/css/brands.css")
       | resources.Concat "css/fontawesome.css" -}}
+{{ with $fontAwesome -}}
+  {{ $fontAwesome = replace .Content "font-display: block;" "font-display: swap;"
+        | resources.FromString "css/fontawesome.css" -}}
+{{ end -}}
 
 {{ if hugo.IsProduction -}}
   {{ $fontAwesome = $fontAwesome | minify | fingerprint -}}
   {{ with $project }}{{ $project = . | minify | fingerprint }}{{ end -}}
-  {{ with $css -}}
-    {{ $css = . | minify | fingerprint -}}
-    <link rel="preload" href="{{ $css.RelPermalink }}" as="style" integrity="{{ $css.Data.Integrity }}" crossorigin="anonymous">
-  {{- end }}
+  {{ with $css }}{{ $css = . | minify | fingerprint }}{{ end -}}
 {{ end -}}
+
+{{- /* Preload the active preset's primary Latin variable webfont on fixed-preset
+       sites so it streams in parallel with stylesheets instead of waiting for CSS
+       parse + layout. Sites with a reader preset switcher inject the active preset's
+       preload dynamically in head.html once the stored preset is resolved. */ -}}
+{{- if and (eq (.format | default "html") "html") (not .presetMenu) -}}
+  {{- $typography := partial "typography-preset.html" .site -}}
+  {{- $customFonts := index (site.Params.ui | default dict) "fonts" -}}
+  {{- $hasCustomUI := and (reflect.IsMap $customFonts) (or (isset $customFonts "ui") (isset $customFonts "body")) -}}
+  {{- if and (ne $typography "system") (not $hasCustomUI) -}}
+    {{- $presetName := .preset | default "paper" -}}
+    {{- $preloadFont := "" -}}
+    {{- if eq $presetName "paper" -}}
+      {{- $preloadFont = "webfonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2" -}}
+    {{- else if eq $presetName "slate" -}}
+      {{- $preloadFont = "webfonts/inter/inter-latin-wght-normal.woff2" -}}
+    {{- end -}}
+    {{- with $preloadFont -}}
+<link rel="preload" href="{{ . | relURL }}" as="font" type="font/woff2" crossorigin>
+{{ end -}}
+  {{- end -}}
+{{- end -}}
 
 {{ with $fontAwesome -}}
   <link href="{{ .RelPermalink }}" rel="stylesheet"

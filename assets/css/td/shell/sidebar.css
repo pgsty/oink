@@ -402,10 +402,32 @@
   transition: grid-template-rows var(--td-motion-duration) var(--td-shell-ease-collapsible), opacity var(--td-motion-duration) ease, visibility 0s;
 }
 
+/* Skip style and layout for collapsed sidebar branches once JS is active.
+   No-script and print surfaces keep every branch visible and laid out.
+   Gated on allow-discrete so older browsers retain smooth collapse transitions. */
+@media screen {
+  @supports (content-visibility: hidden) and (transition-behavior: allow-discrete) {
+    .td-shell-tree__children {
+      transition: grid-template-rows var(--td-motion-duration) var(--td-shell-ease-collapsible), opacity var(--td-motion-duration) ease, visibility 0s linear var(--td-motion-duration), content-visibility 0s linear var(--td-motion-duration) allow-discrete;
+    }
+
+    .td-shell-tree__children.td-is-open {
+      content-visibility: visible;
+      transition: grid-template-rows var(--td-motion-duration) var(--td-shell-ease-collapsible), opacity var(--td-motion-duration) ease, visibility 0s, content-visibility 0s allow-discrete;
+    }
+
+    html:is([data-td-shell-no-anim], [data-td-shell-initialized]) .td-shell-tree__children:not(.td-is-open):not(.td-shell-tree__children--static) {
+      content-visibility: hidden;
+    }
+  }
+}
+
 /* A non-link group has no landing page to use as a no-script escape hatch.
-   Cached markup likewise cannot discover its active path without the runtime. */
-html:not([data-td-shell-initialized]) .td-shell-tree__item--group > .td-shell-tree__children,
-html:not([data-td-shell-initialized]) [data-td-sidebar-hydrate-active] .td-shell-tree__children {
+   Cached markup likewise cannot discover its active path without the runtime.
+   Gate on the absence of both prepaint and initialized markers so JS loads
+   never flash thousands of collapsed branches open before hydration (CLS). */
+html:not([data-td-shell-no-anim]):not([data-td-shell-initialized]) .td-shell-tree__item--group > .td-shell-tree__children,
+html:not([data-td-shell-no-anim]):not([data-td-shell-initialized]) [data-td-sidebar-hydrate-active] .td-shell-tree__children {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;

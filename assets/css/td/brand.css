@@ -31,6 +31,30 @@
   src: url(../webfonts/brand/ibm-plex-mono-latin-600-normal.woff2) format("woff2");
 }
 
+/* Metric-matched local fallbacks prevent layout shift while primary Latin
+   variable webfonts finish streaming. */
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-style: normal;
+  font-weight: 100 900;
+  src: local("Arial"), local("Helvetica Neue"), local("Helvetica");
+  size-adjust: 103.5%;
+  ascent-override: 99%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-style: normal;
+  font-weight: 100 900;
+  src: local("Arial"), local("Helvetica Neue"), local("Helvetica");
+  size-adjust: 107.4%;
+  ascent-override: 90.2%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
+
 /* Kai from the reader's own system, for Han and CJK punctuation:
    no file, no request. The italic face is the same upright Kai, declared
    italic so nothing slants it -- Han has no italic, and its emphasis is a

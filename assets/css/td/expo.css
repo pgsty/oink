@@ -4,12 +4,12 @@
    width fixed across that boundary and while the viewer locks page scrolling.
    Explicit scroll also covers overlay/custom scrollbar combinations that do
    consume width while ignoring the stable gutter. */
-html:has(body.td-expo-shell) {
+html:has(> body.td-expo-shell) {
   overflow-y: scroll;
   scrollbar-gutter: stable;
 }
 
-body.td-expo-shell:has(.td-expo-viewer[open]) {
+html[data-td-expo-viewer-open] > body.td-expo-shell {
   padding-inline-end: var(--td-expo-scrollbar-width, 0px);
 }
 
@@ -363,7 +363,7 @@ body.td-expo-shell:has(.td-expo-viewer[open]) {
 }
 
 @media screen {
-  html:has(.td-expo-viewer[open]) {
+  html:root[data-td-expo-viewer-open] {
     overflow: hidden;
   }
 }

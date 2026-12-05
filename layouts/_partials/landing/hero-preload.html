@@ -1,0 +1,59 @@
+{{- /* Preload the Landing Hero LCP image in <head> so the browser's preload
+       scanner fetches it in parallel with CSS instead of waiting for
+       --td-hero-image-* custom properties to be resolved after layout. */ -}}
+{{- $page := . -}}
+{{- $layout := lower $page.Layout -}}
+{{- $isLanding := or (eq $layout "landing") (and $page.IsHome (ne $page.Type "expo")) -}}
+{{- if $isLanding -}}
+  {{- $data := dict -}}
+  {{- if $page.IsHome -}}
+    {{- $data = partial "landing/home-data.html" $page -}}
+  {{- else if and (isset $page.Params "sections") (reflect.IsSlice $page.Params.sections) -}}
+    {{- $data = dict "sections" $page.Params.sections -}}
+  {{- else -}}
+    {{- $key := strings.TrimSpace (printf "%v" ($page.Params.landing | default "")) -}}
+    {{- if and $key (findRE `^[A-Za-z0-9][A-Za-z0-9_-]*$` $key) -}}
+      {{- $raw := index (index hugo.Data "landing" | default dict) $key -}}
+      {{- if reflect.IsMap $raw -}}
+        {{- if isset $raw "sections" -}}
+          {{- $data = $raw -}}
+        {{- else -}}
+          {{- $lang := lower $page.Site.Language.Lang -}}
+          {{- $langKey := replace $lang "-" "_" -}}
+          {{- $primary := index (split $langKey "_") 0 -}}
+          {{- $data = index $raw $lang | default (index $raw $langKey) | default (index $raw $primary) | default (index $raw "en") | default dict -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $sections := index $data "sections" -}}
+  {{- if and (reflect.IsSlice $sections) (gt (len $sections) 0) -}}
+    {{- $resolved := partial "landing/entry.html" (dict "home" $data "entry" (index $sections 0)) -}}
+    {{- if and $resolved.enabled (eq $resolved.type "hero") (reflect.IsMap $resolved.data) -}}
+      {{- $image := $resolved.data.image -}}
+      {{- $imageLight := "" -}}
+      {{- $imageDark := "" -}}
+      {{- if reflect.IsMap $image -}}
+        {{- $imageLight = $image.light | default $image.src | default $image.dark | default "" -}}
+        {{- $imageDark = $image.dark | default $image.src | default $image.light | default "" -}}
+      {{- else if $image -}}
+        {{- $imageLight = printf "%v" $image -}}
+        {{- $imageDark = $imageLight -}}
+      {{- end -}}
+      {{- if and $imageLight $imageDark -}}
+        {{- $lightURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageLight) "kind" "image") -}}
+        {{- $darkURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageDark) "kind" "image") -}}
+        {{- if and $lightURL.valid $darkURL.valid (not $lightURL.external) (not $darkURL.external) -}}
+          {{- $lightSrc := (partial "landing/media-resolve.html" (dict "url" $lightURL "page" $page)).src -}}
+          {{- $darkSrc := (partial "landing/media-resolve.html" (dict "url" $darkURL "page" $page)).src -}}
+          {{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $page.Site.Language.Lang -}}
+          {{- if and $lightSrc (or (eq $lightSrc $darkSrc) (not $darkMode.enable)) -}}
+<link rel="preload" href="{{ $lightSrc }}" as="image" fetchpriority="high">
+          {{- else if or $lightSrc $darkSrc -}}
+<script>(function(){var d=document.documentElement.getAttribute('data-bs-theme')==='dark';var u=d?{{ $darkSrc | jsonify | safeJS }}:{{ $lightSrc | jsonify | safeJS }};if(!u||!document.head)return;var l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=u;document.head.appendChild(l);})();</script>
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

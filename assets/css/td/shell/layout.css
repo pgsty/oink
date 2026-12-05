@@ -275,6 +275,7 @@
 
 .td-shell-sidebar__panel {
   position: fixed;
+  contain: layout style;
   inset-block-start: 0;
   inset-block-end: var(--td-shell-footer-offset, 0px);
   inset-inline-start: 0;

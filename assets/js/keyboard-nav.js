@@ -1472,26 +1472,42 @@
 
     function markAvailability(root) {
       if (!root || !root.querySelectorAll) return;
-      Array.prototype.forEach.call(root.querySelectorAll('[data-td-shortcut]'), function (row) {
+      var rows = Array.prototype.slice.call(root.querySelectorAll('[data-td-shortcut]'));
+      // Batch all layout/DOM reads before applying any mutations to avoid thrashing.
+      var states = rows.map(function (row) {
         var id = row.getAttribute('data-td-shortcut');
         var check = SHORTCUTS[id];
         var available = true;
+        var fallback = null;
+        var useFallback = false;
         try {
           available = !check || Boolean(check());
-          var fallback = row.querySelector('[data-td-shortcut-fallback]');
+          fallback = row.querySelector('[data-td-shortcut-fallback]');
           if (fallback) {
-            var useFallback = !available && (id === 'role' ? hasSearch() : Boolean(nextChoice('switch_version')));
-            row.querySelector('[data-td-shortcut-primary]').hidden = useFallback;
-            fallback.hidden = !useFallback;
+            useFallback = !available && (id === 'role' ? hasSearch() : Boolean(nextChoice('switch_version')));
             available = available || useFallback;
           }
         } catch (_) {
           available = false;
         }
-        if (available) row.classList.remove('td-is-unavailable');
+        return {
+          row: row,
+          available: available,
+          fallback: fallback,
+          primary: fallback ? row.querySelector('[data-td-shortcut-primary]') : null,
+          useFallback: useFallback,
+        };
+      });
+      states.forEach(function (st) {
+        var row = st.row;
+        if (st.fallback) {
+          if (st.primary) st.primary.hidden = st.useFallback;
+          st.fallback.hidden = !st.useFallback;
+        }
+        if (st.available) row.classList.remove('td-is-unavailable');
         else row.classList.add('td-is-unavailable');
         var note = row.querySelector('[data-td-shortcut-state]');
-        if (!note && !available) {
+        if (!note && !st.available) {
           var description = row.querySelector('dd');
           if (!description) return;
           note = doc.createElement('span');
@@ -1500,7 +1516,7 @@
           note.textContent = ' (' + unavailableLabel + ')';
           description.appendChild(note);
         }
-        if (note) note.hidden = available;
+        if (note) note.hidden = st.available;
       });
     }
 
@@ -1996,7 +2012,9 @@
     if (article && article.parentElement && win.ResizeObserver) {
       new win.ResizeObserver(refreshVisibleHelp).observe(article.parentElement);
     }
-    syncHoverHelp();
+    // Defer syncHoverHelp() until pointerenter/focusin on the hover trigger;
+    // the sheet is hidden at boot and running markAvailability() eagerly forces
+    // synchronous layout reads across the document on every page load.
     doc.addEventListener('focusin', function (event) {
       var ring = doc.querySelector('.td-kbd-focus');
       if (ring && event.target && !ring.contains(event.target)) {

@@ -54,9 +54,14 @@
     return groups;
   }
 
+  var NON_ASCII = /[^\x00-\x7f]/;
+  var NEEDS_NFKC = /[^\x00-\x7f\u4e00-\u9fff\u3001\u3002\u300a-\u3011\u2014\u2018\u2019\u201c\u201d]/;
+
   function fold(value) {
-    return String(Array.isArray(value) ? value.join(' ') : value || '')
-      .normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+    var s = Array.isArray(value) ? value.join(' ') : String(value || '');
+    if (!s) return '';
+    if (NEEDS_NFKC.test(s)) s = s.normalize('NFKC');
+    return s.toLowerCase().replace(/\s+/g, ' ').trim();
   }
 
   // ---- Characters ---------------------------------------------------------
@@ -452,8 +457,6 @@
     var docFirst = [];
     var docUnits = [];
     var roots = [];
-    var encoder = null;
-    var decoder = null;
 
     // A segment belongs to a page (fields TITLE to DESCRIPTION) or to one of
     // its sections, whose heading and body take these two numbers.
@@ -497,27 +500,81 @@
       if (!offsets.length) {
         if (body) unit(d, '', '', 0, body.length, body);
         sections.forEach(function (section) { unit(d, section.id, section.title, 0, 0, ''); });
-      } else {
-        // Section starts are UTF-8 byte offsets; excerpts need string offsets.
-        encoder = encoder || new TextEncoder();
-        decoder = decoder || new TextDecoder();
-        var bytes = encoder.encode(body);
+      } else if (!NON_ASCII.test(body)) {
+        // Pure ASCII: UTF-8 byte offsets equal UTF-16 string offsets.
         var at = 0;
         var from = 0;
         var text;
         if (offsets[0].start > 0) {
-          text = decoder.decode(bytes.subarray(0, offsets[0].start));
+          text = body.slice(0, offsets[0].start);
           unit(d, '', '', 0, text.length, text);
           at = text.length;
           from = offsets[0].start;
         }
         offsets.forEach(function (section, n) {
-          var end = n + 1 < offsets.length ? offsets[n + 1].start : bytes.length;
-          text = decoder.decode(bytes.subarray(Math.max(from, section.start), Math.max(from, end)));
+          var end = n + 1 < offsets.length ? offsets[n + 1].start : body.length;
+          text = body.slice(Math.max(from, section.start), Math.max(from, end));
           unit(d, section.id, section.title, at, at + text.length, text);
           at += text.length;
           from = Math.max(from, end);
         });
+      } else {
+        // Map UTF-8 byte offsets to UTF-16 string offsets in one linear scan
+        // without allocating Uint8Arrays or crossing TextEncoder/TextDecoder.
+        var at = 0;
+        var from = 0;
+        var bytePos = 0;
+        var charPos = 0;
+        var bodyLen = body.length;
+        function advanceToByte(targetByte) {
+          while (charPos < bodyLen && bytePos < targetByte) {
+            var code = body.charCodeAt(charPos);
+            if (code < 0x80) {
+              bytePos += 1;
+              charPos += 1;
+            } else if (code < 0x800) {
+              bytePos += 2;
+              charPos += 1;
+            } else if (code >= 0xD800 && code <= 0xDBFF && charPos + 1 < bodyLen) {
+              var low = body.charCodeAt(charPos + 1);
+              if (low >= 0xDC00 && low <= 0xDFFF) {
+                bytePos += 4;
+                charPos += 2;
+              } else {
+                bytePos += 3;
+                charPos += 1;
+              }
+            } else {
+              bytePos += 3;
+              charPos += 1;
+            }
+          }
+          return charPos;
+        }
+        var text;
+        if (offsets[0].start > 0) {
+          var leadEnd = advanceToByte(offsets[0].start);
+          text = body.slice(0, leadEnd);
+          unit(d, '', '', 0, text.length, text);
+          at = text.length;
+          from = offsets[0].start;
+        }
+        for (var n = 0; n < offsets.length; n += 1) {
+          var section = offsets[n];
+          var startByte = Math.max(from, section.start);
+          var endByte = n + 1 < offsets.length ? Math.max(from, offsets[n + 1].start) : -1;
+          if (endByte >= 0 && endByte <= startByte) {
+            text = '';
+            from = endByte;
+          } else {
+            var startChar = advanceToByte(startByte);
+            var endChar = endByte < 0 ? bodyLen : advanceToByte(endByte);
+            text = body.slice(startChar, endChar);
+            from = endByte < 0 ? bytePos : endByte;
+          }
+          unit(d, section.id, section.title, at, at + text.length, text);
+          at += text.length;
+        }
       }
       docUnits.push(unitDoc.length - docFirst[d]);
     });
@@ -568,7 +625,21 @@
       var from = 0;
       var at;
       while ((at = hay.indexOf(needle, from)) >= 0) {
-        while (seg + 1 < segments && segStart[seg + 1] <= at) { seg += 1; counted = 0; }
+        if (seg + 1 < segments && segStart[seg + 1] <= at) {
+          counted = 0;
+          if (seg + 8 < segments && segStart[seg + 8] <= at) {
+            var lo = seg + 1;
+            var hi = segments - 1;
+            while (lo < hi) {
+              var mid = (lo + hi + 1) >> 1;
+              if (segStart[mid] <= at) lo = mid;
+              else hi = mid - 1;
+            }
+            seg = lo;
+          } else {
+            while (seg + 1 < segments && segStart[seg + 1] <= at) seg += 1;
+          }
+        }
         var quality = judge ? judge(at) : 1;
         from = at + (quality ? needle.length : 1);
         if (!quality) continue;

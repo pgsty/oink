@@ -25,16 +25,20 @@
     var current = pathOf(canonical ? canonical.href : window.location.href, true);
     var active = null;
     var ancestor = null;
+    var ancestorLen = 0;
 
     menu.querySelectorAll('a[href]').forEach(function (link) {
-      var path = pathOf(link.href);
+      var raw = typeof link.getAttribute === 'function' ? (link.getAttribute('href') || '') : '';
+      var path = '';
+      if (raw.charAt(0) === '/' && raw.charAt(1) !== '/' && raw.indexOf('?') < 0 && raw.indexOf('#') < 0) {
+        path = raw.charAt(raw.length - 1) === '/' ? raw : raw + '/';
+      } else {
+        path = pathOf(link.href);
+      }
       if (path === current) active = link;
-      if (
-        path &&
-        current.startsWith(path) &&
-        (!ancestor || path.length > pathOf(ancestor.href).length)
-      ) {
+      if (path && current.startsWith(path) && path.length > ancestorLen) {
         ancestor = link;
+        ancestorLen = path.length;
       }
     });
 

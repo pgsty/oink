@@ -1,10 +1,8 @@
 {{/* cSpell:ignore docsearch opengraph outputformat */ -}}
-<meta charset="utf-8">
-{{ partial "compare/bootstrap.html" . -}}
-<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-
-{{ $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.Language.Lang -}}
-{{ $preset := partialCached "preset-config.html" "preset-global" .Site.Language.Lang -}}
+{{- if reflect.IsMap . -}}
+{{- $page := .page -}}
+{{ $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $page.Site.Language.Lang -}}
+{{ $preset := partialCached "preset-config.html" "preset-global" $page.Site.Language.Lang -}}
 {{- $canvases := partialCached "_funcs/preset-canvases.html" "preset-canvases" -}}
 {{- $site := index $canvases $preset.preset -}}
 {{/* Browser hints before CSS loads */ -}}
@@ -41,11 +39,23 @@
 </style>
 
 {{ if $preset.menu -}}
+{{- $typography := partial "typography-preset.html" $page.Site -}}
+{{- $customFonts := index (site.Params.ui | default dict) "fonts" -}}
+{{- $hasCustomUI := and (reflect.IsMap $customFonts) (or (isset $customFonts "ui") (isset $customFonts "body")) -}}
+{{- $preloadFonts := dict -}}
+{{- if and (ne $typography "system") (not $hasCustomUI) -}}
+  {{- if in $preset.offered "paper" -}}
+    {{- $preloadFonts = merge $preloadFonts (dict "paper" ("webfonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2" | relURL)) -}}
+  {{- end -}}
+  {{- if in $preset.offered "slate" -}}
+    {{- $preloadFonts = merge $preloadFonts (dict "slate" ("webfonts/inter/inter-latin-wght-normal.woff2" | relURL)) -}}
+  {{- end -}}
+{{- end -}}
 {{/* Apply a stored preset offered by this site before the stylesheet paints.
      A known preset left by another language stays available on return. */ -}}
 <script>
   (function() {
-    {{ if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+    {{ if partialCached "compare/enabled.html" $page $page.Site.Language.Lang $page.Site.BaseURL -}}
     if (window.OinkComparePane) return;
     {{ end -}}
     var root = document.documentElement;
@@ -62,7 +72,21 @@
       // Storage blocked: the server-rendered site default stays.
     }
     if (preset) root.setAttribute('data-td-preset', preset);
-    var c = canvases[root.getAttribute('data-td-preset')];
+    var active = root.getAttribute('data-td-preset');
+    {{- if gt (len $preloadFonts) 0 }}
+    var fontPreloads = {{ $preloadFonts | jsonify | safeJS }};
+    var fontHref = fontPreloads[active];
+    if (fontHref && document.head) {
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'font';
+      link.type = 'font/woff2';
+      link.crossOrigin = 'anonymous';
+      link.href = fontHref;
+      document.head.appendChild(link);
+    }
+    {{- end }}
+    var c = canvases[active];
     if (!c) return;
     document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
       meta.setAttribute('data-td-canvas-light', c.light);
@@ -109,6 +133,12 @@
   })();
 </script>
 {{ end -}}
+{{- else -}}
+<meta charset="utf-8">
+{{ partial "compare/bootstrap.html" . -}}
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+{{ partialCached "head.html" (dict "page" .Site.Home) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "theme-init" -}}
 
 {{ range where .AlternativeOutputFormats "Rel" "ne" "canonical" -}}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
@@ -151,6 +181,7 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
 {{ partial "schema.html" . -}}
 {{ partial "twitter_cards.html" . -}}
 {{ partial "head-css.html" . -}}
+{{ if eq $outputFormat "html" }}{{ partial "landing/hero-preload.html" . }}{{ end -}}
 {{ partialCached "font-roles.html" . (printf "font-roles-%s-%s" .Site.BaseURL .Site.Language.Lang) -}}
 {{ partial "theme-color.html" . -}}
 {{ partial "shell/prepaint.html" . -}}
@@ -167,6 +198,7 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
     {{ partial "google_analytics.html" . -}}
   {{ end -}}
 {{ end -}}
+{{- end -}}
 
 {{ define "algolia/head" -}}
 

@@ -1,0 +1,8 @@
+{{- /* Publish one synchronous first-party runtime bundle (actions/core) once per site. */ -}}
+{{- $script := .members | resources.Concat .target -}}
+{{- if hugo.IsProduction -}}
+  {{- $script = $script | minify | fingerprint -}}
+  <script src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" crossorigin="anonymous"></script>
+{{ else -}}
+  <script src="{{ $script.RelPermalink }}"></script>
+{{ end -}}

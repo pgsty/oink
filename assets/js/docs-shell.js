@@ -41,9 +41,14 @@
       if (!target || target.offsetParent === null) target = document.getElementById('td-main-content');
       if (target) target.focus();
     }
-    Array.prototype.forEach.call(panel.children, function (child) { child.inert = hidden; });
-    if (hidden) panel.setAttribute('aria-hidden', 'true');
-    else panel.removeAttribute('aria-hidden');
+    Array.prototype.forEach.call(panel.children, function (child) {
+      if (child.inert !== hidden) child.inert = hidden;
+    });
+    if (hidden) {
+      if (panel.getAttribute('aria-hidden') !== 'true') panel.setAttribute('aria-hidden', 'true');
+    } else if (panel.hasAttribute('aria-hidden')) {
+      panel.removeAttribute('aria-hidden');
+    }
   }
 
   // Isolate the rail panel, not the aside that moves into the mobile drawer.
@@ -699,13 +704,28 @@
     var dot = null;
     var pathEl = null;
     var pathLength = 0;
+    var lastWidth = 0;
+    var lastHeight = 0;
+    var built = false;
 
     function build() {
+      // Skip hidden/collapsed TOC rails until ResizeObserver reports a non-zero box.
+      var navHeight = tocNav.offsetHeight;
+      var bodyWidth = body.clientWidth;
+      if (navHeight <= 0) {
+        lastWidth = bodyWidth;
+        lastHeight = navHeight;
+        return;
+      }
+
       // Rebuild after ResizeObserver reports changed geometry.
       body.querySelectorAll('.td-shell-toc__rail').forEach(function (el) {
         el.remove();
       });
-      if (overlay) overlay.remove();
+      if (overlay) {
+        overlay.remove();
+        overlay = null;
+      }
       positions = [];
 
       var d = '';
@@ -764,13 +784,14 @@
         a.appendChild(rail);
       });
 
+      var sampleStyle = getComputedStyle(links[0]);
+      var padTop = parseFloat(sampleStyle.paddingTop) || 0;
+      var padBottom = parseFloat(sampleStyle.paddingBottom) || 0;
       links.forEach(function (a, i) {
         var l1 = lineOffset(depths[i]);
         // Accent-path nodes relative to the body origin.
-        var style = getComputedStyle(a);
-        var top = a.offsetTop + parseFloat(style.paddingTop);
-        var bottom =
-          a.offsetTop + a.clientHeight - parseFloat(style.paddingBottom);
+        var top = a.offsetTop + padTop;
+        var bottom = a.offsetTop + a.clientHeight - padBottom;
         var x = l1 + 0.5;
         positions.push([top, bottom]);
         if (i === 0) {
@@ -800,6 +821,9 @@
         maxH = Math.max(maxH, bottom);
       });
 
+      lastWidth = body.clientWidth;
+      lastHeight = tocNav.offsetHeight;
+
       overlay = document.createElement('div');
       overlay.className = 'td-shell-toc__active';
       var svg = document.createElementNS(SVG_NS, 'svg');
@@ -816,6 +840,7 @@
       overlay.appendChild(dot);
       body.appendChild(overlay);
       pathLength = pathEl.getTotalLength();
+      built = true;
     }
 
     // Binary-search the path distance for a y coordinate; y is monotonic.
@@ -996,8 +1021,9 @@
 
     scrollLine = readScrollLine();
     pivot = window.scrollY || window.pageYOffset || 0;
-    build();
+    // Measure heading positions before build() mutates the TOC DOM.
     trackCursor();
+    build();
 
     var observer = new IntersectionObserver(
       function (entries) {
@@ -1033,32 +1059,42 @@
 
     // scroll-padding-top is breakpoint-dependent, so a resize can move the line
     // the cursor is measured against without changing the rail's own geometry.
+    var resizeQueued = 0;
     window.addEventListener('resize', function () {
-      scrollLine = readScrollLine();
-      trackCursor();
-      paint();
-    });
+      if (resizeQueued) return;
+      resizeQueued = window.requestAnimationFrame(function () {
+        resizeQueued = 0;
+        scrollLine = readScrollLine();
+        trackCursor();
+        paint();
+      });
+    }, { passive: true });
 
     if ('ResizeObserver' in window) {
-      var lastWidth = 0;
-      var lastHeight = 0;
       var tocResize = new ResizeObserver(function () {
         var w = body.clientWidth;
         var h = tocNav.offsetHeight;
-        if (Math.abs(w - lastWidth) > 1 || Math.abs(h - lastHeight) > 1) {
+        if (h <= 0) {
           lastWidth = w;
           lastHeight = h;
-          build();
+          return;
         }
-        paint();
+        if (!built || Math.abs(w - lastWidth) > 1 || Math.abs(h - lastHeight) > 1) {
+          build();
+          paint();
+        }
       });
       tocResize.observe(body);
       tocResize.observe(tocNav);
     }
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {
-        build();
-        paint();
+        var w = body.clientWidth;
+        var h = tocNav.offsetHeight;
+        if (h > 0 && (!built || Math.abs(w - lastWidth) > 1 || Math.abs(h - lastHeight) > 1)) {
+          build();
+          paint();
+        }
       });
     }
     paint();

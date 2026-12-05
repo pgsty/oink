@@ -496,11 +496,17 @@ def check_link_boundaries(hugo: str) -> list[str]:
         config.write_text(config.read_text().replace("https://example.org/", "https://example.org/sub/") + "defaultContentLanguageInSubdir: true\n")
         page = site / "content/test.md"
         page.write_text(page.read_text().replace("title: Test landing\n", "title: Test landing\noutputs: [HTML, markdown]\n"))
+        write(site / "content/docs/_index.md", "---\ntitle: Docs\noutputs: [HTML, LLMSFULL]\n---\n")
+        write(site / "content/docs/landing.md", page.read_text())
         result = run(hugo, site)
         require(result.returncode == 0, f"landing link fixture failed: {result.stdout}{result.stderr}", errors)
         if result.returncode == 0:
             html = (site / "public/zh/test/index.html").read_text()
             markdown = (site / "public/zh/test/index.md").read_text()
+            standalone = (site / "public/zh/docs/landing/index.md").read_text()
+            bundle = (site / "public/zh/docs/llms-full.txt").read_text()
+            require(standalone.strip() in bundle and "[Anchor](#install)" in standalone,
+                    "the section bundle lost its Landing page's published Markdown", errors)
             for target in ("#install", "/sub/zh/docs/", "?view=all", "/sub/zh/start/", "/sub/zh/data/"):
                 require(f'href="{target}"' in html, f"landing HTML changed link {target}", errors)
                 require(f"]({target})" in markdown, f"landing Markdown changed link {target}", errors)

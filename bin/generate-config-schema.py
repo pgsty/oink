@@ -325,6 +325,11 @@ def build(check_params) -> dict[str, str]:
             },
         }
     video_resolver = (ROOT / "layouts/_partials/content/video-embeds.html").read_text()
+    share_resolver = (ROOT / "layouts/_partials/share/items.html").read_text()
+    share_ids = re.search(r'\$allowed\s*:=\s*slice((?:\s+"[a-z]+")+)', share_resolver)
+    if not share_ids:
+        raise SystemExit("share/items resolver has no allowed targets")
+    ui["share"]["items"] = {"type": "string", "enum": re.findall(r'"([a-z]+)"', share_ids[1])}
     video_names = re.search(r'\$known\s*:=\s*slice((?:\s+"[a-z]+")+)', video_resolver)
     if not video_names:
         raise SystemExit("video-embeds resolver has no known-platform slice")
@@ -420,6 +425,7 @@ def build(check_params) -> dict[str, str]:
         else:
             front_properties[key] = entry
     front_properties["language_suggest"]["type"] = ui["language_suggest"]["type"]
+    front_properties["share"]["anyOf"] = [{"const": False}, {"type": "array", "items": ui["share"]["items"]}]
     front_properties["translation_notice"]["anyOf"] = ui["translation_notice"]["anyOf"]
     front_properties["repo"] = {
         "description": "Page repository URL or field overrides. Set false to hide repository links on this page.",

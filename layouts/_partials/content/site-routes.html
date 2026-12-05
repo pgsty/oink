@@ -5,7 +5,8 @@
 {{- $known := gt (len $home.OutputFormats) 0 -}}
 {{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
 {{- $base := urls.Parse .BaseURL -}}
-{{- $origin := print $base.Scheme "://" $base.Host $root -}}
+{{- $hrefRoot := partial "content/escape-path.html" $root -}}
+{{- $origin := print $base.Scheme "://" $base.Host $hrefRoot -}}
 {{- $routes := newScratch -}}
 {{- $emitAliases := (partialCached "hugo/site-config.html" . .).emitAliases -}}
 {{- if or $known .Pages -}}
@@ -63,7 +64,7 @@
 {{- range $key, $_ := $routes.Get "aliasShared" | default dict -}}
   {{- if not (index $published $key) }}{{ $routes.SetInMap "shared" $key true }}{{ end -}}
 {{- end -}}
-{{- return (dict "known" $known "root" $root "origin" $origin "aliases" ($routes.Get "aliases" | default dict)
+{{- return (dict "known" $known "root" $root "hrefRoot" $hrefRoot "origin" $origin "aliases" ($routes.Get "aliases" | default dict)
   "pages" ($routes.Get "pages" | default dict) "outputs" ($routes.Get "outputs" | default dict)
   "shared" ($routes.Get "shared" | default dict)
   "sitemapIndex" ($routes.Get "sitemapIndex" | default dict)) -}}

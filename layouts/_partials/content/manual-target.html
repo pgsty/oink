@@ -2,6 +2,7 @@
        build errors even inside try. Invalid aliases fall back to this page. */ -}}
 {{- $page := . -}}
 {{- $targetURL := dict "href" $page.RelPermalink -}}
+{{- if $page.IsHome }}{{ $targetURL = partialCached "content/reader-home.html" $page.Site $page.Site }}{{ end -}}
 {{- if isset $page.Params "manual_link" -}}
   {{- $validated := partial "content/url.html" (dict "page" $page "label" "manual_link" "position" $page.Path "value" $page.Params.manual_link) -}}
   {{- if $validated.valid }}{{ $targetURL = $validated }}{{ end -}}

@@ -7,7 +7,7 @@
 {{- $value := or .entry.PageRef .entry.MenuConfig.URL -}}
 {{- if and .entry.PageRef (not .entry.Page) -}}
   {{- $identity := partialCached "content/version-identity.html" .page $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-  {{- if not $identity.native -}}
+  {{- if not $identity.matrix -}}
     {{- with partial "content/published-html.html" $site.Home }}{{ return (dict "href" .RelPermalink "state" "page") }}{{ end -}}
     {{- return (dict "href" "" "state" "missing") -}}
   {{- end -}}

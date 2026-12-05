@@ -650,7 +650,11 @@
           for (const type of ['wheel', 'touchstart', 'pointerdown']) {
             doc.addEventListener(type, own, { passive: true, capture: true, signal: paneSignal });
           }
-          doc.addEventListener('pointerdown', () => syncNote.classList.remove('td-is-open'), { capture: true, signal: paneSignal });
+          doc.addEventListener('pointerdown', () => {
+            syncNote.classList.remove('td-is-open');
+            versionPicker.close(false);
+            languagePicker.close(false);
+          }, { capture: true, signal: paneSignal });
           const hasOpenPaneDialog = () => Boolean(
             doc.querySelector('dialog[open]') ||
             Array.from(doc.querySelectorAll('[role="dialog"]')).some(node => {

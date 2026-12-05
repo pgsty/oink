@@ -184,6 +184,23 @@ Release target **1.9.0**.
 
 ### Fixed
 
+- Share QR images publish in their own space. Opening the Command Palette or
+  browsing history dismisses the code. Tapping either Duo View article closes
+  the language and version menus.
+- Production sitemap indexes and robots directives advertise only maps with
+  eligible entries. An edition whose pages all consolidate to a newer
+  canonical URL keeps its empty sitemap file.
+- A space with one edition resolves configured links and versioned exports
+  against the project’s full matrix. Reader navigation uses an available
+  HTML home. Sections without a published URL keep separate chapter pagers.
+  An edition that omits its taxonomy pages keeps term labels and author names
+  readable without empty links.
+- Multiple whole-book figure indexes can collect the same targets without
+  recursively rendering each other. Section LLMS bundles include the Markdown
+  body of nested Landing pages.
+- Custom blog layouts control their own pagination. Open Graph accepts a
+  single audio or video URL as well as a list. ReDoc preserves query strings
+  and fragments on site-relative specification URLs.
 - Legacy `compare/targets.html` translations retain their current version,
   **B** shortcut and palette action. Switching axes from the right iframe
   keeps keyboard focus in the reader.

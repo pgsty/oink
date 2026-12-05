@@ -853,8 +853,10 @@ params:
         write("layouts/legacy-head.html", '{{ template "_internal/opengraph.html" . }}'
               '{{ template "_internal/twitter_cards.html" . }}{{ template "_internal/schema.html" . }}')
         write("content/docs/legacy-head.md", "---\ntitle: Legacy head\nlayout: legacy-head\ndescription: Tea &amp; coffee\n---\n")
-        for mode, toggle in (("list", False), ("cards", False), ("table", False), ("table-toggle", True)):
+        for mode, toggle in (("list", False), ("cards", False), ("table", False), ("table-toggle", True), ("releases", False)):
             fm = f"title: {mode}\ntype: blog\nblog_index: {mode.split('-')[0]}\nblog_index_toggle: {str(toggle).lower()}\n"
+            if mode == "releases":
+                fm = "title: Releases\ntype: blog\nlayout: releases\n"
             for suffix in ("", ".zh"):
                 write(f"content/{mode}/_index{suffix}.md", f"---\n{fm}---\n")
                 for num in (1, 2):
@@ -872,6 +874,7 @@ params:
               "description: 'Safe <T> `> [!NOTE]` & \"quoted\" text'\n"
               "author: [Alice, Bob]\n---\nBody.\n")
         write("content/docs/spaces.md", '---\ntitle: Spaces\ndescription: "   "\n---\nFallback paragraph.\n')
+        write("content/docs/recording.md", "---\ntitle: Recording\naudio: episode.ogg\nvideos: [17, https://example.org/demo.mp4]\n---\n")
         write("content/docs/images.md", "---\ntitle: Images\n---\n![one](/a.svg)\n\n![two](/a.svg)\n")
         landing_paths = []
         for kind, source in (("page", ".md"), ("section", "/_index.md")):
@@ -913,6 +916,10 @@ params:
             if log.count(message) != 1:
                 errors.append(f"expected one diagnostic for {value!r}, got {log.count(message)}")
         public = site / "public"
+        card = Head((public / "docs/recording/index.html").read_text()).meta
+        if (card.get("og:audio") != "https://example.org/manual/episode.ogg"
+                or card.get("og:video") != "https://example.org/demo.mp4" or "videos must be a string" not in log):
+            errors.append("Open Graph must accept a scalar audio URL and retain valid video list entries")
         legacy_head = (public / "docs/legacy-head/index.html").read_text()
         if not all(marker in legacy_head for marker in ('property="og:url"', 'name="twitter:card"', 'application/ld+json', 'Tea &amp; coffee')) or '&amp;amp;' in legacy_head:
             errors.append("legacy Hugo metadata templates must resolve and escape descriptions once")
@@ -929,6 +936,8 @@ params:
                     errors.append(f"{relative}: pagination guessed translation boundaries")
             if (public / prefix / "table/page/2/index.html").exists():
                 errors.append("standalone table acquired pagination from the SEO head")
+            if (public / prefix / "releases/page/2/index.html").exists():
+                errors.append("release index acquired blog pagination from the SEO head")
         lone = (public / "list/untranslated/index.html").read_text()
         if alternate.findall(lone) != [("en-US", "https://example.org/manual/list/untranslated/")]:
             errors.append(f"untranslated page emitted unexpected alternates: {alternate.findall(lone)}")

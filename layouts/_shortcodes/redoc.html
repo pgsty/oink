@@ -18,7 +18,7 @@
 {{- if $ok -}}
 {{- $url := $validated.raw -}}
 {{- if not $validated.external -}}
-  {{- $url = urls.JoinPath .Page.Site.BaseURL (strings.TrimPrefix "/" $validated.raw) -}}
+  {{- $url = ((urls.Parse .Page.Site.BaseURL).ResolveReference (urls.Parse (print "./" (strings.TrimPrefix "/" $validated.raw)))).String -}}
 {{- end -}}
 {{- $format := partial "content/markup-format.html" .Page -}}
 {{- if eq $format "markdown" -}}

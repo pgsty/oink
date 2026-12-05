@@ -1,3 +1,4 @@
+{{- $home := partialCached "content/reader-home.html" .Site .Site -}}
 {{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
 {{- $hasAlgolia := partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
 {{- $hasOnlineSearch := or .Site.Params.gcs_engine_id $hasAlgolia -}}
@@ -7,7 +8,7 @@
 <div class="td-shell-sidebar__panel">
   <div class="td-shell-sidebar__header">
     <div class="td-shell-sidebar__brand-row">
-      <a class="td-shell-sidebar__brand" href="{{ .Site.Home.RelPermalink }}" aria-label="{{ $config.brandName }} — {{ T "ui_home" }}">
+      <a class="td-shell-sidebar__brand"{{ if $home.href }} href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }} aria-label="{{ $config.brandName }} — {{ T "ui_home" }}"{{ else }} role="img" aria-label="{{ $config.brandName }}"{{ end }}>
         <img src="{{ $config.logoURL }}" alt="" width="20" height="20">
         {{- if $config.wordmarkURL }}
         <img class="td-shell-brand-logo--wordmark" src="{{ $config.wordmarkURL }}" alt="" width="100" height="40">

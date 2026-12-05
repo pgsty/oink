@@ -13,10 +13,13 @@
 {{- end -}}
 {{- $names := slice -}}
 {{- range partial "authors-resolve.html" $page -}}
-  {{- $names = $names | append (printf `<a class="td-article-info__author" href="%s">%s</a>` (.url | htmlEscape) (.name | htmlEscape)) -}}
+  {{- $name := .name | htmlEscape -}}
+  {{- with .url }}{{ $name = printf `<a class="td-article-info__author" href="%s">%s</a>` (. | htmlEscape) $name }}{{ end -}}
+  {{- $names = $names | append $name -}}
 {{- end -}}
 {{- with $page.CurrentSection -}}
-  {{- $section := printf `<a class="td-article-info__section" href="%s">%s</a>` (.RelPermalink | htmlEscape) (.LinkTitle | htmlEscape) -}}
+  {{- $section := .LinkTitle | htmlEscape -}}
+  {{- with partial "content/published-html.html" . }}{{ $section = printf `<a class="td-article-info__section" href="%s">%s</a>` (.RelPermalink | htmlEscape) $section }}{{ end -}}
   {{- $context := dict "Authors" (delimit $names (T "ui_list_separator")) "Section" $section -}}
   {{- $sentence := cond (gt (len $names) 0) (T "post_meta_by_in" $context) (T "post_meta_in" $context) -}}
   {{- /* A locale that writes its interpunct into the sentence gets the same

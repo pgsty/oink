@@ -18,10 +18,11 @@
            columns from being sized to their own links. */ -}}
       <div class="td-site-footer__inner">
         <div class="td-site-footer__brand">
+          {{- $home := partialCached "content/reader-home.html" $.Site $.Site -}}
           {{- $brand := .brand | default dict -}}
           {{- $footerLogo := $brand.logo | default "" -}}
           {{- $useWordmark := and (not $footerLogo) $config.wordmarkURL -}}
-          <a class="td-site-footer__logo{{ if $useWordmark }} td-site-footer__logo--wordmark{{ end }}" href="{{ $.Site.Home.RelPermalink }}" aria-label="{{ $brand.name | default $config.brandName }}">
+          <a class="td-site-footer__logo{{ if $useWordmark }} td-site-footer__logo--wordmark{{ end }}"{{ if $home.href }} href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }}{{ else }} role="img"{{ end }} aria-label="{{ $brand.name | default $config.brandName }}">
             {{- if $useWordmark }}
             <img src="{{ $config.wordmarkURL }}" alt="" width="100" height="40">
             {{- else }}

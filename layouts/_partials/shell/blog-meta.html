@@ -5,7 +5,9 @@
 {{- $authors := partial "authors-resolve.html" $page -}}
 {{- $names := slice -}}
 {{- range $authors -}}
-  {{- $names = $names | append (printf `<a class="td-blog-meta__author" href="%s">%s</a>` (.url | htmlEscape) (.name | htmlEscape)) -}}
+  {{- $name := .name | htmlEscape -}}
+  {{- with .url }}{{ $name = printf `<a class="td-blog-meta__author" href="%s">%s</a>` (. | htmlEscape) $name }}{{ end -}}
+  {{- $names = $names | append $name -}}
 {{- end -}}
 {{- $segments := slice -}}
 {{- if not $page.Date.IsZero -}}
@@ -13,7 +15,8 @@
 {{- end -}}
 {{- if $withSection -}}
   {{- with $page.CurrentSection -}}
-    {{- $section := printf `<a class="td-blog-meta__section" href="%s">%s</a>` (.RelPermalink | htmlEscape) (.LinkTitle | htmlEscape) -}}
+    {{- $section := .LinkTitle | htmlEscape -}}
+    {{- with partial "content/published-html.html" . }}{{ $section = printf `<a class="td-blog-meta__section" href="%s">%s</a>` (.RelPermalink | htmlEscape) $section }}{{ end -}}
     {{- $context := dict "Authors" (delimit $names (T "ui_list_separator")) "Section" $section -}}
     {{- $sentence := cond (gt (len $names) 0) (T "post_meta_by_in" $context) (T "post_meta_in" $context) -}}
     {{- /* Style locale-provided interpuncts like template separators. */ -}}
@@ -41,7 +44,7 @@
 {{- with $termGroups }}
 <p class="td-blog-meta__terms">
   {{- range . }}{{ $icon := .icon -}}
-    {{- range .terms }}<a class="td-badge td-badge--solid" href="{{ .RelPermalink }}"><i class="{{ $icon }}" aria-hidden="true"></i>{{ .LinkTitle }}</a>{{ end -}}
+    {{- range .terms }}{{ partial "taxonomy-term-badge.html" (dict "term" . "icon" $icon) }}{{ end -}}
   {{- end -}}
 </p>
 {{- end -}}

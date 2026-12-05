@@ -21,7 +21,7 @@
         {{- $identity := partialCached "content/version-identity.html" .page .page.Language.Lang .page.Site.Version.Name .page.Site.Role.Name -}}
         {{- /* markdown-document resolves this destination after RenderShortcodes.
                Preserve an explicit default-version prefix until that pass. */ -}}
-        {{- if $identity.native }}{{ $markdownURL = $raw }}{{ end -}}
+        {{- if $identity.matrix }}{{ $markdownURL = $raw }}{{ end -}}
       {{- end -}}
       {{- with $link.marker -}}
         {{- $linkAttr = printf ` data-td-link="%s"` . -}}

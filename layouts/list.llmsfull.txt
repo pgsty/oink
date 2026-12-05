@@ -19,7 +19,11 @@
     {{- printf "================\nSource: %s\n================\n\n" $source -}}
     {{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
     {{- $page.Store.Set "tdOutputFormat" "markdown" -}}
-    {{- partialCached "content/markdown-document.md" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path -}}
+    {{- if eq (lower $page.Layout) "landing" -}}
+      {{- partialCached "landing/document.md" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path -}}
+    {{- else -}}
+      {{- partialCached "content/markdown-document.md" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path -}}
+    {{- end -}}
     {{- if $previousFormat }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
     {{- printf "\n\n" -}}
   {{- end -}}

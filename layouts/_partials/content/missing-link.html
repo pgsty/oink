@@ -1,11 +1,5 @@
 {{- if not (or .quiet .quietMissing) -}}
   {{- $site := .page.Site -}}
-  {{- $policy := .page.Site.Params.links -}}
-  {{- if not (reflect.IsMap $policy) -}}
-    {{- warnf "params.links must be a map with a missing policy; using warn" -}}
-    {{- $policy = dict -}}
-  {{- end -}}
-  {{- $mode := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
   {{- /* Hugo logs a message once. Site Markdown and configured links are
          rendered inside every page, so a page is named only when its own
          source links to the destination, and a configured link names its
@@ -42,6 +36,6 @@
   {{- $message := printf "unresolved site link %q" (.shown | default .value) -}}
   {{- with $where }}{{ $message = printf "%s in %s" $message . }}{{ end -}}
   {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
-  {{- if eq $mode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $mode "warn" }}{{ warnf "%s" $message }}{{ end -}}
+  {{- if eq $index.missingMode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $index.missingMode "warn" }}{{ warnf "%s" $message }}{{ end -}}
 {{- end -}}
 {{- return (dict "href" .value "state" "missing" "marker" "missing") -}}

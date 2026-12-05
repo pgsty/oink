@@ -115,7 +115,7 @@
 {{ end -}}
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" .Site .Site.Role.Name }}{{ end -}}
-{{- if and (eq $outputFormat "html") (eq .Type "blog") .IsSection -}}
+{{- if and (eq $outputFormat "html") (eq (.Store.Get "tdStyleLayout/html") "blog") .IsSection -}}
   {{- $index := partial "shell/blog-index-state.html" . -}}
   {{- with $index.pager -}}
     {{- with .Prev }}<link rel="prev" href="{{ .URL }}">{{ end -}}

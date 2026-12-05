@@ -62,6 +62,10 @@
     {{ end -}}
   {{ end -}}
 {{ end -}}
+{{ $reading := or $markdownURL $byID.copy_version_link $assistantLinks $actionURLs.history -}}
+{{ $editing := or $actionURLs.edit $actionURLs.createChild $actionURLs.createIssue $actionURLs.createProjectIssue $actionURLs.printSection -}}
+{{ $hasMenu := or $reading $editing $customLinks -}}
+{{ if or $hasMenu $feedURL $indexToggle -}}
 <div class="td-page-actions d-print-none" data-td-page-actions data-td-page-context
   data-td-t-copied="{{ T "ui_copy_success" }}" data-td-t-copy-error="{{ T "ui_copy_error" }}">
   {{- $hasPrimary := or $feedURL $markdownURL }}
@@ -90,13 +94,16 @@
       <span class="td-page-actions__icon td-page-actions__icon--done">{{ partialCached "shell/icon.html" "check" "check" }}</span>
     </button>
     {{- end }}{{ end }}
+    {{- if $hasMenu }}
     <button type="button" class="td-page-actions__toggle{{ if not $hasPrimary }} td-page-actions__toggle--solo{{ end }}"
       data-td-page-actions-toggle aria-expanded="false" aria-controls="td-page-actions-menu"
       {{ if $hasPrimary }}title="{{ T "ui_page_actions" }}" {{ end }}aria-label="{{ T "ui_page_actions" }}">
       {{- if not $hasPrimary }}<span>{{ T "ui_page_actions" }}</span>{{ end -}}
       {{ partialCached "shell/icon.html" "chevron-down" "chevron-down" }}
     </button>
+    {{- end }}
   </div>
+  {{- if $hasMenu }}
   <ul class="td-page-actions__menu" id="td-page-actions-menu" data-td-page-actions-menu
     aria-label="{{ T "ui_page_actions" }}">
     {{- /* Reading half: take the content somewhere else. The RSS variant only
@@ -133,7 +140,7 @@
     </a></li>
     {{- end }}
     {{- /* Acting half: change or produce something. */ -}}
-    {{- if or $actionURLs.edit $actionURLs.createChild $actionURLs.createIssue $actionURLs.createProjectIssue $actionURLs.printSection $customLinks }}
+    {{- if and $reading $editing }}
     <li class="td-page-actions__separator" role="separator"></li>
     {{- end }}
     {{- with $actionURLs.edit }}
@@ -162,7 +169,9 @@
     </a></li>
     {{- end }}
     {{- with $customLinks }}
+    {{- if or $reading $editing }}
     <li class="td-page-actions__separator" role="separator"></li>
+    {{- end }}
     {{- range . }}
     <li><a class="td-page-actions__item" href="{{ .href }}"{{ with .linkAttr }}{{ . }}{{ end }} target="_blank" rel="noopener noreferrer">
       {{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ else }}{{ partialCached "shell/icon.html" "external-link" "external-link" }}{{ end }}<span>{{ .name }}</span>
@@ -170,8 +179,10 @@
     {{- end }}
     {{- end }}
   </ul>
+  {{- end }}
   <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-td-page-context-status></span>
 </div>
+{{ end -}}
 {{ end -}}
 {{ end -}}
 {{ end -}}

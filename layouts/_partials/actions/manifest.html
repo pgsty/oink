@@ -3,7 +3,7 @@
 {{- return (dict
   "version" 1
   "language" .Site.Language.Lang
-  "home" .Site.Home.RelPermalink
+  "home" ((partialCached "content/reader-home.html" .Site .Site).href | default "")
   "actions" $context.actions
   "commands" (partialCached "actions/site-commands.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)
   "quickLinks" (partialCached "actions/quick-links.html" .Site.Home .Site.Language.Lang .Site.BaseURL .Site.Version.Name .Site.Role.Name)

@@ -10,4 +10,5 @@
   {{- end -}}
   {{- $pagePrefix = printf "%d/%s/%s" (sub $position $defaultPosition) .Site.Role.Name .Language.Lang -}}
 {{- end -}}
-{{- return (dict "pagePrefix" $pagePrefix "native" $role.versioned "name" (cond $role.versioned .Site.Version.Name .Site.Params.version)) -}}
+{{- return (dict "pagePrefix" $pagePrefix "native" $role.versioned "matrix" (or (gt $roles.nativeVersions 1) (gt (len $roles.order) 1))
+      "name" (cond $role.versioned .Site.Version.Name .Site.Params.version)) -}}

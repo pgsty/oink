@@ -36,8 +36,15 @@
   "targetPage" $targetPage "position" .Position
 ) -}}
 {{- $href := printf "#%s" $anchor -}}
-{{- if and $pageRef $targetPage }}{{ $href = printf "%s#%s" $targetPage.RelPermalink $anchor }}{{ end -}}
 {{- $format := partial "content/markup-format.html" .Page -}}
+{{- if and $pageRef $targetPage -}}
+  {{- $href = "" -}}
+  {{- if partial "content/renders-page.html" $targetPage -}}
+    {{- $output := $targetPage.OutputFormats.Get "html" -}}
+    {{- if and (not $output) (eq $format "markdown") }}{{ $output = $targetPage.OutputFormats.Get "markdown" }}{{ end -}}
+    {{- with $output }}{{ $href = printf "%s#%s" .RelPermalink $anchor }}{{ end -}}
+  {{- end -}}
+{{- end -}}
 {{- $inner := strings.TrimSpace (printf "%s" .InnerDeindent) -}}
 {{- $label := "" -}}
 {{- if $inner -}}
@@ -51,12 +58,16 @@
 {{- if and (eq $format "print") (.Page.Store.Get "tdBookAggregate") $targetPage -}}
   {{- $navRoot := partial "shell/sidebar-root.html" .Page -}}
   {{- $inAggregate := and (ne $targetPage.Params.no_print true) (or (eq $targetPage $navRoot) ($targetPage.IsDescendant $navRoot)) -}}
-  {{- if $inAggregate -}}
+  {{- if and $inAggregate (partial "content/renders-page.html" $targetPage) (partial "shell/nav-page-enabled.html" $targetPage) -}}
     {{- if $targetPage.Fragments.Identifiers.Contains $anchor -}}
       {{- $anchor = partial "book/aggregate-heading-anchor.html" (dict "page" $targetPage "anchor" $anchor) -}}
     {{- end -}}
     {{- $href = printf "#%s" $anchor -}}
   {{- end -}}
+{{- end -}}
+{{- if and (not $missingTarget) (not $href) -}}
+  {{- warnf "shortcode %q: page %q has no published target for %s at %s; rendering the text without a link" .Name $pageRef $format .Position -}}
+  {{- $missingTarget = true -}}
 {{- end -}}
 {{- if eq $format "markdown" -}}
   {{- $markdownText := $inner -}}

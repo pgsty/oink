@@ -34,7 +34,7 @@
   {{- $root := partial "shell/sidebar-root.html" $page -}}
   {{- $pages := partialCached "shell/nav-flatten.html"
       (dict "page" $page "root" $root)
-      $root.RelPermalink $page.Site.Language.Lang $page.Type -}}
+      (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Type -}}
   {{- $index := -1 -}}
   {{- range $candidateIndex, $candidate := $pages -}}
     {{- if eq $candidate.RelPermalink $page.RelPermalink -}}

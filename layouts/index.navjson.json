@@ -12,7 +12,7 @@
   {{- if and (eq $section.Kind "section") (in (slice "docs" "book") $section.Type) -}}
     {{- $sidebarRoot := partial "shell/sidebar-root.html" $section -}}
     {{- if ne $sidebarRoot $home -}}
-      {{- $explicitSections = partialCached "shell/docs-nav-sections.html" (dict "page" $home "root" $section) $section.RelPermalink $home.Site.Language.Lang -}}
+      {{- $explicitSections = partialCached "shell/docs-nav-sections.html" (dict "page" $home "root" $section) (or $section.RelPermalink $section.Path) $home.Site.Language.Lang -}}
     {{- end -}}
   {{- end -}}
   {{- if $explicitSections -}}

@@ -13,7 +13,7 @@
         <div class="td-content">
           <h1>{{ T "error_404_title" }}</h1>
           <p>{{ T "error_404_body" }}</p>
-          <p><a href="{{ .Site.Home.RelPermalink }}">{{ T "error_404_home" }}</a></p>
+          {{ with partialCached "content/reader-home.html" .Site .Site }}<p><a href="{{ .href }}"{{ with .linkAttr }}{{ . }}{{ end }}>{{ T "error_404_home" }}</a></p>{{ end }}
         </div>
       </main>
       {{ partial "footer.html" . }}

@@ -2,6 +2,7 @@
     "value" .Site.Params.ui.sidebar_cache_limit "kind" "int"
     "min" 1 "fallback" 500 "key" "params.ui.sidebar_cache_limit") -}}
 {{- $sidebarRoot := partial "shell/sidebar-root.html" . -}}
+{{- $rootKey := or $sidebarRoot.RelPermalink $sidebarRoot.Path -}}
 {{- $iconPolicy := partial "shell/sidebar-icon-policy.html" . -}}
 {{- $language := .Site.Language.Lang -}}
 {{- $compact := partial "validate.html" (dict
@@ -38,7 +39,7 @@
 -}}
 {{- $docsNavSections := slice -}}
 {{- if and (in (slice "docs" "book") .Type) (ne $sidebarRoot .Site.Home) -}}
-  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" . "root" $sidebarRoot) $sidebarRoot.RelPermalink .Site.Language.Lang -}}
+  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" . "root" $sidebarRoot) $rootKey .Site.Language.Lang -}}
 {{- end -}}
 {{- $args = merge $args (dict "sections" $docsNavSections) -}}
 {{- $tree := "shell/sidebar-tree.html" -}}
@@ -47,9 +48,9 @@
 {{- end -}}
 {{- if $cacheSidebar -}}
   {{- if eq $tree "shell/docs-sidebar-tree.html" -}}
-    {{- partialCached $tree $args .Site.BaseURL $sidebarRoot.RelPermalink $language $foldable $overflow -}}
+    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $foldable $overflow -}}
   {{- else -}}
-    {{- partialCached $tree $args .Site.BaseURL $sidebarRoot.RelPermalink $language $compact $foldable $expandLevels $overflow -}}
+    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $compact $foldable $expandLevels $overflow -}}
   {{- end -}}
 {{- else -}}
   {{- partial $tree $args -}}

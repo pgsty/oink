@@ -35,11 +35,12 @@
 {{- if and $treeRoot (eq $s.Params.sidebar_root_for "self") (not $rootLinkSelf) -}}
   {{- with $s.Parent -}}
     {{- $manualLink = dict "href" .RelPermalink -}}
+    {{- if .IsHome }}{{ $manualLink = partialCached "content/reader-home.html" .Site .Site }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- $isDivider := $s.Params.sidebar_divider | default false -}}
 {{- if and $isDivider (not $withChild) -}}
-  <li class="td-shell-tree__item td-shell-tree__heading" id="{{ $mid }}-li">
+  <li class="td-shell-tree__item td-shell-tree__heading{{ if $hidden }} td-shell-tree__item--hidden{{ end }}" id="{{ $mid }}-li">
     <span class="td-shell-tree__heading-label" id="{{ $mid }}"><span>{{ $s.LinkTitle }}</span></span>
   </li>
   {{- else -}}
@@ -51,7 +52,7 @@
         {{- if $hidden }} td-shell-tree__item--hidden{{ end }}"
       id="{{ $mid }}-li">
     <div class="td-shell-tree__row{{ if $active }} td-shell-active{{ end }}{{ if $treeRoot }} td-shell-tree__row--root{{ end }}">
-      {{ if $isDivider -}}
+      {{ if or $isDivider (not $manualLink.href) -}}
       <span class="td-shell-tree__link td-shell-tree__group" id="{{ $mid }}">
         {{- if $showIcon }}{{ with $s.Params.icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ end }}{{ end -}}
         <span>{{ $s.LinkTitle }}</span>

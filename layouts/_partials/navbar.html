@@ -1,3 +1,4 @@
+{{- $home := partialCached "content/reader-home.html" .Site .Site -}}
 {{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $repo := (partialCached "actions/repo-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path).display -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
@@ -26,8 +27,8 @@
 <header class="td-site-header d-print-none" data-td-header>
   <div class="td-site-container">
     <nav class="td-site-nav" aria-label="{{ T "ui_main_nav" }}">
-      <a href="{{ .Site.Home.RelPermalink }}" class="td-nav-brand" data-td-navbar-route
-         aria-label="{{ $config.brandName }} — {{ T "ui_home" }}"{{ if .IsHome }} aria-current="page"{{ end }}>
+      <a{{ if $home.href }} href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }}{{ end }} class="td-nav-brand"{{ if $home.href }} data-td-navbar-route
+         aria-label="{{ $config.brandName }} — {{ T "ui_home" }}"{{ if $.IsHome }} aria-current="page"{{ end }}{{ else }} role="img" aria-label="{{ $config.brandName }}"{{ end }}>
         <img src="{{ $config.logoURL }}" alt="" class="td-nav-logo" width="22" height="22">
         {{- /* The mark above is the constant half of the lockup. The text half
              is the site's wordmark when it has one, else its title, and it is

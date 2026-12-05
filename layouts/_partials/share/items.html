@@ -84,7 +84,10 @@
         {{- warnf "share qr: set an absolute HTTP(S) baseURL to share links across devices; omitting QR codes" -}}
         {{- continue -}}
       {{- end -}}
-      {{- $result := try (images.QR $page.Permalink (dict "targetDir" "images/qr" "scale" 5)) -}}
+      {{- $site := $page.Site -}}
+      {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+      {{- $dir := path.Join (strings.TrimPrefix "/" $index.rolePrefix) "images/qr" -}}
+      {{- $result := try (images.QR $page.Permalink (dict "targetDir" $dir "scale" 5)) -}}
       {{- with $result.Err -}}
         {{- warnf "share qr: cannot encode the permalink at %s: %s; omitting the QR code" $path . -}}
         {{- continue -}}

@@ -214,6 +214,7 @@ ACCEPTED_PAGE_CASES = [
 ]
 
 INVALID_SITE_CASES = [
+    ("links: {missing: strict}", 'invalid params.links.missing "strict"'),
     ("ui:\n  preset: folio", "reserved preset name"),
     ("ui:\n  preset: unknown", "invalid params.ui.preset"),
     ("ui:\n  preset: false", "invalid params.ui.preset"),
@@ -416,6 +417,8 @@ def check_schema_contract() -> list[str]:
             scope['items']['type'] == 'string' and scope['items']['minLength'] == 1,
             'command roles must reject scalar filters and empty names', errors)
     front = json.loads((ROOT / 'schema/front-matter.schema.json').read_text())['properties']
+    require(not {'version_home', 'versions', 'offline_search_index', 'offline_search_summary_length'} & front.keys(),
+            'site-only version or search settings appeared in front matter', errors)
     require(not any('.' in key for key in front), 'front-matter schema exposes dotted literal keys', errors)
     require(front['repo']['anyOf'] == [{'const': False}, {k: v for k, v in repo.items() if k != 'description'}],
             'front matter repo must accept false and the same URL or map as the site', errors)
@@ -461,12 +464,14 @@ def scan_read_points() -> tuple[dict[str, set[str]], dict[str, set[str]], set[st
         # .Params; only page-context templates read front matter.
         if "/_shortcodes/" in rel or "/_markup/" in rel:
             continue
+        for taxonomy in re.findall(r'\.GetTerms "([a-z_]+)"', text):
+            page.setdefault(taxonomy, set()).add(rel)
         for match in PAGE_READ.finditer(text):
-            if "Site" in match.group(0):
+            if "site.params" in match.group(0).lower():
                 continue
             page.setdefault(match.group(1), set()).add(rel)
         for match in PAGE_MAP_READ.finditer(text):
-            if "Site" in match.group(1):
+            if "site.params" in match.group(1).lower():
                 continue
             base = re.sub(r"^(?:\$[A-Za-z]+|\.Page|)\.Params\.?", "", match.group(1))
             key = f"{base}.{match.group(2)}".strip(".")

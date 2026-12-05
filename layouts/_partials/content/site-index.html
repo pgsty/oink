@@ -2,6 +2,13 @@
        isolated even when two sites share a language and version. `all` keeps
        Hugo's order of sites. Only a published-address lookup needs the
        separate table of page outputs and aliases. */ -}}
+{{- $site := . -}}
+{{- $policy := $site.Params.links -}}
+{{- if not (reflect.IsMap $policy) -}}
+  {{- warnf "params.links must be a map with a missing policy; using warn" -}}
+  {{- $policy = dict -}}
+{{- end -}}
+{{- $missing := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
 {{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
 {{- $desc := index $roles.byName .Role.Name -}}
 {{- $members := newScratch -}}
@@ -12,15 +19,15 @@
 {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
 {{- $role := "" -}}
 {{- if or (not .Role.IsDefault) (partialCached "hugo/site-config.html" . .).roleSubdir }}{{ $role = print "/" .Role.Name }}{{ end -}}
-{{- $versionPrefix := or (gt (len $desc.versions) 1) (not .Version.IsDefault) (partialCached "hugo/site-config.html" . .).versionSubdir -}}
+{{- $versionPrefix := or (gt $roles.nativeVersions 1) (not .Version.IsDefault) (partialCached "hugo/site-config.html" . .).versionSubdir -}}
 {{- $dimensions := $desc.languages -}}
-{{- if $versionPrefix }}{{ $dimensions = $dimensions | append $desc.versions }}{{ end -}}
+{{- if $versionPrefix }}{{ $dimensions = $dimensions | append $roles.versionNames }}{{ end -}}
 {{- if or $role (gt (len $roles.order) 1) }}{{ $dimensions = $dimensions | append $roles.order }}{{ end -}}
 {{- range $dimensions }}{{ $members.SetInMap "dimensions" . true }}{{ end -}}
 {{- /* Separately built manuals can share this host. Their configured URL
        owns its directory even though this build cannot look up its pages. */ -}}
 {{- $archives := slice -}}
-{{- with .Params.versions -}}
+{{- with $site.Params.versions -}}
   {{- $configured := partialCached "content/archive-directories.html" $ $.BaseURL $.Language.Lang $.Version.Name $.Role.Name -}}
   {{- range $configured.entries -}}
     {{- if or (eq .dir $root) (and (eq (len $desc.versions) 1) $.Params.version (eq .version $.Params.version)) }}{{ continue }}{{ end -}}
@@ -30,5 +37,5 @@
 {{- $archivePattern := "" -}}
 {{- with $archives }}{{ $archivePattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
 {{- return (dict "all" $desc.sites "sites" $desc.siteMap "languages" ($members.Get "languages" | default dict) "versions" ($members.Get "versions" | default dict) "default" $desc.defaultVersion
-  "roles" $roles "dimensions" ($members.Get "dimensions" | default dict)
+  "roles" $roles "missingMode" $missing "dimensions" ($members.Get "dimensions" | default dict)
   "basePath" $basePath "archivePattern" $archivePattern "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

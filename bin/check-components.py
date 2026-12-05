@@ -481,8 +481,8 @@ def check_openapi(hugo: str) -> list[str]:
 
     subpath_page = (
         "---\ntitle: Redoc paths\noutputs: [HTML, print, markdown, RSS]\n---\n\n"
-        '{{< redoc "openapi/spec.yaml" >}}\n\n'
-        '{{< redoc "/openapi/spec.yaml" >}}\n'
+        '{{< redoc "openapi/spec.yaml?lang=en#intro" >}}\n\n'
+        '{{< redoc "/openapi/spec.yaml?lang=en#intro" >}}\n'
     )
     result, destination, temp = build_site(
         hugo,
@@ -495,7 +495,7 @@ def check_openapi(hugo: str) -> list[str]:
         if result.returncode != 0:
             errors.append(f"Redoc subpath fixture failed to build: {result.stdout}{result.stderr}")
         else:
-            expected = "https://example.org/preview/openapi/spec.yaml"
+            expected = "https://example.org/preview/openapi/spec.yaml?lang=en#intro"
             outputs = {
                 "HTML": (destination / "docs/redoc/index.html").read_text(),
                 "Print": (destination / "_print/docs/redoc/index.html").read_text(),
@@ -518,7 +518,6 @@ def check_openapi(hugo: str) -> list[str]:
 
     redoc_source = (ROOT / "layouts/_shortcodes/redoc.html").read_text()
     require("fileExists" not in redoc_source, "Redoc retained its ineffective content-file branch", errors)
-    require("urls.JoinPath" in redoc_source, "Redoc does not join local paths with the site base URL", errors)
 
     invalid = (
         ("swagger-missing-src", "{{< swagger >}}", "requires named parameter src"),

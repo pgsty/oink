@@ -6,9 +6,13 @@
   {{- $sites := .sites -}}
   {{- if hugo.IsMultihost }}{{ $sites = where $sites "Language.Lang" $.Language.Lang }}{{ end -}}
   {{- range $site := $sites -}}
+    {{- if not hugo.IsProduction -}}
+      {{- $local := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+      {{- if not (index $local.byName $site.Role.Name).index }}{{ continue }}{{ end -}}
+    {{- end -}}
     {{- with $site.GetPage "/_sitemap" -}}
       {{- if and (eq .Site.Home $site.Home) (partial "content/renders-page.html" .)
-            (or (not hugo.IsProduction) (not (partial "seo/page-indexable.html" .).hardBlock)) -}}
+            (or (not hugo.IsProduction) (partialCached "seo/sitemap-pages.html" $site $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang).entries) -}}
         {{- with .OutputFormats.Get "sitemap" -}}
           {{- $maps = $maps | append (dict "url" .Permalink "lastmod" $site.Lastmod) -}}
         {{- end -}}

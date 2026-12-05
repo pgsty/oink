@@ -14,6 +14,9 @@
     "author": {
       "description": "Front matter key read by the theme's templates."
     },
+    "authors": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "backlinks": {
       "description": "Static backlinks: a right-rail group beside the table of contents listing the pages that link here. Derived from ordinary Markdown links and ref/relref at build time; no runtime. Pages override with the front matter key `backlinks`."
     },
@@ -151,12 +154,6 @@
       "description": "Keep a page, a section cascade, or an entire standalone archive site out of search results and sitemap.xml while leaving links followable. Front matter `noindex: true` overrides it per page or cascade, and `noindex: false` opts one page back in beneath a cascade."
     },
     "notoc": {
-      "description": "Front matter key read by the theme's templates."
-    },
-    "offline_search_index": {
-      "description": "Front matter key read by the theme's templates."
-    },
-    "offline_search_summary_length": {
       "description": "Front matter key read by the theme's templates."
     },
     "page_context_menu": {
@@ -386,11 +383,44 @@
     "sections": {
       "description": "Front matter key read by the theme's templates."
     },
+    "series": {
+      "description": "Front matter key read by the theme's templates."
+    },
     "series_weight": {
       "description": "Front matter key read by the theme's templates."
     },
     "share": {
-      "description": "Page-end share bar: a list drawn from x | bluesky | mastodon | facebook | linkedin | reddit | hackernews | telegram | whatsapp | line | pinterest | weibo | chatgpt | claude | email | qr | copy. Empty means no bar. The qr control shows a locally generated code for the page permalink. Other entries are intent links or the local copy button. Discord publishes no share-intent URL, so `copy` stands in for it. Front matter `share: [x, copy]` replaces the list for one page and `share: false` turns its bar off; a section cascade scopes the bar to, say, the blog."
+      "description": "Page-end share bar: a list drawn from x | bluesky | mastodon | facebook | linkedin | reddit | hackernews | telegram | whatsapp | line | pinterest | weibo | chatgpt | claude | email | qr | copy. Empty means no bar. The qr control shows a locally generated code for the page permalink. Other entries are intent links or the local copy button. Discord publishes no share-intent URL, so `copy` stands in for it. Front matter `share: [x, copy]` replaces the list for one page and `share: false` turns its bar off; a section cascade scopes the bar to, say, the blog.",
+      "anyOf": [
+        {
+          "const": false
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "x",
+              "bluesky",
+              "mastodon",
+              "facebook",
+              "linkedin",
+              "reddit",
+              "hackernews",
+              "telegram",
+              "whatsapp",
+              "line",
+              "pinterest",
+              "weibo",
+              "chatgpt",
+              "claude",
+              "email",
+              "qr",
+              "copy"
+            ]
+          }
+        }
+      ]
     },
     "sidebar_divider": {
       "description": "Front matter key read by the theme's templates."
@@ -479,9 +509,6 @@
     "upstream_source": {
       "description": "Front matter key read by the theme's templates."
     },
-    "version_home": {
-      "description": "Redirect older native version homes to this logical page in their own version and language. An empty path keeps each home page."
-    },
     "version_link": {
       "description": "Expose a \"Copy <version> link\" action in page actions and the Command Palette on versioned HTML pages (excluding `version_shared: true` sections). Enable when the default version's `/<version>/...` URLs are served via temporary redirects or `defaultContentVersionInSubdir: true`."
     },
@@ -489,9 +516,6 @@
       "description": "Front matter key read by the theme's templates."
     },
     "version_status": {
-      "description": "Front matter key read by the theme's templates."
-    },
-    "versions": {
       "description": "Front matter key read by the theme's templates."
     },
     "videos": {

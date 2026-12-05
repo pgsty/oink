@@ -559,6 +559,19 @@ def check_authors(hugo: str, root: Path) -> list[str]:
             "the blog feed does not carry a per-item dc:creator",
             errors,
         )
+    # An edition may render its articles while suppressing its taxonomy pages.
+    config = source / "hugo.yaml"
+    config.write_text(config.read_text().replace("  author: authors", "  author: authors\n  category: categories")
+                      + "\ncascade:\n  - target: {kind: '{taxonomy,term}'}\n    build: {render: never, list: never}\n")
+    article = source / "content/en/blog/ordered.md"
+    article.write_text(article.read_text().replace("authors: [", "categories: [Tools]\nauthors: ["))
+    result = build(hugo, source, public)
+    if result.returncode:
+        return errors + [result.stdout + result.stderr]
+    for relative in ("blog/ordered/index.html", "blog/index.html"):
+        html = (public / relative).read_text()
+        require('href=""' not in html and "Ruohang Feng" in html and "Tools" in html,
+                f"{relative}: keep taxonomy labels and author names when their HTML pages are suppressed", errors)
     return errors
 
 

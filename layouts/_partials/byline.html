@@ -5,7 +5,7 @@
 {{- if $authors }}
 	<div class="td-byline td-byline--authors mb-4">
 		{{- range $authors }}
-		<a class="td-byline__author" href="{{ .url }}">{{ partial "authors-avatar.html" (dict "author" . "size" 44 "class" "td-byline__avatar") }}<span class="td-byline__identity"><span class="td-byline__name">{{ .name }}</span>{{ with .description }}<span class="td-byline__bio">{{ . }}</span>{{ end }}</span></a>
+		<a class="td-byline__author"{{ with .url }} href="{{ . }}"{{ end }}>{{ partial "authors-avatar.html" (dict "author" . "size" 44 "class" "td-byline__avatar") }}<span class="td-byline__identity"><span class="td-byline__name">{{ .name }}</span>{{ with .description }}<span class="td-byline__bio">{{ . }}</span>{{ end }}</span></a>
 		{{- end }}
 	</div>
 {{- else }}

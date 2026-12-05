@@ -42,22 +42,29 @@
 	{{- end }}
 {{- end }}
 
-{{- with .Params.audio }}
-	{{- range . | first 6 }}
-		<meta property="og:audio" content="{{ . | absURL }}">
-	{{- end }}
-{{- end }}
-
-{{- with .Params.videos }}
-	{{- range . | first 6 }}
-		<meta property="og:video" content="{{ . | absURL }}">
+{{- range $field := slice (dict "name" "audio" "tag" "audio" "value" .Params.audio) (dict "name" "videos" "tag" "video" "value" .Params.videos) }}
+	{{- with $field.value }}
+		{{- $values := . }}
+		{{- if not (reflect.IsSlice .) }}{{ $values = slice . }}{{ end }}
+		{{- $count := 0 }}
+		{{- range $values }}
+			{{- $url := partial "content/url-parse.html" (dict "label" "Open Graph" "parameter" $field.name "position" $.Path "value" . "kind" "media") }}
+			{{- if $url.valid }}
+				<meta property="og:{{ $field.tag }}" content="{{ $url.raw | absURL }}">
+				{{- $count = add $count 1 }}{{ if eq $count 6 }}{{ break }}{{ end }}
+			{{- end }}
+		{{- end }}
 	{{- end }}
 {{- end }}
 
 {{- range .GetTerms "series" }}
-	{{- range .Pages | first 7 }}
+	{{- $count := 0 }}
+	{{- range where .Pages "Site.Home" $.Site.Home }}
 		{{- if ne $ . }}
-			<meta property="og:see_also" content="{{ .Permalink }}">
+			{{- with partial "content/published-html.html" . }}
+				<meta property="og:see_also" content="{{ .Permalink }}">
+				{{- $count = add $count 1 }}{{ if eq $count 6 }}{{ break }}{{ end }}
+			{{- end }}
 		{{- end }}
 	{{- end }}
 {{- end }}

@@ -6,7 +6,7 @@
 {{- $pages := slice -}}
 {{- $docsNavSections := slice -}}
 {{- if and (in (slice "docs" "book") $page.Type) (ne $root $page.Site.Home) -}}
-  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" $page "root" $root) $root.RelPermalink $page.Site.Language.Lang -}}
+  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" $page "root" $root) (or $root.RelPermalink $root.Path) $page.Site.Language.Lang -}}
 {{- end -}}
 {{- if $docsNavSections -}}
   {{- /* A real docs section index is part of the reading sequence. A site

@@ -110,8 +110,8 @@ def check_sources() -> list[str]:
     require(all('data-td-sidebar-hydrate-active' in source and "d-none" not in source
                 for source in (generic_tree, docs_tree)),
             "a cached sidebar is hidden until JavaScript instead of exposing a hydration marker", errors)
-    require('$sidebarRoot.RelPermalink $language $compact $foldable $expandLevels $overflow' in sidebar
-            and '$sidebarRoot.RelPermalink $language $foldable $overflow' in sidebar,
+    require('$rootKey $language $compact $foldable $expandLevels $overflow' in sidebar
+            and '$rootKey $language $foldable $overflow' in sidebar,
             "sidebar cache variants omit an output-affecting page setting", errors)
     require('$pageSpecific' in sidebar and '(not $pageSpecific)' in sidebar
             and 'eq .Type "book"' in sidebar and '"sidebar_headings"' in sidebar,
@@ -1463,6 +1463,12 @@ params:
             "---\ntitle: Legacy start\n---\n\nLegacy start.\n",
             encoding="utf-8",
         )
+        for name in ("left", "right"):
+            group = source / "content/docs" / name
+            group.mkdir()
+            (group / "_index.md").write_text(f"---\ntitle: {name}\nbuild: {{render: never}}\nsidebar_root_for: children\n---\n")
+            for weight in (1, 2):
+                (group / f"{weight}.md").write_text(f"---\ntitle: Chapter {weight}\nweight: {weight}\n---\n")
 
         result = run_hugo_process(
             [hugo, "--source", str(source), "--themesDir", str(ROOT.parent),
@@ -1473,6 +1479,11 @@ params:
         )
         if result.returncode:
             return ["self-root fixture failed to build:\n" + result.stdout + result.stderr]
+        for name in ("left", "right"):
+            for chapter, relation, peer in ((1, "next", 2), (2, "prev", 1)):
+                html = (public / f"docs/{name}/{chapter}/index.html").read_text()
+                require(f'<link rel="{relation}" href="/docs/{name}/{peer}/"' in html,
+                        f"{name}/{chapter}: pager lost the sequence of its unpublished root", errors)
 
         cases = {
             "manual": "/docs/manual/",

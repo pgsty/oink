@@ -1,0 +1,9 @@
+{{- /* Reader navigation needs an HTML home. Prefer this edition and language,
+       then the role's published language entry or its primary entry. */ -}}
+{{- with partial "content/published-html.html" .Home }}{{ return (dict "href" .RelPermalink) }}{{ end -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+{{- $role := index $roles.byName .Role.Name -}}
+{{- with or (index $role.entryByLanguage .Language.Lang) $role.entry -}}
+  {{- return (dict "href" (partial "content/target-href.html" (dict "from" $.BaseURL "target" .)) "linkAttr" (` rel="home"` | safeHTMLAttr)) -}}
+{{- end -}}
+{{- return dict -}}

@@ -1,0 +1,6 @@
+{{- $term := .term -}}
+{{- with partial "content/published-html.html" $term -}}
+<a class="td-badge td-badge--solid" href="{{ if $.absolute }}{{ .Permalink }}{{ else }}{{ .RelPermalink }}{{ end }}"><i class="{{ $.icon }}" aria-hidden="true"></i>{{ $term.LinkTitle }}</a>
+{{- else -}}
+<span class="td-badge td-badge--solid"><i class="{{ $.icon }}" aria-hidden="true"></i>{{ $term.LinkTitle }}</span>
+{{- end -}}

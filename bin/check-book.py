@@ -746,6 +746,12 @@ def check_invalid_number_outputs(hugo: str) -> list[str]:
               "---\ntitle: Book\ntype: book\ncascade:\n  type: book\n---\n\n"
               "{{< book-figures >}}\n{{< book-tables >}}\n"
               "{{< book-equations >}}\n{{< book-examples >}}\n")
+        write(site / "content/book/illustrations.md", "---\ntitle: Illustrations\n---\n\n{{< book-figures >}}\n")
+        write(site / "content/hidden.md", "---\ntitle: Hidden\nbuild: {render: never}\n---\n")
+        write(site / "content/text.md", "---\ntitle: Text\noutputs: [markdown]\n---\n\n## Step\n")
+        write(site / "content/book/references.md", "---\ntitle: References\n---\n\n"
+              '{{< xref page="/hidden" anchor="step" >}}Hidden step{{< /xref >}}\n\n'
+              '{{< xref page="/text" anchor="step" >}}Text step{{< /xref >}}\n')
         for name, (body, _) in cases.items():
             write(site / f"content/book/{name}.md", f"---\ntitle: {name}\n---\n\n{body}\n")
         write(site / "content/book/valid.md", """---
@@ -766,6 +772,14 @@ title: Valid numbers
         require(result.returncode == 0, f"invalid-number matrix stopped the build: {log}", errors)
         if result.returncode != 0:
             return errors
+        for name in ("book/references/index.html", "_print/book/references/index.html", "book/references/index.md"):
+            body = (public / name).read_text()
+            require("Hidden step" in body and "Text step" in body and 'href="#step"' not in body
+                    and "[Hidden step](" not in body and ("/text/index.md#step" in body) == name.endswith(".md"),
+                    f"{name}: cross-references must use published targets for their format", errors)
+        for relative in ("book/illustrations/index.html", "book/illustrations/index.md"):
+            require("Valid figure" in (public / relative).read_text(),
+                    f"{relative}: a second figure list lost its sibling's target", errors)
         for name, (_, body_marker) in cases.items():
             require(f"content/book/{name}.md:" in log, f"{name}: invalid number/argument emitted no diagnostic", errors)
             for relative in (f"book/{name}/index.html", f"_print/book/{name}/index.html", f"book/{name}/index.md"):
@@ -1385,7 +1399,7 @@ def check_sources() -> list[str]:
         "layouts/_shortcodes/fig.html": ("register-target.html", "data-td-book-kind", "src", "title", "width", "height"),
         "layouts/_shortcodes/tbl.html": ("register-target.html", "render-block.html", "data-td-book-kind"),
         "layouts/_shortcodes/eq.html": ("scripts/math.html", "data-td-book-kind"),
-        "layouts/_shortcodes/xref.html": ("targetPage.RelPermalink", "tdBookAggregate", "data-td-book-num"),
+        "layouts/_shortcodes/xref.html": ("content/renders-page.html", "tdBookAggregate", "data-td-book-num"),
         "layouts/_shortcodes/book-toc.html": ("depth", "drafts", "toc-tree.html", "toc-markdown.html"),
         "layouts/_shortcodes/tabs.html": ("tdTabsGroupSeen", "tdBookAggregate", "$printVariant"),
         "layouts/_shortcodes/eg.html": ("register-target.html", "render-block.html", "data-td-book-kind", "markdown"),

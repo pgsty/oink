@@ -16,7 +16,7 @@
   {{- if index $routes.aliases $key -}}
     {{- /* The route is decoded; escape it as Hugo escapes a page permalink. */ -}}
     {{- $escaped := partial "content/escape-path.html" .path -}}
-    {{- return (dict "RelPermalink" (print $routes.root $escaped) "Permalink" (print $routes.origin $escaped)) -}}
+    {{- return (dict "RelPermalink" (print $routes.hrefRoot $escaped) "Permalink" (print $routes.origin $escaped)) -}}
   {{- end -}}
   {{- with index $routes.outputs $key -}}
     {{- if or $.named .Format.Path (ne (lower .Format.Name) "markdown") }}{{ return . }}{{ end -}}

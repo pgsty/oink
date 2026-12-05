@@ -86,6 +86,9 @@ class PageLinks(HTMLParser):
         if tag not in VOID:
             self.stack.append((tag, menu))
         href = attrs.get("href")
+        if tag == "a" and href == "" and (any(name.startswith("td-") for name in classes)
+                                          or "data-td-navbar-route" in attrs):
+            self.links.append((self.getpos()[0], href, "empty", menu))
         canonical = tag == "link" and self.theme_page and "canonical" in (attrs.get("rel") or "").split()
         if canonical:
             self.canonicals.append(href or "")
@@ -100,6 +103,8 @@ class PageLinks(HTMLParser):
             if tag == "link" and attrs.get("rel") == "alternate" and attrs.get("type"):
                 self.outputs.append(href)
                 state = "output"
+            elif tag == "a" and "home" in (attrs.get("rel") or "").split():
+                state = "reader_home"
             elif canonical:
                 state = "canonical"
             elif tag == "link" and self.theme_page and attrs.get("rel") == "alternate":
@@ -185,7 +190,7 @@ def manifest_links(raw: str):
     """These destinations are constructed from Hugo pages and output formats.
     Custom commands, quick links and version choices can point at independent services."""
     data = json.loads(raw)
-    yield data.get("home", ""), "manifest"
+    yield data.get("home", ""), "manifest_home"
     for action in data.get("actions", []):
         if action.get("available"):
             if action["id"] in {"copy_link", "copy_markdown", "view_markdown", "print_section"}:
@@ -329,6 +334,7 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
     # Best eligible published HTML for each (role, language, logical path), in Hugo order.
     best_editions = {}
     native_canonicals = []
+    cross_home_links = []
     cross_canonicals = []
     output_pairs = set()
     shared = []
@@ -509,7 +515,10 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 errors.append(f"{source}:{parsed.manifest_line}: invalid td-action-manifest: {error}")
         for line, href, state, menu in parsed.links:
             where = f"{source}:{line}:"
-            if state in {"manifest", "version_link"}:
+            if state == "empty":
+                errors.append(f"{where} empty theme navigation link")
+                continue
+            if state in {"manifest", "manifest_home", "version_link"}:
                 where += " td-action-manifest:"
             if state == "missing":
                 if urlsplit(href).path not in allowed_missing:
@@ -533,7 +542,7 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 elif served != page:
                     errors.append(f"{where} version link {href} opens {served}, not {page}")
                 continue
-            owned = state in {"canonical", "output", "manifest", "version_link"}
+            owned = state in {"canonical", "output", "manifest", "version_link", "manifest_home", "reader_home"}
             # The default site can publish no marker for an explicitly
             # host-qualified URL, including a service under its deployment.
             path = local_path(current, href)
@@ -592,7 +601,9 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
             if not version and not owned:
                 continue
             leak = f"{where} {href} leaves {prefix}"
-            if disk in files and not owned and not machine and (
+            if state in {"manifest_home", "reader_home"} and disk in files:
+                cross_home_links.append((source, disk, leak))
+            elif disk in files and not owned and not machine and (
                     state == "file" or (path[len(deployment):] == disk and (markdown or suffix in HTML)
                                         and item.stem != "index")):
                 shared.append((disk, leak))
@@ -600,6 +611,17 @@ def scan(public: Path, versions: list[str] | None, base: str, *, allowed_missing
                 errors.append(leak)
             elif disk in files:
                 shared.append((disk, leak))
+
+    for source, target, message in cross_home_links:
+        # In a sparse matrix the reader home can live in another edition.
+        # A theme page identifies its role and logical path even with custom URLs.
+        source_id = page_keys.get(source, "").split("/", 3)
+        target_id = page_keys.get(target, "").split("/", 3)
+        if len(target_id) == 4:
+            if target_id[3] or (len(source_id) == 4 and source_id[1] != target_id[1]):
+                errors.append(message)
+        elif Path(target).suffix.lower() not in HTML:
+            errors.append(message)
 
     for source, canonical, rank, group, primary, indexable, is_print in native_canonicals:
         expected = source
@@ -1073,10 +1095,11 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
     expect(langs[1]["url"] == deployment + "/v4.1/zh/", "missing translation left its version")
 
 
-def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False, environment="production") -> str:
+def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False, environment="production", metrics=False) -> str:
     result = run_hugo_process([hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
                                "--destination", str(site / "public"), "--cacheDir", str(temp / "cache"),
-                               "--noBuildLock", "--environment", environment], capture_output=True, text=True)
+                               "--noBuildLock", "--environment", environment, *(["--templateMetrics"] if metrics else [])],
+                              capture_output=True, text=True)
     log = result.stdout + result.stderr
     if bool(result.returncode) != expect_error:
         raise ValueError(f"{site.name}: unexpected Hugo exit {result.returncode}\n{log}")
@@ -2031,7 +2054,9 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
             root = site / "ent-latest" / lang
             (root / "_index.md").write_text("---\ntitle: Enterprise Home\n---\n", encoding="utf-8")
             (root / "docs/_index.md").write_text("---\ntitle: Enterprise Docs\n---\n", encoding="utf-8")
-            (root / "docs/install.md").write_text("---\ntitle: Enterprise Install\n---\n\nEnterprise install.\n\n[Archive or local](/legacy/guide/)\n", encoding="utf-8")
+            (root / "docs/install.md").write_text(
+                "---\ntitle: Enterprise Install\nshare: [qr]\n---\n\nEnterprise install.\n\n"
+                "[Archive or local](/legacy/guide/)\n\n[Old manual](/v4.1/docs/install/index.md)\n", encoding="utf-8")
 
         # Every site has the same source path. Only public registers it as an archive.
         for layer in ("pub-latest", "pub-v41", "pub-v36", "ent-latest"):
@@ -2101,8 +2126,8 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
             raise ValueError(f"{variant}: spec search index missing on disk: {spec_idx_src}")
         if list(public.glob("offline-search-index*spec*")):
             raise ValueError(f"{variant}: spec search index leaked to publication root")
-        expected_maps = {f"https://spaces.example.org/manual/{prefix}{lang}/sitemap.xml"
-                         for prefix in ("", "v4.1/", "v3.6/", "enterprise/") for lang in ("en", "zh")}
+        expected_maps = {urljoin("https://spaces.example.org/manual/", path.relative_to(public).as_posix())
+                         for path, is_index, urls in sitemap_documents(public) if not is_index and urls}
         indexed_maps = ElementTree.parse(public / "sitemap.xml").findall("{*}sitemap/{*}loc")
         if {node.text for node in indexed_maps} != expected_maps:
             raise ValueError(f"{variant}: the index must list all public editions and only populated, indexable roles")
@@ -2122,6 +2147,14 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
             raise ValueError(f"{variant}: public page lost shared history scope or listed Enterprise role")
         # Enterprise is single-version (v4.2 only): Legacy v2 external archive entry (unscoped) is hidden on enterprise!
         ent_html = (public / "enterprise/en/docs/install/index.html").read_text(encoding="utf-8")
+        ent_tags = PageLinks()
+        ent_tags.feed(ent_html)
+        qr = [a["src"] for tag, a in ent_tags.tags if tag == "img" and "/images/qr/" in a.get("src", "")]
+        if len(qr) != 1 or not qr[0].startswith("/manual/enterprise/images/qr/") or not (public / qr[0].removeprefix("/manual/")).is_file():
+            raise ValueError(f"{variant}: expected a published enterprise QR image, got {qr}")
+        if not any(a.get("href") == "/manual/v4.1/en/docs/install/index.md" and a.get("data-td-link") == "role"
+                   for tag, a in ent_tags.tags if tag == "a"):
+            raise ValueError(f"{variant}: single-version role failed to resolve a published peer edition's export")
         for lang in ("en", "zh"):
             for root in ("", "v4.1/", "v3.6/", "enterprise/"):
                 directory = public / root / lang / "docs/install"
@@ -2144,6 +2177,16 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
         pub_zh_install = (public / "zh/docs/install/index.html").read_text(encoding="utf-8")
         if "/spec/" in pub_zh_install or "RFC 001" in pub_zh_install:
             raise ValueError(f"{variant}: backlinks leaked unlisted spec page onto public page")
+        if with_cascade:
+            cfg = site / "hugo.yaml"
+            cfg.write_text(cfg.read_text().replace("  offline_search: true", "  links: {missing: error}\n  offline_search: true")
+                           .replace("    - {identifier: docs,", "    - {name: AbsentMenu, url: /absent/, params: {roles: [enterprise]}}\n    - {identifier: docs,"))
+            article = site / "ent-latest/en/docs/install.md"
+            article.write_text(article.read_text() + "\n[Absent export](/v4.1/docs/absent/index.md)\n")
+            errors = build_site(site, temp, hugo, expect_error=True)
+            for missing in ("/absent/", "/v4.1/docs/absent/index.md"):
+                if f'ERROR unresolved site link "{missing}"' not in errors:
+                    raise ValueError(f"strict single-version role accepted {missing}")
 
 
 def check_space_boundaries(temp: Path, hugo: str) -> None:
@@ -2334,6 +2377,60 @@ def check_standalone_sitemaps(temp: Path, hugo: str) -> None:
             raise ValueError("\n".join(errors))
 
 
+def check_reader_home(temp: Path, hugo: str) -> None:
+    for name, options in (("disabled", {"disableKinds": ["home"]}),
+                          ("never", {"cascade": [{"target": {"kind": "home"}, "build": {"render": "never"}}]}),
+                          ("markdown", {"outputs": {"home": ["markdown"]}}),
+                          ("indexes", {"outputs": {"home": ["LLMS", "NAVJSON"]}})):
+        site = temp / f"reader-home-{name}"
+        docs = site / "content/docs"
+        docs.mkdir(parents=True)
+        (docs / "reader.md").write_text("---\ntitle: Reader\n---\n")
+        (site / "hugo.json").write_text(json.dumps({"theme": "oink", "baseURL": BASE, **options}))
+        build_site(site, temp, hugo)
+        public = site / "public"
+        for relative in ("404.html", "docs/reader/index.html"):
+            html = (public / relative).read_text()
+            parsed = PageLinks()
+            parsed.feed(html)
+            brands = [a for tag, a in parsed.tags if "td-nav-brand" in (a.get("class") or "").split()]
+            if (not brands or "ZgotmplZ" in html or any("href" in a for a in brands)
+                    or any(tag == "a" and a.get("href") == "" for tag, a in parsed.tags)):
+                raise ValueError(f"{name}/{relative}: expected a brand without an unpublished home link")
+            if parsed.manifest and json.loads(parsed.manifest)["home"]:
+                raise ValueError(f"{name}/{relative}: home shortcut points at a non-HTML output")
+        if name == "indexes" and ("[Home page]" in (public / "llms.txt").read_text()
+                                   or not json.loads((public / "navigation.json").read_text())["root"]["url"]):
+            raise ValueError("machine-only home must keep its navigation identity and omit the reader home link")
+
+    site = temp / "reader-home-fallback"
+    docs = site / "shared/docs"
+    docs.mkdir(parents=True)
+    (site / "shared/_index.md").write_text("---\ntitle: Home\n---\n")
+    (docs / "reader.md").write_text("---\ntitle: Reader\n---\n")
+    (site / "hugo.json").write_text(json.dumps({
+        "theme": "oink", "baseURL": BASE, "defaultContentVersion": "v2",
+        "versions": {"v2": {"weight": 1}, "v1": {"weight": 2}},
+        "module": {"mounts": [{"source": "shared", "target": "content", "sites": {"matrix": {"versions": ["v1", "v2"]}}}]},
+        "cascade": [{"target": {"kind": "home", "sites": {"matrix": {"versions": ["v1"]}}}, "build": {"render": "never"}}],
+    }))
+    build_site(site, temp, hugo)
+    public = site / "public"
+    for relative in ("v1/docs/reader/index.html", "v1/404.html"):
+        parsed = PageLinks()
+        parsed.feed((public / relative).read_text())
+        homes = [a["href"] for tag, a in parsed.tags if tag == "a" and a.get("rel") == "home"]
+        if len(homes) < 2 or set(homes) != {"/"} or json.loads(parsed.manifest)["home"] != "/":
+            raise ValueError(f"{relative}: reader links and shortcut must use the role's published home")
+    _, errors = scan(public, None, BASE)
+    if errors:
+        raise ValueError("\n".join(errors))
+    archived = public / "v1/docs/reader/index.html"
+    archived.write_text(archived.read_text().replace('"home":"/"', '"home":"/docs/reader/"'))
+    if not any("td-action-manifest" in err and "leaves /v1/" in err for err in scan(public, None, BASE)[1]):
+        raise ValueError("a cross-edition home shortcut pointing at a regular page escaped the audit")
+
+
 def check_sitemap_discovery(temp: Path, hugo: str) -> None:
     base = "https://maps.example.org/manual/"
     config = {
@@ -2345,6 +2442,7 @@ def check_sitemap_discovery(temp: Path, hugo: str) -> None:
     }
     for languages, multihost, expected_count in (
         (("en", "fr", "it"), False, 6), (("en", "fr"), True, 3), (("en",), False, 3), (("it",), False, 0),
+        (("de",), False, 3),
     ):
         site = temp / ("sitemap-discovery-" + "-".join(languages))
         content = site / "shared"
@@ -2353,6 +2451,7 @@ def check_sitemap_discovery(temp: Path, hugo: str) -> None:
             (content / f"_index.{lang}.md").write_text("---\ntitle: Home\n---\n")
         config["languages"] = {lang: {"weight": i + 1} for i, lang in enumerate(languages)}
         config["defaultContentLanguage"] = languages[0]
+        config["params"] = {"ui": {"noindex": languages == ("de",)}}
         if "it" in languages:
             config["languages"]["it"]["disableKinds"] = ["sitemap"]
         if multihost:
@@ -2368,12 +2467,16 @@ def check_sitemap_discovery(temp: Path, hugo: str) -> None:
             children = {urljoin(host, path.relative_to(root).as_posix()) for path, index, _ in documents if not index}
             if len(children) != expected_count:
                 raise ValueError(f"{lang}: expected {expected_count} published maps, got {children}")
-            entry = children
+            populated = {urljoin(host, path.relative_to(root).as_posix())
+                         for path, index, locations in documents if not index and locations}
+            if languages == ("de",) and populated:
+                raise ValueError(f"{root}: noindex produced sitemap entries")
+            entry = populated
             for path, index, locations in documents:
                 if index:
-                    if set(locations) != children or len(locations) != len(children):
-                        raise ValueError(f"{path}: index does not match the published maps: {locations}")
-                    entry = {urljoin(host, path.relative_to(root).as_posix())} if children else set()
+                    if set(locations) != populated or len(locations) != len(populated):
+                        raise ValueError(f"{path}: index does not match the nonempty maps: {locations}")
+                    entry = {urljoin(host, path.relative_to(root).as_posix())} if populated else set()
             robots = list(root.rglob("robots.txt"))
             if not robots or (len(languages) == 3 and entry == children):
                 raise ValueError(f"{root}: missing robots.txt or multilingual sitemap index")
@@ -2381,6 +2484,32 @@ def check_sitemap_discovery(temp: Path, hugo: str) -> None:
                 locations = re.findall(r"^Sitemap: (.+)$", path.read_text(), re.M)
                 if set(locations) != entry or len(locations) != len(entry):
                     raise ValueError(f"{path}: sitemap discovery {locations}, expected {entry}")
+
+    site = temp / "sitemap-role-languages"
+    (site / "shared").mkdir(parents=True)
+    for lang in ("en", "fr"):
+        (site / f"shared/_index.{lang}.md").write_text("---\ntitle: Home\n---\n")
+        for i in range(24):
+            (site / f"shared/guide-{i}.{lang}.md").write_text(f"---\ntitle: Guide {i}\n---\n")
+    (site / "hugo.json").write_text(json.dumps({
+        "theme": "oink", "baseURL": base, "defaultContentRole": "reader", "defaultContentLanguage": "en",
+        "roles": {"reader": {"weight": 1}, "archive": {"weight": 2}},
+        "languages": {"en": {"weight": 1}, "fr": {"weight": 2, "params": {"ui": {"roles": {"archive": {"index": False}}}}}},
+        "params": {"ui": {"roles": {"archive": {"listed": False}}}},
+        "module": {"mounts": [{"source": "shared", "target": "content", "sites": {"matrix": {"roles": ["reader", "archive"]}}}]},
+    }))
+    for environment in ("development", "production"):
+        log = build_site(site, temp, hugo, environment=environment, metrics=(environment == "production"))
+        if environment == "production":
+            # Four site maps, each with at most two language inventories. The
+            # index and robots may each enumerate all four maps separately.
+            count = re.search(r"\b(\d+)\s+_partials/seo/sitemap-pages\.html$", log, re.M)
+            if not count or int(count[1]) > 4 * (2 + 2):
+                raise ValueError("sitemap alternates must reuse their language inventories across pages")
+        children = ElementTree.parse(site / "public/sitemap.xml").findall("{*}sitemap/{*}loc")
+        expected = {base + prefix + "sitemap.xml" for prefix in ("en/", "fr/", "archive/en/")}
+        if {node.text for node in children} != expected:
+            raise ValueError(f"{environment}: the index must use each language's indexing policy independently of its Space menu")
 
 
 def check_output_lookup(temp: Path, hugo: str) -> None:
@@ -3328,10 +3457,15 @@ module:
     # 5. A pinned link escapes baseURL's path once: %23 stays %23.
     root = site("followup-hash-base", two_versions.replace("https://example.org/manual/", "https://example.org/hand%23book/")
                 + "params:\n  ui: {version_link: true}\n", {
-        "latest/docs/install.md": "---\ntitle: Install\n---\n",
+        "latest/docs/install.md": "---\ntitle: Install\naliases: [/setup/]\n---\n"
+                                  "[Setup](/setup/)\n\n{{< redoc \"/spec.yaml?lang=en#intro\" >}}\n",
         "v41/docs/install.md": "---\ntitle: Install\n---\n",
     })
     build_site(root, temp, hugo)
+    install = (root / "public/docs/install/index.html").read_text()
+    if ('href="/hand%23book/setup/"' not in install
+            or 'href="https://example.org/hand%23book/spec.yaml?lang=en#intro"' not in install):
+        raise ValueError("alias or OpenAPI reference lost its URL path, query or fragment")
     for rel, expected in (("docs/install/index.html", "https://example.org/hand%23book/v4.2/docs/install/"),
                           ("v4.1/docs/install/index.html", "https://example.org/hand%23book/v4.1/docs/install/")):
         if version_link((root / "public" / rel).read_text(encoding="utf-8")) != expected:
@@ -3477,6 +3611,7 @@ def main() -> int:
 
             check_markdown_only_links(temp, args.hugo)
             check_plain(temp, args.hugo)
+            check_reader_home(temp, args.hugo)
             check_static_directories(temp, args.hugo)
             check_independent_archive(temp, args.hugo)
             check_language_peers(temp, args.hugo)

@@ -5,7 +5,7 @@
   {{ $icon := partial "taxonomy-icon.html" (dict "page" $context "plural" $taxo "kind" "term") -}}
   <ul class="td-taxonomy-terms">
     {{ range ($context.GetTerms $taxo) -}}
-      <li><a class="td-badge td-badge--solid" href="{{ .Permalink }}"><i class="{{ $icon }}" aria-hidden="true"></i>{{ .LinkTitle }}</a></li>
+      <li>{{ partial "taxonomy-term-badge.html" (dict "term" . "icon" $icon "absolute" true) }}</li>
     {{ end -}}
   </ul>
 </div>

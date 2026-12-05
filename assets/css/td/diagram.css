@@ -202,7 +202,7 @@ dialog.drawioframe > .drawioframe__close:focus-visible {
 }
 
 @media (forced-colors: active) {
-  .td-diagram-corner,
+  .td-diagram-corner, .td-map .leaflet-container .leaflet-control-zoom,
   .td-diagram-zoom__navigation, .td-diagram-zoom__modes {
     border-color: ButtonBorder;
   }

@@ -199,6 +199,7 @@ async function testTitleMenu() {
   const fakeDocument = {
     activeElement: toggle,
     querySelectorAll(selector) {
+      if (selector === '.td-share__qr-panel[popover]') return [];
       assert.equal(selector, '[data-td-action]');
       return [primary, menuCopy];
     },

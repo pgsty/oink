@@ -1,8 +1,4 @@
 {{- $config := partial "shell/config.html" . -}}
-{{- $homeMarkdownURL := .Site.Home.Permalink -}}
-{{ with .Site.Home.OutputFormats.Get "markdown" -}}
-  {{ $homeMarkdownURL = .Permalink -}}
-{{ end -}}
 
 # {{ .Site.Title -}}
 
@@ -16,7 +12,9 @@
 
 ## Site index
 
-- [Home page]( {{- partial "content/markdown-url.html" $homeMarkdownURL -}} )
+{{ with or (.Site.Home.OutputFormats.Get "markdown") (partial "content/published-html.html" .Site.Home) -}}
+- [Home page]( {{- partial "content/markdown-url.html" .Permalink -}} )
+{{ end -}}
 {{ with .Site.GetPage "/AGENTS.md" -}}
   {{ if partial "content/renders-page.html" . -}}
     {{ with or (.OutputFormats.Get "markdown") . -}}

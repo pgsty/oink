@@ -19,7 +19,7 @@ params:
   offline_search_on_serve: true
   # Local search. Off by default; a site opts in.
   offline_search: false
-  offline_search_index: content # content | summary
+  offline_search_index: content # title | summary | heading | content
   offline_search_summary_length: 70
   offline_search_max_results: 10
   # ISO-8601, the one format every locale reads the same way. A weekday name

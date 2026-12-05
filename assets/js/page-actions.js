@@ -3,6 +3,18 @@
 (function () {
   'use strict';
   if (typeof window !== 'undefined' && window.OinkComparePane) return;
+  var surfaces = window.OinkSurfaceCoordinator;
+  if (surfaces) {
+    document.querySelectorAll('.td-share__qr-panel[popover]').forEach(function (panel) {
+      if (typeof panel.hidePopover !== 'function') return;
+      panel.addEventListener('beforetoggle', function (event) {
+        if (event.newState === 'open') surfaces.closeOthers('share-qr');
+      });
+      surfaces.register('share-qr', function () {
+        if (panel.matches(':popover-open')) panel.hidePopover();
+      });
+    });
+  }
   if (!window.OinkActions) return;
 
   function announce(root, text) {

@@ -9,7 +9,7 @@
   {{- $policy = dict -}}
 {{- end -}}
 {{- $missing := partial "validate.html" (dict "value" $policy.missing "key" "params.links.missing" "allowed" (slice "warn" "error" "ignore") "fallback" "warn") -}}
-{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
 {{- $desc := index $roles.byName .Role.Name -}}
 {{- $members := newScratch -}}
 {{- range $desc.versions }}{{ $members.SetInMap "versions" . true }}{{ end -}}

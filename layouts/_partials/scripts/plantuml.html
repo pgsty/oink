@@ -1,7 +1,7 @@
 {{- /* These precompiled runtimes stay separate and byte-for-byte vendored.
      Ordinary Hugo builds need no npm, Java, Graphviz or network fetch. */ -}}
 {{- if not (reflect.IsMap .) -}}
-  {{- partialCached "scripts/plantuml.html" (dict "lang" .Site.Language.Lang) .Site.BaseURL .Site.Language.Lang -}}
+  {{- partialCached "scripts/plantuml.html" (dict "lang" .Site.Language.Lang) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- else -}}
 {{- $engine := resources.Get "third_party/plantuml/plantuml.js" -}}
 {{- $viz := resources.Get "third_party/plantuml/viz-global.js" -}}

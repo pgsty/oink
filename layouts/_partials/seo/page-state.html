@@ -3,7 +3,7 @@
 {{- $site := $page.Site -}}
 {{- $policy := partialCached "seo/page-indexable.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
 {{- $canonical := partialCached "seo/page-canonical.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- $html := partial "content/published-html.html" $page -}}
 {{- $alternates := slice -}}

@@ -12,33 +12,23 @@
       {{- $entries.Set $.Path (partial "search/page-entry.html" (dict "page" $ "opts" $opts "html" . "content" $.Content)) -}}
     {{- end -}}
   {{- end -}}
-  {{- /* On multi-site builds, a late worker assembles while Site.Current still
-       identifies this site; single-site builds (and segment fallback) assemble
-       inside templates.Defer after all parallel workers finish. */ -}}
+  {{- /* One worker assembles while Site.Current still identifies this site.
+       Other workers can finish their pages without waiting on the index lock. */ -}}
   {{- $resources := false -}}
-  {{- if or (not $defer) (and (not $cfg.deferAssembly) (eq $cfg.owner .Path)) -}}
+  {{- if or (not $defer) (eq $cfg.owner .Path) -}}
     {{- $resources = partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-    {{- if $defer -}}
-      {{- $cfg.cache.Set "resources" $resources -}}
-      {{- $cfg.cache.Delete "entries" -}}
-    {{- end -}}
+    {{- $cfg.cache.Set "resources" $resources -}}
+    {{- $cfg.cache.Delete "entries" -}}
   {{- end -}}
-  {{- $section := "" -}}
-  {{- with .FirstSection }}{{ $section = .Path }}{{ end -}}
   {{- if $defer -}}
+    {{- $section := "" -}}
+    {{- with .FirstSection }}{{ $section = .Path }}{{ end -}}
     {{- $key := slice .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $section | jsonify -}}
     {{- $data := dict "page" . "shared" $cfg.cache -}}
     {{- with (templates.Defer (dict "key" $key "data" $data)) -}}
-      {{- $search := .shared.Get "resources" -}}
-      {{- if not $search -}}
-        {{- $p := .page -}}
-        {{- $search = partialCached "search/index-resources.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
-        {{- .shared.Set "resources" $search -}}
-        {{- .shared.Delete "entries" -}}
-      {{- end -}}
-      {{- partial "shell/search-dialog-content.html" (dict "page" .page "search" $search) -}}
+      {{- partial "shell/search-dialog-content.html" (dict "page" .page "search" (.shared.Get "resources")) -}}
     {{- end -}}
   {{- else -}}
-    {{- partialCached "shell/search-dialog-content.html" (dict "page" . "search" $resources) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $section -}}
+    {{- partial "shell/search-dialog-content.html" (dict "page" . "search" $resources) -}}
   {{- end -}}
 {{- end -}}

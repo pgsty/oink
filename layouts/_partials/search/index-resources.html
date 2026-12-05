@@ -20,7 +20,7 @@
 {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{- return (dict "index" false "body" false "bytes" 0) -}}
 {{- end -}}
-{{- $siteIndex := partialCached "content/site-index.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $siteIndex := partialCached "content/site-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $dirPrefix := "" -}}
 {{- if $siteIndex.rolePrefix -}}
   {{- $siteDir := strings.TrimPrefix "/" (strings.TrimPrefix $siteIndex.basePath $siteIndex.root) -}}

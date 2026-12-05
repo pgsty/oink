@@ -16,7 +16,7 @@
       {{- $page.Store.Set "hasImageZoom" true -}}
     {{- end -}}
   {{- end -}}
-  {{- if and (not ($page.Store.Get "hasDrawio" | default false)) (partialCached "config-enabled.html" (dict "value" $page.Site.Params.drawio "key" "params.drawio") $page.Site.BaseURL $page.Site.Language.Lang "drawio") (findRE `(?i)<img\b` $html 1) -}}
+  {{- if and (not ($page.Store.Get "hasDrawio" | default false)) (partialCached "config-enabled.html" (dict "value" $page.Site.Params.drawio "key" "params.drawio") $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name "drawio") (findRE `(?i)<img\b` $html 1) -}}
     {{- $drawioHTML := replaceRE `(?i)<img\b[^>]*\bclass=["'][^"']*\b(?:td-media-card__poster|td-social__avatar|td-map__thumb)\b[^"']*["'][^>]*>` "" $html -}}
     {{- if findRE `(?i)<img\b[^>]*\bsrc=["'][^"']+[.](?:png|svg)(?:[?#][^"']*)?["']` $drawioHTML 1 -}}
       {{- $page.Store.Set "hasDrawio" true -}}

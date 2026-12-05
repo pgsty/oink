@@ -64,7 +64,7 @@
   (resources.Get "js/clipboard.js")
   (resources.Get "js/surface-coordinator.js")
   (resources.Get "js/action-registry.js")
-  (resources.Get "js/page-actions.js"))) .Site.BaseURL "js/actions.js" -}}
+  (resources.Get "js/page-actions.js"))) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "js/actions.js" -}}
 {{ if $interactiveOutput -}}
   {{ if or $hasKeyboardNav $localSearch -}}
   <label class="td-shortcut-preference d-print-none" data-td-shortcut-preference="{{ $siteCfg.baseEscapedPath }}" hidden><input type="checkbox" checked> {{ $siteCfg.shortcutLabel }}</label>
@@ -80,7 +80,7 @@
     {{ $core = $core | append (resources.Get "js/language-preference.js") -}}
     {{ $coreTarget = "js/chunks/language-core.js" -}}
   {{ end -}}
-  {{ partialCached "script-sync-resource.html" (dict "target" $coreTarget "members" $core) .Site.BaseURL $coreTarget -}}
+  {{ partialCached "script-sync-resource.html" (dict "target" $coreTarget "members" $core) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $coreTarget -}}
 {{ end -}}
 
 {{/* Optional first-party runtimes publish as stable capability chunks. Page
@@ -92,7 +92,7 @@
 {{ end -}}
 {{ if or $hasMermaid (and $hasPlantuml (not $plantumlServer)) -}}
   {{ partial "content/diagram-zoom-dialog.html" . -}}
-  {{ partialCached "script-resource.html" (dict "target" "js/chunks/diagram.js" "members" (slice (resources.Get "js/diagram.js"))) .Site.BaseURL "js/chunks/diagram.js" -}}
+  {{ partialCached "script-resource.html" (dict "target" "js/chunks/diagram.js" "members" (slice (resources.Get "js/diagram.js"))) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "js/chunks/diagram.js" -}}
 {{ end -}}
 {{ if and $hasPlantuml (not $plantumlServer) -}}
   {{ partial "scripts/plantuml.html" . -}}
@@ -149,7 +149,7 @@
 {{ end -}}
 {{ if $hasMap -}}
   {{/* The map fence sets hasMap only when params.map is complete. */ -}}
-  {{ $mapConfig := partialCached "content/map-config.html" . .Site.Language.Lang -}}
+  {{ $mapConfig := partialCached "content/map-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{ $leafletCSS := resources.Get "third_party/leaflet/leaflet.css" -}}
   {{ if hugo.IsProduction }}{{ $leafletCSS = $leafletCSS | minify | fingerprint }}{{ end -}}
   <link rel="stylesheet" href="{{ $leafletCSS.RelPermalink }}"
@@ -233,13 +233,13 @@
 {{/* After the palette, so the history overlay stacks above it while the
      palette fades out behind a "Browsing history" command. */ -}}
 {{ if $hasKeyboardNav }}{{ partialCached "shell/history-dialog.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name }}{{ end -}}
-{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.Language.Lang -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ if and $interactiveOutput $darkMode.enable -}}
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/dark-mode.js" "members" (slice (resources.Get "js/dark-mode.js"))) -}}
 {{ end -}}
 {{- /* The Appearance menu (style and/or mode) renders only when the site offers
      a choice; its runtime follows the same condition. */ -}}
-{{ if and $interactiveOutput (or $darkMode.showMenu (partialCached "preset-config.html" "preset-global" .Site.Language.Lang).menu) -}}
+{{ if and $interactiveOutput (or $darkMode.showMenu (partialCached "preset-config.html" "preset-global" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).menu) -}}
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/appearance.js" "members" (slice (resources.Get "js/appearance.js"))) -}}
 {{ end -}}
 {{ if and $interactiveOutput $hasGiscus -}}
@@ -303,14 +303,13 @@
 {{ end -}}
 {{ if $hasImageZoom }}{{ partial "content/image-zoom-dialog.html" . }}{{ end -}}
 {{ range $jsChunks -}}
-  {{ partialCached "script-resource.html" . $.Site.BaseURL .target -}}
+  {{ partialCached "script-resource.html" . $.Site.BaseURL $.Site.Language.Lang $.Site.Version.Name $.Site.Role.Name .target -}}
 {{ end -}}
 
-{{ if partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{ if partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{ template "algolia/scripts" .Site.Params.search.algolia -}}
 {{ end -}}
 {{ partial "compare/scripts.html" . -}}
-{{ if and $interactiveOutput (ne .Kind "404") }}{{ partialCached "scripts/speculation-rules.html" . .Site.BaseURL }}{{ end -}}
 {{ partial "hooks/body-end.html" . -}}
 
 {{ define "algolia/scripts" -}}

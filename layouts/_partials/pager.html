@@ -1,5 +1,5 @@
 {{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
-{{- $state := partialCached "pager-state.html" . .Site.BaseURL .Site.Language.Lang .RelPermalink $outputFormat -}}
+{{- $state := partialCached "pager-state.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink $outputFormat -}}
 {{- if and $state.enabled (or $state.prev $state.next) -}}
 <nav class="td-pager d-print-none" data-td-pager
   aria-label="{{ T "ui_pager_prev" }} / {{ T "ui_pager_next" }}">

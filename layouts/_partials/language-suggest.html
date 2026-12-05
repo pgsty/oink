@@ -4,12 +4,12 @@
   <script>{{ $boot.Content | safeJS }}</script>
 {{- else if and (partial "language-suggest/enabled.html" .)
     (not (and (.Store.Get "tdBlogPaginated") (gt .Paginator.PageNumber 1))) -}}
-  {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+  {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink -}}
   {{- $peers := where (where $targets "translated" true) "active" false -}}
   {{- with $peers -}}
     {{- range . -}}
       <template data-td-language-suggest="{{ .code }}">{{ .translation.Render "_td-language-suggestion" }}</template>
     {{- end -}}
-    {{- partialCached "language-suggest.html" (dict "boot" true) $.Site.BaseURL "boot" -}}
+    {{- partialCached "language-suggest.html" (dict "boot" true) $.Site.BaseURL $.Site.Language.Lang $.Site.Version.Name $.Site.Role.Name "boot" -}}
   {{- end -}}
 {{- end -}}

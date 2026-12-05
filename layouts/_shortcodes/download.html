@@ -21,16 +21,17 @@
 {{- end -}}
 {{- if $ok -}}
   {{- $owner := printf "download-%s" (partial "content/shortcode-ordinal.html" .) -}}
-  {{- $owners := .Page.Store.Get "tdDownloadOwners" | default (dict) -}}
-  {{- if isset $owners $key -}}
-    {{- if ne (index $owners $key) $owner -}}
+  {{- $storeKey := print "tdDownloadOwner/" $key -}}
+  {{- $existing := .Page.Store.Get $storeKey -}}
+  {{- if $existing -}}
+    {{- if ne $existing $owner -}}
       {{- /* Rendering the same record twice would duplicate every element id
              on the page, so the repeat is dropped rather than emitted. */ -}}
       {{- warnf "shortcode %q: duplicate data key %q at %s; skipping the repeat" .Name $key .Position -}}
       {{- $ok = false -}}
     {{- end -}}
   {{- else -}}
-    {{- .Page.Store.SetInMap "tdDownloadOwners" $key $owner -}}
+    {{- .Page.Store.Set $storeKey $owner -}}
   {{- end -}}
   {{- if $ok -}}
     {{- $data := partial "download/resolve.html" (dict "page" .Page "key" $key "position" .Position) -}}

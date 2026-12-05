@@ -1,0 +1,9 @@
+{{- /* Hugo inherits a nonempty MarkupScope across pages. In that case a
+       sibling's cached Content may already be waiting for this list. Render
+       the source independently and let figure-list suppress nested lists. */ -}}
+{{- if hugo.Context.MarkupScope -}}
+  {{- $discard := (.Markup "td-book-targets").RenderString (dict "display" "block") .RawContent -}}
+{{- else -}}
+  {{- $discard := (.Markup "td-book-targets").Render.Content -}}
+{{- end -}}
+{{- return (.Store.GetSortedMapValues "tdBookTargetOrder" | default slice) -}}

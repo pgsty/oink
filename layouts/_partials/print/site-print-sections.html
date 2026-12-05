@@ -1,7 +1,0 @@
-{{- /* Cached map of section paths in this site that publish a Print output.
-       Used by print/prewarm.html to skip non-printable sites/sections in O(1). */ -}}
-{{- $sections := newScratch -}}
-{{- range where .Pages "Kind" "section" -}}
-  {{- if .OutputFormats.Get "print" }}{{ $sections.Set .Path true }}{{ end -}}
-{{- end -}}
-{{- return $sections.Values -}}

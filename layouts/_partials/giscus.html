@@ -59,7 +59,7 @@
 {{- $lightTheme := index $giscus "lighttheme" | default (resources.Get "css/giscus-light.css").Permalink -}}
 {{- $darkTheme := index $giscus "darktheme" | default (resources.Get "css/giscus-dark.css").Permalink -}}
 {{- $presetThemes := dict -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" $site.Language.Lang -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- range union (slice "paper" "slate") $preset.offered -}}
   {{- $name := . -}}
   {{- $modes := dict -}}

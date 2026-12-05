@@ -2,7 +2,7 @@
        Uses MarkupScope "td-rss-summary" so it never mutates foreign Page.Store.
        Self-cached per page across parent/child/taxonomy feeds. */ -}}
 {{- if not (reflect.IsMap .) -}}
-  {{- return partialCached "content/rss-description.html" (dict "page" .) .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .RelPermalink -}}
+  {{- return partialCached "content/rss-description.html" (dict "page" .) .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink -}}
 {{- end -}}
 {{- $page := .page -}}
 {{- $markup := $page.Markup "td-rss-summary" -}}

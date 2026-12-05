@@ -63,9 +63,9 @@
   {{- $current := $state.current -}}
   {{- if gt (len $entries) 0 -}}
     {{- $currentKey := "" -}}
-    {{- with $current }}{{ $currentKey = .RelPermalink }}{{ end -}}
+    {{- with $current }}{{ $currentKey = .Path }}{{ end -}}
     {{- $isOnlyPage := and (eq (len $entries) 1) (eq $page (index $entries 0)) -}}
-    {{- partialCached "shell/root-menu.html" (dict "entries" $entries "current" $current "isOnlyPage" $isOnlyPage) $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $currentKey (len $entries) $isOnlyPage -}}
+    {{- partialCached "shell/root-menu.html" (dict "entries" $entries "current" $current "isOnlyPage" $isOnlyPage) $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $currentKey $entries $isOnlyPage -}}
   {{- end -}}
 {{- end -}}
 {{- end -}}

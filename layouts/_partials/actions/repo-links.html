@@ -23,7 +23,7 @@
 {{- end -}}
 {{- $stub := "" -}}
 {{- if and (not .historyOnly) $path (or (eq $platform "github") (index $cfg.urls "create_child")) -}}
-  {{- $stub = partialCached "actions/new-page-stub.html" "stub" -}}
+  {{- $stub = partialCached "actions/new-page-stub.html" $p.Site $p.Site.BaseURL $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
 {{- end -}}
 {{- $values := dict "repo" $repo "project_repo" ($product.url | default "") "branch" $branch "path" $path "dir" $dir
       "branch_path" $branchPath "branch_dir" $branchDir "title" $p.Title "filename" "change-me.md" "template" $stub "hash" $hash -}}

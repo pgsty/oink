@@ -130,16 +130,7 @@
 {{- $autoID := not $rootID -}}
 {{- if not $autoID }}{{ $page.Store.Set "hasAuthoredCodeID" true }}{{ end -}}
 {{- if not $rootID -}}
-  {{- $pageHash := $page.Store.Get "tdPageMD5Short" -}}
-  {{- if not $pageHash -}}
-    {{- $fullHash := $page.Store.Get "tdPageMD5" -}}
-    {{- if not $fullHash -}}
-      {{- $fullHash = md5 $page.RelPermalink -}}
-      {{- $page.Store.Set "tdPageMD5" $fullHash -}}
-    {{- end -}}
-    {{- $pageHash = printf "%.8s" $fullHash -}}
-    {{- $page.Store.Set "tdPageMD5Short" $pageHash -}}
-  {{- end -}}
+  {{- $pageHash := printf "%.8s" (md5 $page.RelPermalink) -}}
   {{- $key := $ownerKey -}}
   {{- if not (hasPrefix $ownerKey "fence-") }}{{ $key = $ownerKey | anchorize }}{{ end -}}
   {{- $rootID = printf "td-code-%s-%s" $pageHash $key -}}

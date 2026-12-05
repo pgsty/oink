@@ -3,7 +3,7 @@
 {{- $site := . -}}
 {{- $base := urls.Parse $site.BaseURL -}}
 {{- $basePath := strings.TrimSuffix "/" $base.Path -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- $defaultAllowed := cond (gt $roleIdx.nativeVersions 1) $roleDesc.versioned $roleDesc.listed -}}
 {{- $entries := slice -}}

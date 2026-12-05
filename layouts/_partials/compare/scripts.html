@@ -17,14 +17,14 @@
   -}}
   {{- return (dict "src" $runtime.RelPermalink "integrity" ($runtime.Data.Integrity | default "") "labels" $labels) -}}
 {{- end -}}
-{{- if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{- if partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $targets := partialCached "compare/page-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
-{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
 {{- $hasTranslation := gt (len (where $targets "version" .Site.Version.Name)) 0 -}}
 {{- $hasVersion := gt (len (where $targets "version" "ne" .Site.Version.Name)) 0 -}}
-{{- $assets := partialCached "compare/scripts.html" (dict "assets" true) .Site.BaseURL .Site.Language.Lang "assets" -}}
+{{- $assets := partialCached "compare/scripts.html" (dict "assets" true) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "assets" -}}
 {{- /* The reader closes on the key that opened it only where the page shortcut exists. */ -}}
 {{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
 {{- $primaryKey := cond $keyboardNav (cond $hasTranslation "B" "V") "" -}}

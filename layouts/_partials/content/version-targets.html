@@ -2,7 +2,7 @@
 {{- $page := . -}}
 {{- $site := .Site -}}
 {{- $identity := partialCached "content/version-identity.html" $page $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- $defaultAllowed := cond (gt $roleIdx.nativeVersions 1) $roleDesc.versioned $roleDesc.listed -}}
 {{- $rawEntries := slice -}}

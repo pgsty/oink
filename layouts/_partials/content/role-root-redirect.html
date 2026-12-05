@@ -4,7 +4,7 @@
        native Page homes over published resources, so existing host homes
        remain intact while uncovered hosts receive a redirect. */ -}}
 {{- if not .Role.IsDefault -}}
-  {{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+  {{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
   {{- $role := index $roles.byName .Role.Name -}}
   {{- if $role -}}
     {{- $fallback := $role.entry -}}
@@ -63,7 +63,7 @@
         {{- $primary := index $uncovered 0 -}}
         {{- /* Each site of the role may publish this file; label it from the
                primary host so that every copy has the same bytes. */ -}}
-        {{- $primaryRoles := partialCached "content/role-index.html" $primary.site $primary.site.BaseURL $primary.site.Language.Lang -}}
+        {{- $primaryRoles := partialCached "content/role-index.html" $primary.site $primary.site.BaseURL $primary.site.Language.Lang $primary.site.Version.Name $primary.site.Role.Name -}}
         {{- $label := (index $primaryRoles.byName $role.name).label | default $role.label -}}
         {{- $distinctTargets := slice -}}
         {{- range $uncovered -}}

@@ -11,8 +11,9 @@
   {{- $content = .page.Content | string -}}
 {{- end -}}
 {{- $lower := lower $content -}}
-{{- if or (strings.Contains $lower "<script") (strings.Contains $lower "<style") -}}
-  {{- $content = replaceRE `(?is)<(script|style)\b[^>]*>.*?</(script|style)>` "" $content -}}
+{{- if or (strings.Contains $content "<!--") (strings.Contains $lower "<script") (strings.Contains $lower "<style") (strings.Contains $lower "<textarea")
+      (findRE `(?is)<[a-z][a-z0-9:._-]*\s(?:[^<>"']|"[^"<]*"|'[^'<]*')*(?:"[^"<]*<|'[^'<]*<)` $content 1) -}}
+  {{- $content = string (partial "search/sections-input.html" $content) -}}
   {{- $lower = lower $content -}}
 {{- end -}}
 {{- $isContent := eq .scope "content" -}}
@@ -82,50 +83,8 @@
         {{- end -}}
       {{- end -}}
       {{- $parts := slice $block -}}
-      {{- if $hasEntries -}}
-        {{- if strings.Contains $block "data-td-search-entry" -}}
-          {{- /* O(N) linear split avoids scanning every <span>/<code> tag with a full-tag NFA. */ -}}
-          {{- $eParts := split $block "data-td-search-entry" -}}
-          {{- $built := slice -}}
-          {{- $cur := index $eParts 0 -}}
-          {{- $fallbackEntry := false -}}
-          {{- range $ei := seq 1 (sub (len $eParts) 1) -}}
-            {{- $next := index $eParts $ei -}}
-            {{- $ltParts := split $cur "<" -}}
-            {{- $matched := false -}}
-            {{- if gt (len $ltParts) 1 -}}
-              {{- $tail := index $ltParts (sub (len $ltParts) 1) -}}
-              {{- if and (not (strings.Contains $tail ">")) (findRE `^(?i)[a-z][a-z0-9:._-]*(?:[^>"']|"[^"]*"|'[^']*')*\s$` $tail 1) -}}
-                {{- $gt := split $next ">" -}}
-                {{- if gt (len $gt) 1 -}}
-                  {{- $afterInner := index $gt 0 -}}
-                  {{- $dq := sub (len (split $afterInner `"`)) 1 -}}
-                  {{- $sq := sub (len (split $afterInner `'`)) 1 -}}
-                  {{- if or (ne (mod $dq 2) 0) (ne (mod $sq 2) 0) -}}
-                    {{- $fallbackEntry = true -}}
-                    {{- break -}}
-                  {{- end -}}
-                  {{- if findRE `^\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)` $afterInner 1 -}}
-                    {{- $tagOpen := printf "<%s" $tail -}}
-                    {{- $built = $built | append (strings.TrimSuffix $tagOpen $cur) -}}
-                    {{- $cur = print $tagOpen "data-td-search-entry" $next -}}
-                    {{- $matched = true -}}
-                  {{- end -}}
-                {{- end -}}
-              {{- end -}}
-            {{- end -}}
-            {{- if not $matched -}}
-              {{- $cur = print $cur "data-td-search-entry" $next -}}
-            {{- end -}}
-          {{- end -}}
-          {{- if $fallbackEntry -}}
-            {{- $parts = split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
-          {{- else -}}
-            {{- $parts = $built | append $cur -}}
-          {{- end -}}
-        {{- else if strings.Contains (lower $block) "data-td-search-entry" -}}
-          {{- $parts = split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
-        {{- end -}}
+      {{- if and $hasEntries (strings.Contains (lower $block) "data-td-search-entry") -}}
+        {{- $parts = split (replaceRE $entry (printf "%s${0}" $marker) $block) $marker -}}
       {{- end -}}
       {{- range $index, $part := $parts -}}
         {{- $key := printf "%016x" $ordinal -}}

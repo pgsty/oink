@@ -1,9 +1,6 @@
-{{- /* Markup scope belongs to this render. A search, print, or RSS render can
-       run concurrently with a page's ordinary output flag without mutating Store. */ -}}
-{{- $scope := hugo.Context.MarkupScope -}}
-{{- if in (slice "td-search-html" "td-book-targets") $scope }}{{ return "html" }}{{ end -}}
-{{- if or (eq $scope "td-print") (eq $scope "td-print-book") }}{{ return "print" }}{{ end -}}
-{{- if or (eq $scope "td-rss") (eq $scope "td-rss-summary") }}{{ return "rss" }}{{ end -}}
-{{- if eq $scope "td-markdown" }}{{ return "markdown" }}{{ end -}}
-{{- if .Store.Get "tdPrintRender" }}{{ return "print" }}{{ end -}}
+{{- /* Markup scope belongs to this render. A search render from Print can
+       run alongside an aggregate that owns the page’s ordinary output flag. */ -}}
+{{- if in (slice "td-search-html" "td-book-targets") hugo.Context.MarkupScope }}{{ return "html" }}{{ end -}}
+{{- if in (slice "td-rss" "td-rss-summary") hugo.Context.MarkupScope }}{{ return "rss" }}{{ end -}}
+{{- if eq hugo.Context.MarkupScope "td-markdown" }}{{ return "markdown" }}{{ end -}}
 {{- return (lower (.Store.Get "tdOutputFormat" | default "html")) -}}

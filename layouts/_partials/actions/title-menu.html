@@ -19,7 +19,7 @@
 {{ $markdownURL := $actionURLs.markdown -}}
 {{ $byID := $actionContext.byId -}}
 {{ $customLinks := slice -}}
-{{ $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
+{{ $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
 {{ with $p.Site.Params.ui.page_context_menu -}}
   {{ if reflect.IsMap . -}}
     {{ $rawLinks := .links -}}

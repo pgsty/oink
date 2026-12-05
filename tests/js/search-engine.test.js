@@ -341,6 +341,34 @@ const scopedTypo = engineModule.create([
 assert.equal(scopedTypo.query('databsae', {root:'docs'})[0].doc.ref, '/docs/database/',
   'another root must not suppress spelling fallback inside the chosen scope');
 
+// Index offsets are UTF-8 bytes. The reference decoder also defines how
+// legacy indexes split inside a character or beyond the end of a page.
+for (const prefix of ['ABC', '😀', 'e\u0301', '\ud800', '\udfff', '\ufeff中']) {
+  const body = prefix + ' needle remaining';
+  const bytes = new TextEncoder().encode(body);
+  for (const starts of [[0, 1], [2, 2], [2, 1, 100], [-3, 1], [100, 101]]) {
+    const sections = starts.map((start, i) => ({ id: 's' + i, title: '', start }));
+    const hit = engineModule.create([{ ref: '/offset/', body, sections }]).query('needle')[0];
+    const decoder = new TextDecoder();
+    let from = Math.max(0, starts[0]);
+    let text = decoder.decode(bytes.subarray(0, from));
+    let position = text.length;
+    let expected = text.includes('needle') ? { ref: '/offset/', excerpt: body.slice(0, position).trim() } : null;
+    sections.forEach((section, i) => {
+      const end = Math.max(from, starts[i + 1] ?? bytes.length);
+      text = decoder.decode(bytes.subarray(Math.max(from, section.start), end));
+      if (text.includes('needle'))
+        expected = { ref: '/offset/#' + section.id, excerpt: body.slice(position, position + text.length).trim() };
+      position += text.length;
+      from = end;
+    });
+    assert.deepEqual(hit && { ref: hit.ref, excerpt: hit.excerpt }, expected ?? undefined);
+  }
+}
+for (const text of ['中文《引号》', 'Ｆｕｌｌ', 'Ａ\u030a', '㈱', '\uf900', '𠀀', 'x\ud800']) {
+  assert.deepEqual(engineModule.terms(text), engineModule.terms(text.normalize('NFKC')));
+}
+
 // Issue #60: the page that uses an identifier repeatedly ranks above a
 // passing mention, instead of falling back to title order.
 const identifier = engineModule.create([

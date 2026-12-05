@@ -148,6 +148,10 @@ Release target **1.9.0**.
 
 ### Changed
 
+- Optional first-party JavaScript chunks load with `defer` in document order. The action registry and core APIs are available to `hooks/body-end.html` as soon as the hook runs.
+- HTML preloads the active Paper or Slate UI font with stock technical typography. Built-in Landing pages can preload the visible local Hero image for the reader’s color mode and viewport. Print omits both hints. The published Font Awesome faces use `font-display: swap`.
+- Print resolves relative links and namespaces local IDs in linear passes over complete HTML tokens. Nested Book aggregates link omitted chapters to their published reader pages. Navigation caches reuse site and section data across pages in the same edition and space.
+
 - **Parallel local-search builds.** The ordinary HTML shell prepares listed
   pages' records on their render workers. One worker assembles the stock
   index in its own site. A keyed `templates.Defer` inserts the dialog. Cached

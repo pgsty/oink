@@ -1,71 +1,28 @@
 {{- $localHref := "" -}}
 {{- $destination := .Destination -}}
 {{- $lookupMiss := false -}}
-{{- /* Most manual links name an ordinary local page (often with #fragment),
-       a same-page #fragment, or an ordinary https/http external URL.
-       A registered archive keeps its authored address even when GetPage knows
-       a page with that path. */ -}}
+{{- /* Most manual links name an ordinary local page. A registered archive keeps
+       its authored address even when GetPage knows a page with that path. */ -}}
 {{- $page := .PageInner -}}
 {{- $site := $page.Site -}}
-{{- /* Fast path 1: same-page #fragment link. */ -}}
-{{- if and (hasPrefix $destination "#") (not (strings.ContainsAny $destination "\\ \t\r\n%")) -}}
-  {{- $localHref = print $page.RelPermalink $destination -}}
-{{- else if and $site.Version.IsDefault (or (hasPrefix $destination "https://") (hasPrefix $destination "http://")) (not (strings.ContainsAny $destination " \t\r\n%<>\"\\[]")) -}}
-  {{- /* Fast path 2: ordinary external http(s) URL on single-role default-version site. */ -}}
-  {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-  {{- if and $index.singleRole (findRE `^https?://[A-Za-z0-9._-]+(?::[0-9]+)?(?:/|$)` $destination 1) -}}
-    {{- $localHref = $destination -}}
-  {{- end -}}
+{{- $path := index (split $destination "#") 0 -}}
+{{- $fragment := strings.TrimPrefix $path $destination -}}
+{{- $local := and $path (not (strings.ContainsAny $fragment "\\ \t\r\n%")) (not (strings.ContainsAny $path `.:?#%\`)) (not (hasPrefix $destination "//")) -}}
+{{- if and $local $site.Params.versions (hasPrefix $path "/") -}}
+  {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $local = not (and $archives.pattern (findRE $archives.pattern $path 1)) -}}
 {{- end -}}
-{{- if not $localHref -}}
-  {{- $destPath := $destination -}}
-  {{- $destFrag := "" -}}
-  {{- if and (strings.Contains $destination "#") (not (hasPrefix $destination "#")) -}}
-    {{- $hp := split $destination "#" -}}
-    {{- $destPath = index $hp 0 -}}
-    {{- $destFrag = strings.TrimPrefix $destPath $destination -}}
-  {{- end -}}
-  {{- $local := and $destPath (not (strings.ContainsAny $destPath `.:?%\`)) (not (hasPrefix $destPath "//")) (or (not $destFrag) (not (strings.ContainsAny $destFrag "\\ \t\r\n%"))) -}}
-  {{- if and $local $site.Params.versions (hasPrefix $destPath "/") -}}
-    {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-    {{- $local = not (and $archives.pattern (findRE $archives.pattern $destPath 1)) -}}
-  {{- end -}}
-  {{- /* A leading version, language or role (/v1/both/) names that dimension even
-         when this site has a source page at the same logical path. However, an
-         explicit self-language prefix (/zh/docs/...) on a single-role default-version
-         site without archives resolves directly to this site's page when that page
-         answers at that exact address. */ -}}
-  {{- if and $local (hasPrefix $destPath "/") -}}
-    {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
-    {{- $first := index (split (strings.TrimPrefix "/" $destPath) "/") 0 -}}
-    {{- if index $index.dimensions $first -}}
-      {{- if and $index.root (not $index.basePath) $index.singleRole $site.Version.IsDefault (not $site.Params.versions) (hasPrefix $destPath (print $index.root "/")) -}}
-        {{- $stripped := strings.TrimPrefix $index.root $destPath -}}
-        {{- $sFirst := index (split (strings.TrimPrefix "/" $stripped) "/") 0 -}}
-        {{- if not (index $index.dimensions $sFirst) -}}
-          {{- with $site.GetPage $stripped -}}
-            {{- if and (or (not .Params.build) (partial "content/renders-page.html" .)) (eq (strings.TrimSuffix "/" .RelPermalink) (strings.TrimSuffix "/" $destPath)) -}}
-              {{- $localHref = print .RelPermalink $destFrag -}}
-              {{- $local = false -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-      {{- $local = false -}}
-    {{- else if and $index.basePath (hasPrefix $destPath (print $index.basePath "/")) -}}
-      {{- $bFirst := index (split (strings.TrimPrefix (print $index.basePath "/") $destPath) "/") 0 -}}
-      {{- if or (and (not $index.singleRole) (isset $index.roles.byName $bFirst)) (eq $index.rolePrefix (print "/" $bFirst)) -}}
-        {{- $local = false -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if $local -}}
-    {{- with $page.GetPage $destPath -}}
-      {{- $localHref = print .RelPermalink $destFrag -}}
-      {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}
-    {{- else -}}
-      {{- if not $destFrag }}{{ $lookupMiss = true }}{{ end -}}
-    {{- end -}}
+{{- /* A leading version, language or role (/v1/both/) names that dimension even
+       when this site has a source page at the same logical path. */ -}}
+{{- if and $local (hasPrefix $path "/") (partial "content/dimension-path.html" (dict "site" $site "path" $path "withBase" true)) -}}
+  {{- $local = false -}}
+{{- end -}}
+{{- if $local -}}
+  {{- with $page.GetPage $path -}}
+    {{- with .RelPermalink }}{{ $localHref = print . $fragment }}{{ end -}}
+    {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}
+  {{- else -}}
+    {{- $lookupMiss = not $fragment -}}
   {{- end -}}
 {{- end -}}
 {{- if $localHref -}}

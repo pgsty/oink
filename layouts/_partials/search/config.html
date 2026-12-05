@@ -6,30 +6,7 @@
 {{- $stock := and $template (eq (strings.TrimSpace $template.Content) `{{- partial "search/index-source.html" . -}}`) -}}
 {{- $defer := and $stock (not hugo.IsServer) (partialCached "hugo/site-config.html" .Site .Site).deferSearch -}}
 {{- $cache := newScratch -}}
-{{- $owner := .Path -}}
-{{- $deferAssembly := false -}}
-{{- if $defer -}}
-  {{- $cache.Set "entries" (newScratch) -}}
-  {{- $roles := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
-  {{- $roleDesc := index $roles.byName .Site.Role.Name -}}
-  {{- if and (eq (len $roles.order) 1) (eq (len $roleDesc.sites) 1) -}}
-    {{- /* Single-site build: Site.Current is unambiguous inside templates.Defer,
-         so assembly waits until 100% of parallel page workers finish. */ -}}
-    {{- $deferAssembly = true -}}
-  {{- else -}}
-    {{- /* Multi-site build: pick the last standard-layout indexed page as owner
-         so almost all page workers populate entries in parallel before assembly
-         while Site.Current still identifies this site. */ -}}
-    {{- $selection := partialCached "search/index-pages.html" .Site .Site -}}
-    {{- $candidate := "" -}}
-    {{- range $selection.pages -}}
-      {{- if and (not .Layout) ($selection.formats.Get .Path) (partial "shell/search-enabled.html" .) -}}
-        {{- $candidate = .Path -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if $candidate }}{{ $owner = $candidate }}{{ end -}}
-  {{- end -}}
-{{- end -}}
-{{- $cfg := dict "stock" $stock "defer" $defer "deferAssembly" $deferAssembly "owner" $owner "cache" $cache -}}
+{{- if $defer }}{{ $cache.Set "entries" (newScratch) }}{{ end -}}
+{{- $cfg := dict "stock" $stock "defer" $defer "owner" .Path "cache" $cache -}}
 {{- if $defer }}{{ .Site.Store.Set $key $cfg }}{{ end -}}
 {{- return $cfg -}}

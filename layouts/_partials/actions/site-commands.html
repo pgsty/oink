@@ -2,7 +2,7 @@
      reference a built-in action or a safe URL, never executable code. */ -}}
 {{- $allowedActions := slice "compare_translations" "compare_versions" "copy_markdown" "copy_link" "copy_version_link" "open_chatgpt" "open_claude" "view_markdown" "view_history" "edit_page" "create_issue" "print" "switch_role" "switch_theme" "switch_preset" "switch_language" "switch_version" "open_github" -}}
 {{- $allowedKeys := slice "id" "title" "description" "icon" "keywords" "url" "action" "roles" -}}
-{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $defaultSite := $roleIdx.defaultLangSite | default site -}}
 {{- with index $roleIdx.byName .Site.Role.Name -}}
   {{- range .allSites -}}

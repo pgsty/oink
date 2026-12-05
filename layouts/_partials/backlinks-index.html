@@ -14,7 +14,7 @@
 {{- $site := . -}}
 {{- $parsedBase := urls.Parse $site.BaseURL -}}
 {{- $siteHost := $parsedBase.Host -}}
-{{- $siteIndex := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $siteIndex := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $siteRoot := $siteIndex.root -}}
 {{- $httpSelf := printf "http://%s" $siteHost -}}
 {{- $httpsSelf := printf "https://%s" $siteHost -}}

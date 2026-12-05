@@ -2,7 +2,7 @@
        order. A site is a peer whether or not its home page is a translation
        of this one. */ -}}
 {{- $site := .site -}}
-{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- if eq .dimension "version" -}}
   {{- return where $index.all "Language.Lang" $site.Language.Lang -}}
 {{- end -}}

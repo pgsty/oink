@@ -24,8 +24,8 @@
 {{- $versionLink := partial "validate.html" (dict
     "value" (index $home.Site.Params.ui "version_link") "kind" "bool"
     "fallback" false "key" "params.ui.version_link" "where" "") -}}
-{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $home.Site.Language.Lang -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" $home.Site.Language.Lang -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
 {{- $presetOptions := slice -}}
 {{- $presetKeywords := slice "preset" "style" -}}
 {{- range $preset.offered -}}
@@ -34,10 +34,10 @@
   {{- $presetKeywords = $presetKeywords | append $title -}}
 {{- end -}}
 {{- $presetKeywords = $presetKeywords | append (T "ui_appearance_style") -}}
-{{- $roleIdx := partialCached "content/role-index.html" $home.Site $home.Site.BaseURL $home.Site.Language.Lang -}}
-{{- $langPeers := partialCached "content/site-peers.html" (dict "site" $home.Site "dimension" "language") $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name "language" -}}
+{{- $roleIdx := partialCached "content/role-index.html" $home.Site $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $langPeers := partialCached "content/site-peers.html" (dict "site" $home.Site "dimension" "language") $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name "language" -}}
 {{- $hasVersions := partialCached "content/has-versions.html" $home $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
-{{- $compareEnabled := partialCached "compare/enabled.html" $home $home.Site.Language.Lang $home.Site.BaseURL -}}
+{{- $compareEnabled := partialCached "compare/enabled.html" $home $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
 {{- $unavailable := T "ui_action_unavailable" -}}
 {{- $themeTitle := T "ui_theme_toggle" -}}
 {{- $printPageTitle := T "ui_print_page" -}}

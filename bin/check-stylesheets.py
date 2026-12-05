@@ -244,6 +244,9 @@ def main() -> None:
         assert not (public / "css/compare.css").exists(), \
             "site with compare: false must not publish compare.css"
         assert (public / "css/redoc.css").read_bytes() == (TD / "redoc.css").read_bytes()
+        icons = (public / "css/fontawesome.css").read_text(encoding="utf-8")
+        assert re.findall(r"font-display:\s*([\w-]+)", icons) == ["swap"] * 3, \
+            "published Font Awesome faces must use font-display: swap"
         main_css = (public / "css/main.css").read_text(encoding="utf-8")
         assert re.search(r"\[data-bs-theme=['\"]?dark['\"]?\] \.chroma", main_css), \
             "dark Chroma palette is missing"

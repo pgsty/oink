@@ -5,7 +5,7 @@
      otherwise production also publishes an unfingerprinted copy of the entry
      that nothing requests. No chunk imports the entry back. */ -}}
 {{- if not (reflect.IsMap .) -}}
-  {{- partialCached "scripts/markmap.html" (dict "cached" true) .Site.BaseURL -}}
+  {{- partialCached "scripts/markmap.html" (dict "cached" true) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- else -}}
 {{- range resources.Match "third_party/markmap/*.js" -}}
   {{- if ne (strings.TrimPrefix "/" .Name) "third_party/markmap/markmap.js" -}}

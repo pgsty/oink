@@ -1,7 +1,7 @@
 {{- $identity := partialCached "content/version-identity.html" . .Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- if $identity.native -}}
   {{- $site := .Site -}}
-  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- $status := partial "validate.html" (dict "value" .Params.version_status "key" "version_status" "where" .Path "allowed" (slice "archived") "fallback" "") -}}
   {{- $archived := eq $status "archived" -}}
   {{- if or $archived (and $index.default (ne $site.Version.Name $index.default)) -}}

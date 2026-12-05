@@ -1060,6 +1060,14 @@ params:
                     f"{calls}\n",
                 )
 
+        write(source / "content/book/reader-only.md",
+              "---\ntitle: Reader only\nno_print: true\n---\n\n"
+              '{{< fig num="99" id="reader-only" src="/x.png" alt="Reader" />}}\n')
+        for section in range(2):
+            index = source / f"content/book/s{section}/_index.md"
+            index.write_text(index.read_text() + "\n{{< book-figures >}}\n"
+                             + f'\n{{{{< xref page="/book/s{1 - section}/p0" anchor="topic" >}}}}Sibling{{{{< /xref >}}}}\n')
+
         baseline: tuple[str, ...] | None = None
         for run in range(2):
             public = source / f"public-{run}"
@@ -1094,7 +1102,11 @@ params:
                 rendered.append(aggregate)
                 require(aggregate.count('data-aggregate-probe="true-true-') == 18,
                         f"nested Book Print lost aggregate state on run {run + 1}, section {section}", errors)
-                require('id="topic"' not in aggregate and 'href="/book/' not in aggregate
+                require(f'href="/book/s{1 - section}/p0/#topic">Sibling</a>' in aggregate
+                        and 'href="/book/reader-only/#reader-only"' in aggregate
+                        and 'data-td-book-member=' not in aggregate,
+                        "nested Book Print must route omitted targets to the reader", errors)
+                require('id="topic"' not in aggregate
                         and re.search(r'id="pg-[^"]+--topic"', aggregate) is not None,
                         f"nested Book Print xref or heading semantics changed in section {section}", errors)
                 check_aggregate_tabs(aggregate, range(section, section + 1),
@@ -1104,7 +1116,11 @@ params:
             rendered.append(whole)
             require(whole.count('data-aggregate-probe="true-true-') == 36,
                     f"whole-Book Print lost aggregate state on run {run + 1}", errors)
-            require('id="topic"' not in whole and 'href="/book/' not in whole
+            require('href="/book/reader-only/#reader-only"' in whole
+                    and not re.search(r'href="/book/s[01]/p0/#topic">Sibling', whole)
+                    and 'data-td-book-member=' not in whole,
+                    "whole Book Print did not resolve against its own membership", errors)
+            require('id="topic"' not in whole
                     and len(re.findall(r'id="pg-[^"]+--topic"', whole)) == 6,
                     "whole-Book Print xref or heading semantics changed", errors)
             check_aggregate_tabs(whole, range(2), "whole-Book Print")
@@ -1112,6 +1128,35 @@ params:
             require(baseline is None or signature == baseline,
                     f"Book Print stress output changed between repeated builds on run {run + 1}", errors)
             baseline = signature
+    return errors
+
+
+def check_scoped_figure_lists(hugo: str) -> list[str]:
+    """A search or summary render can enter a Book while its HTML lists are running."""
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="oink-book-scoped-lists-") as temp:
+        site = Path(temp)
+        write(site / "hugo.yaml", f"""baseURL: https://example.org/sub/
+title: Scoped Book
+theme: {ROOT.name}
+languages: {{en: {{weight: 1}}, zh: {{weight: 2}}}}
+params: {{offline_search: true, offline_search_index: content}}
+outputs: {{page: [HTML, print], section: [HTML, print]}}
+""")
+        write(site / "layouts/home.html",
+              '{{ with .Site.GetPage "/book/left" }}{{ (.Markup "td-search-html").Render.Content }}{{ end }}')
+        for suffix in ("", ".zh"):
+            for name in ("_index", "left", "right"):
+                write(site / f"content/book/{name}{suffix}.md", f"---\ntitle: {name}\ntype: book\n---\n"
+                      + f'{{{{< fig num="1" id="fig-{name}" src="/x.png" alt="Diagram" />}}}}\n\n'
+                      + "{{< book-figures >}}\n")
+        public = site / "public"
+        result = build(hugo, site, public)
+        if result.returncode:
+            return [f"scoped sibling lists failed: {result.stdout}{result.stderr}"]
+        for locale in ("", "zh/"):
+            require(f'href="/sub/{locale}book/right/#fig-right"' in (public / locale / "index.html").read_text(),
+                    f"search-scope figure list missed its sibling in {locale or 'en'}", errors)
     return errors
 
 
@@ -1422,7 +1467,7 @@ def check_sources() -> list[str]:
         "layouts/_partials/print/page-content.html": ("tdBookAggregate", "static-image-output.html", 'dict "plain" $plain "book" $book'),
         "layouts/_partials/print/content.html": ('partialCached "print/page-content.html"', "namespace-print-headings.html"),
         "layouts/_partials/print/render.html": ('partialCached "print/page-content.html"', "namespace-print-headings.html"),
-        "layouts/_partials/book/namespace-print-headings.html": ("Fragments.Identifiers", "aggregate-heading-anchor.html", "RelPermalink", "fnref[0-9]*|fn"),
+        "layouts/_partials/book/namespace-print-headings.html": ("Fragments.Identifiers", "aggregate-heading-anchor.html", "RelPermalink", "print/rewrite-tags.html"),
         "layouts/_partials/book/sidebar-headings.html": ("Fragments.ToHTML", "sidebar_headings"),
         "layouts/_partials/shell/config.html": ('slice "docs" "book" "blog" "swagger"',),
         "layouts/_td-content.html": ('ne .Type "book"', "reading-time.html"),
@@ -1624,7 +1669,7 @@ def main() -> int:
         + check_toc_drafts(args.hugo)
         + check_print_store_isolation(args.hugo)
         + check_home_manifest(args.hugo)
-        + check_reading_time(args.hugo)
+        + check_scoped_figure_lists(args.hugo) + check_reading_time(args.hugo)
         + check_invalid_components(args.hugo)
         + check_invalid_number_outputs(args.hugo)
         + check_footnotes(args.hugo)

@@ -6,7 +6,7 @@
 {{- $host := lower (urls.Parse .site.BaseURL).Host -}}
 {{- $owner := false -}}
 {{- $ownerRoot := "" -}}
-{{- $roles := partialCached "content/role-index.html" .site .site.BaseURL .site.Language.Lang -}}
+{{- $roles := partialCached "content/role-index.html" .site .site.BaseURL .site.Language.Lang .site.Version.Name .site.Role.Name -}}
 {{- range $role := $roles.roles -}}
   {{- range $role.allSites -}}
     {{- if ne (lower (urls.Parse .BaseURL).Host) $host }}{{ continue }}{{ end -}}

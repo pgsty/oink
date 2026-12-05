@@ -45,8 +45,8 @@
     {{- warnidf (printf "validate:bool:params.ui.rich_copy:%v" $raw) "params.ui.rich_copy must be a boolean; got %v; using true" $raw -}}
   {{- end -}}
 {{- end -}}
-{{- $_ := partialCached "content/video-embeds.html" $page .Site.Language.Lang -}}
-{{- $_ = partialCached "content/map-config.html" $page .Site.Language.Lang -}}
+{{- $_ := partialCached "content/video-embeds.html" $page .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $_ = partialCached "content/map-config.html" $page .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- return (dict
   "hasGoogleSearch" $hasGoogleSearch
   "markmapEnabled" $markmapEnabled

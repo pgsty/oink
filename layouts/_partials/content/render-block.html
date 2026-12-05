@@ -26,22 +26,25 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $prevScope := $page.Store.Get "tdRenderBlockScope" | default "" -}}
 {{- $anchorScope := "" -}}
-{{- if $scope -}}
-  {{- $anchorScope = $scope | anchorize -}}
-  {{- $page.Store.Set "tdRenderBlockScope" $anchorScope -}}
-{{- end -}}
+{{- $scopeKey := "" -}}
+{{- $previous := "" -}}
 {{- $markup := $page.Page.Markup -}}
-{{- if $scope }}{{ $markup = $page.Page.Markup (printf "td-block/%s" $scope) }}{{ end -}}
-{{- $html := $markup.RenderString (dict "display" (.display | default "block")) $content -}}
-{{- if $prevScope }}{{ $page.Store.Set "tdRenderBlockScope" $prevScope }}{{ else }}{{ $page.Store.Delete "tdRenderBlockScope" }}{{ end -}}
-{{- if and $scope (strings.Contains $html `id="td-`) -}}
-  {{- $hash := $page.Store.Get "tdPageMD5" -}}
-  {{- if not $hash -}}
-    {{- $hash = md5 $page.RelPermalink -}}
-    {{- $page.Store.Set "tdPageMD5" $hash -}}
+{{- if $scope -}}
+  {{- $anchorScope = anchorize $scope -}}
+  {{- $markup = $page.Page.Markup (printf "td-block/%s" $scope) -}}
+  {{- with hugo.Context.MarkupScope -}}
+    {{- $scopeKey = print "tdRenderBlockScope/" . -}}
+    {{- $previous = $page.Store.Get $scopeKey -}}
+    {{- $page.Store.Set $scopeKey $anchorScope -}}
   {{- end -}}
+{{- end -}}
+{{- $html := $markup.RenderString (dict "display" (.display | default "block")) $content -}}
+{{- if $scopeKey -}}
+  {{- if $previous }}{{ $page.Store.Set $scopeKey $previous }}{{ else }}{{ $page.Store.Delete $scopeKey }}{{ end -}}
+{{- end -}}
+{{- if and $scope (strings.Contains $html `id="td-`) -}}
+  {{- $hash := md5 $page.RelPermalink -}}
   {{- if strings.Contains $html "data-td-code-auto-id" -}}
     {{- $prefix := printf "td-code-%.8s-" $hash -}}
     {{- range findRESubmatch `id="(td-code-[^"]+)" data-td-code\s+data-td-code-auto-id(?:\s|>)` $html -}}

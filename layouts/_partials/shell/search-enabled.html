@@ -32,7 +32,7 @@
     {{- warnidf (printf "validate:bool:params.offline_search:%v" $offlineSearch) "params.offline_search must be a boolean; using false" -}}
     {{- $offlineSearch = false -}}
   {{- end -}}
-  {{- $emptySite := partialCached "content/site-empty.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $emptySite := partialCached "content/site-empty.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- return (dict
         "enabled" (and (not $emptySite) $offlineSearch (or (not hugo.IsServer) $serveSearch))
         "landingSearch" $landingSearch) -}}

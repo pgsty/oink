@@ -798,6 +798,7 @@ def check_print_relative_links(hugo: str) -> list[str]:
             "single": "Literal href='../two/'",
             "double": 'Literal href="../two/"',
             "bare": "Literal HREF = ../two/ > text",
+            "tag": '<a href="../two/"> id="fn:1"',
         }
         require(set(links) == set(titles), f"{context} lost quoted-attribute probes", errors)
         for key, title in titles.items():
@@ -837,6 +838,7 @@ markup:
 <a data-test-relative-link="single" title="Literal href='../two/'" href='../two/'>identical-single-quoted</a>
 <a data-test-relative-link="double" title='Literal href="../two/"' href="../two/">identical-double-quoted</a>
 <a data-test-relative-link="bare" title="Literal HREF = ../two/ > text" HREF = ../two/>identical-unquoted</a>
+<A data-test-relative-link="tag" title='<a href="../two/"> id="fn:1"' HrEf=../two/>embedded-tag</A>
 <a href="#topic">raw-local</a>
 
 `<a href="../code/">literal</a>`
@@ -934,6 +936,7 @@ def check_print_encoded_fragments(hugo: str) -> list[str]:
         "encoded-chinese": "中文标题",
         "encoded-ascii": "topic",
         "encoded-explicit": "自定义",
+        "rtl-local": "الفصل",
         "literal-plus": "a+b",
         "encoded-plus": "a+b",
         "encoded-once": "encoded%20id",
@@ -986,6 +989,8 @@ markup:
 <a href="#nested%2Ba%2Bb">nested-plus-{chapter}</a>
 <a href="#nested%2520id">nested-once-{chapter}</a>
 <span id="legacy" data-td-print-local></span>
+<span title="id=fake" ID=الفصل DATA-TD-PRINT-LOCAL></span>
+<A hReF='#%D8%A7%D9%84%D9%81%D8%B5%D9%84'>rtl-local-{chapter}</A>
 <h2 DATA-TD-PRINT-LOCAL id="custom">Custom heading</h2>
 <span id="global-{chapter}" title="data-td-print-local"></span>
 <h2 id="global-heading-{chapter}">Authored global heading</h2>

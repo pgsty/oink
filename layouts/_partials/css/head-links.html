@@ -38,7 +38,10 @@
 {{ if hugo.IsProduction -}}
   {{ $fontAwesome = $fontAwesome | minify | fingerprint -}}
   {{ with $project }}{{ $project = . | minify | fingerprint }}{{ end -}}
-  {{ with $css }}{{ $css = . | minify | fingerprint }}{{ end -}}
+  {{ with $css -}}
+    {{ $css = . | minify | fingerprint -}}
+    <link rel="preload" href="{{ $css.RelPermalink }}" as="style" integrity="{{ $css.Data.Integrity }}" crossorigin="anonymous">
+  {{ end -}}
 {{ end -}}
 
 {{- /* Preload the active preset's primary Latin variable webfont on fixed-preset
@@ -47,7 +50,7 @@
        preload dynamically in head.html once the stored preset is resolved. */ -}}
 {{- if and (eq (.format | default "html") "html") (not .presetMenu) -}}
   {{- $typography := partial "typography-preset.html" .site -}}
-  {{- $customFonts := index (site.Params.ui | default dict) "fonts" -}}
+  {{- $customFonts := index (.site.Params.ui | default dict) "fonts" -}}
   {{- $hasCustomUI := and (reflect.IsMap $customFonts) (or (isset $customFonts "ui") (isset $customFonts "body")) -}}
   {{- if and (ne $typography "system") (not $hasCustomUI) -}}
     {{- $presetName := .preset | default "paper" -}}

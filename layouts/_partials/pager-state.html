@@ -22,7 +22,7 @@
   {{- $neighbors := partialCached "shell/nav-neighbors.html"
       $pages
       $page.Site.BaseURL (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Type -}}
-  {{- with index $neighbors $page.RelPermalink -}}
+  {{- with index $neighbors $page.Path -}}
     {{- $prev = .prev -}}
     {{- $next = .next -}}
   {{- end -}}

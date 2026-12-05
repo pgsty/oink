@@ -8,7 +8,7 @@
 {{- $state := "page" -}}
 {{- $lang := $site.Language.Lang -}}
 {{- $version := $site.Version.Name -}}
-{{- $index := partialCached "content/site-index.html" $site $lang $version $site.Role.Name -}}
+{{- $index := partialCached "content/site-index.html" $site $site.BaseURL $lang $version $site.Role.Name -}}
 {{- /* Hugo menu URLs and rendered shortcodes can already carry baseURL's
        path. Strip it once, after trying the literal logical path. */ -}}
 {{- $deployed := and $index.basePath (or (eq $path $index.basePath) (hasPrefix $path (print $index.basePath "/"))) -}}

@@ -1,0 +1,133 @@
+{{- $page := .page -}}
+{{ $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{ $preset := partialCached "preset-config.html" "preset-global" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- $canvases := partialCached "_funcs/preset-canvases.html" "preset-canvases" -}}
+{{- $site := index $canvases $preset.preset -}}
+{{/* Browser hints before CSS loads */ -}}
+{{ if $darkMode.enable -}}
+<meta name="color-scheme" content="light dark">
+{{ end -}}
+<meta name="theme-color" content="{{ $site.light }}" data-td-canvas-light="{{ $site.light }}" data-td-canvas-dark="{{ $site.dark }}">
+
+{{/* Canvas colors before the stylesheet arrives, keyed on the same
+     attributes the stylesheet uses, so the first frame already shows the
+     preset and mode the head scripts below select. */ -}}
+<style>
+  html { background: {{ $site.light }}; color: {{ $site.lightInk }}; }
+  {{- if $darkMode.enable }}
+  html[data-bs-theme='dark'] { background: {{ $site.dark }}; color: {{ $site.darkInk }}; }
+  {{- end }}
+  {{- range $preset.offered }}{{ if ne . $preset.preset }}{{ $c := index $canvases . }}
+  html[data-td-preset='{{ . }}'] { background: {{ $c.light }}; color: {{ $c.lightInk }}; }
+  {{- if $darkMode.enable }}
+  html[data-td-preset='{{ . }}'][data-bs-theme='dark'] { background: {{ $c.dark }}; color: {{ $c.darkInk }}; }
+  {{- end }}{{ end }}{{ end }}
+  {{- if $darkMode.enable }}
+  {{/* Avoid transitions until theme CSS is loaded */ -}}
+  html[data-td-theme-init] * { transition: none !important; }
+  [data-td-theme-toggle] > .td-shell-icon--moon { display: none !important; }
+  [data-td-theme-toggle] > [hidden] { display: none !important; }
+  html[data-bs-theme='dark'] [data-td-theme-toggle] > .td-shell-icon--sun { display: none !important; }
+  html[data-bs-theme='dark'] [data-td-theme-toggle] > .td-shell-icon--moon { display: inline-block !important; }
+  [data-td-theme-icon] > .td-shell-icon { display: none !important; }
+  html:not([data-td-color-mode='light'], [data-td-color-mode='dark']) [data-td-theme-icon] > .td-shell-icon--contrast,
+  html[data-td-color-mode='light'] [data-td-theme-icon] > .td-shell-icon--sun,
+  html[data-td-color-mode='dark'] [data-td-theme-icon] > .td-shell-icon--moon { display: inline-block !important; }
+  {{- end }}
+</style>
+
+{{ if $preset.menu -}}
+{{- $typography := partial "typography-preset.html" $page.Site -}}
+{{- $customFonts := index ($page.Site.Params.ui | default dict) "fonts" -}}
+{{- $hasCustomUI := and (reflect.IsMap $customFonts) (or (isset $customFonts "ui") (isset $customFonts "body")) -}}
+{{- $preloadFonts := dict -}}
+{{- if and (eq .format "html") (ne $typography "system") (not $hasCustomUI) -}}
+  {{- if in $preset.offered "paper" -}}
+    {{- $preloadFonts = merge $preloadFonts (dict "paper" ("webfonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2" | relURL)) -}}
+  {{- end -}}
+  {{- if in $preset.offered "slate" -}}
+    {{- $preloadFonts = merge $preloadFonts (dict "slate" ("webfonts/inter/inter-latin-wght-normal.woff2" | relURL)) -}}
+  {{- end -}}
+{{- end -}}
+{{/* Apply a stored preset offered by this site before the stylesheet paints.
+     A known preset left by another language stays available on return. */ -}}
+<script>
+  (function() {
+    {{ if partialCached "compare/enabled.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+    if (window.OinkComparePane) return;
+    {{ end -}}
+    var root = document.documentElement;
+    var allowed = {{ $preset.offered | jsonify | safeJS }};
+    var canvases = {{ $canvases | jsonify | safeJS }};
+    var preset = null;
+    try {
+      preset = localStorage.getItem('td-preset');
+      if (preset !== null && allowed.indexOf(preset) < 0) {
+        if (!Object.hasOwn(canvases, preset)) localStorage.removeItem('td-preset');
+        preset = null;
+      }
+    } catch (_) {
+      // Storage blocked: the server-rendered site default stays.
+    }
+    if (preset) root.setAttribute('data-td-preset', preset);
+    var active = root.getAttribute('data-td-preset');
+    {{- if gt (len $preloadFonts) 0 }}
+    var fontPreloads = {{ $preloadFonts | jsonify | safeJS }};
+    var fontHref = fontPreloads[active];
+    if (fontHref && document.head) {
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'font';
+      link.type = 'font/woff2';
+      link.crossOrigin = 'anonymous';
+      link.href = fontHref;
+      document.head.appendChild(link);
+    }
+    {{- end }}
+    var c = canvases[active];
+    if (!c) return;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
+      meta.setAttribute('data-td-canvas-light', c.light);
+      meta.setAttribute('data-td-canvas-dark', c.dark);
+      meta.setAttribute('content', c.light);
+    });
+  })();
+</script>
+{{ end -}}
+
+{{ if $darkMode.enable -}}
+{{/* Set theme attribute before CSS loads to prevent flash */ -}}
+<script>
+  (function() {
+    const themeKey = 'td-color-theme';
+    let storedTheme = null;
+    try {
+      storedTheme = localStorage.getItem(themeKey);
+      if (storedTheme !== null && !['light', 'dark', 'auto'].includes(storedTheme)) {
+        storedTheme = null;
+        localStorage.removeItem(themeKey);
+      }
+    } catch (_) {
+      // Storage can be blocked by browser or embedding policy. System color
+      // preference remains a safe first-paint fallback.
+    }
+    let theme = storedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+    if (theme === 'auto') {
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    document.documentElement.setAttribute('data-bs-theme', theme);
+    {{/* The reader's choice, which the Appearance trigger shows. */ -}}
+    document.documentElement.setAttribute('data-td-color-mode', storedTheme || 'auto');
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
+      meta.setAttribute('content', meta.getAttribute('data-td-canvas-' + theme));
+    });
+    {{/* Swagger UI and Algolia DocSearch carry their own dark palettes keyed
+         on their own switch; mirror the resolved theme before first paint so
+         neither flashes its light palette. dark-mode.js keeps them in sync. */ -}}
+    document.documentElement.classList.toggle('dark-mode', theme === 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+{{ end -}}

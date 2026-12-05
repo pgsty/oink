@@ -56,7 +56,7 @@
 {{- $preset := $sd.preset -}}
 {{- $languageOptions := slice -}}
 {{- if $sd.multiLang -}}
-  {{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink $p.Site.Language.Lang -}}
+  {{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
     {{- $languageOptions = $languageOptions | append (dict
       "id" .code "title" .label "url" .url "active" .active
       "available" true "disabledReason" ""
@@ -72,7 +72,7 @@
 {{- end -}}
 {{- $roleOptions := slice -}}
 {{- if $sd.multiRole -}}
-  {{- range partialCached "content/role-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
+  {{- range partialCached "content/role-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
     {{- $roleOptions = $roleOptions | append (dict
       "id" .role "title" .label "url" .href "active" .active
       "available" (ne .href "")
@@ -82,7 +82,7 @@
 {{- end -}}
 {{- $versionOptions := slice -}}
 {{- if $sd.hasVersions -}}
-  {{- range partialCached "content/version-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
+  {{- range partialCached "content/version-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
     {{- if not .separator -}}
       {{- $versionOptions = $versionOptions | append (dict
         "id" (.version | default (.name | urlize)) "title" (.name | plainify)

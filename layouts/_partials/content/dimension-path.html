@@ -2,7 +2,7 @@
        address it answers. An authored address can include the deployment
        path, even when GetPage finds that complete spelling in the source. */ -}}
 {{- $site := .site -}}
-{{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $path := strings.TrimPrefix "/" .path -}}
 {{- if index $index.dimensions (index (split $path "/") 0) }}{{ return true }}{{ end -}}
 {{- if and .withBase $index.basePath (hasPrefix .path (print $index.basePath "/")) -}}

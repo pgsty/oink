@@ -1,7 +1,7 @@
 {{- /* Redirect an empty site's HTML home to its role's entry in the same
        language, else to the role's primary entry (or the default role's entry
        when the whole role is empty). */ -}}
-{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
 {{- $target := false -}}
 {{- $title := .Site.Title -}}

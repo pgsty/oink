@@ -49,6 +49,7 @@
       "type" $type
       "id" $id
       "index" $.index
+      "leading" (and $.leading (not $entryMap.partial))
     ) -}}
 {{- else if and $enabled (not $template) -}}
   {{- warnf "OINK landing page: unknown section type %q" $rawType -}}

@@ -4,22 +4,7 @@
 {{- $scope := printf "landing-%s" $id -}}
 {{- $titleLines := index $hero "title_lines" -}}
 {{- $lead := $hero.lead | default $hero.desc | default $hero.text -}}
-{{- $image := $hero.image -}}
-{{- $imageLight := "" -}}
-{{- $imageDark := "" -}}
-{{- $imageAlt := "" -}}
-{{- if reflect.IsMap $image -}}
-  {{- $imageLight = $image.light | default $image.src | default $image.dark -}}
-  {{- $imageDark = $image.dark | default $image.src | default $image.light -}}
-  {{- $imageAlt = $image.alt | default "" -}}
-{{- else -}}
-  {{- with $image -}}
-    {{- $imageLight = . -}}
-    {{- $imageDark = . -}}
-  {{- end -}}
-{{- end -}}
-{{- $hasImage := and $imageLight $imageDark -}}
-{{- $imageStyle := "" -}}
+{{- $image := partial "landing/hero-image.html" . -}}
 {{- $heroStyle := "" -}}
 {{- if isset $hero "title_size" -}}
   {{- $titleSize := "" -}}
@@ -41,6 +26,9 @@
 {{- if and $media (not (reflect.IsMap $media)) }}{{ warnf "%s: hero.media must be a map; dropping the media" $page.Path }}{{ $media = dict }}{{ end -}}
 {{- $breakpoint := strings.TrimSpace (printf "%v" ($media.hide_below | default "")) -}}
 {{- if and $breakpoint (not (in (slice "sm" "md" "lg" "xl") $breakpoint)) }}{{ warnf "%s: hero.media.hide_below must be sm, md, lg, or xl; ignoring it" $page.Path }}{{ $breakpoint = "" }}{{ end -}}
+{{- if and .leading $image.local -}}
+  {{- $page.Store.Set "tdHeroPreload/html" (partial "landing/hero-preload.html" (dict "page" $page "image" $image "breakpoint" $breakpoint)) -}}
+{{- end -}}
 {{- with $media.ratio -}}
   {{- /* The style attribute is emitted through safeCSS, so only this narrow
        track grammar may pass -- anything else could smuggle arbitrary CSS. */ -}}
@@ -57,18 +45,7 @@
       "key" "hero.media.max_width" "where" $page.Path) -}}
   {{- with $maxWidth }}{{ $heroStyle = printf "%s --td-hero-media-max: %s;" $heroStyle . }}{{ end -}}
 {{- end -}}
-{{- if $hasImage -}}
-  {{- $lightURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageLight) "kind" "image") -}}
-  {{- $darkURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageDark) "kind" "image") -}}
-  {{- if and $lightURL.valid $darkURL.valid -}}
-    {{- $lightSrc := (partial "landing/media-resolve.html" (dict "url" $lightURL "page" $page)).src -}}
-    {{- $darkSrc := (partial "landing/media-resolve.html" (dict "url" $darkURL "page" $page)).src -}}
-    {{- $imageStyle = printf "--td-hero-image-light: url(%q); --td-hero-image-dark: url(%q);" $lightSrc $darkSrc -}}
-  {{- else -}}
-    {{- $hasImage = false -}}
-  {{- end -}}
-{{- end -}}
-<section id="{{ $id }}" class="td-landing-hero{{ if $hasImage }} td-landing-hero--with-media{{ end }}{{ if eq $align "center" }} td-landing-hero--center{{ end }}{{ with $breakpoint }} td-landing-hero--hide-media-below-{{ . }}{{ end }}{{ with $hero.class }} {{ . }}{{ end }}"{{ with $heroStyle }} style="{{ . | safeCSS }}"{{ end }} aria-labelledby="{{ $id }}-title">
+<section id="{{ $id }}" class="td-landing-hero{{ if $image }} td-landing-hero--with-media{{ end }}{{ if eq $align "center" }} td-landing-hero--center{{ end }}{{ with $breakpoint }} td-landing-hero--hide-media-below-{{ . }}{{ end }}{{ with $hero.class }} {{ . }}{{ end }}"{{ with $heroStyle }} style="{{ . | safeCSS }}"{{ end }} aria-labelledby="{{ $id }}-title">
   <div class="td-landing-hero__glow" aria-hidden="true"></div>
   <div class="td-site-container">
     <div class="td-landing-hero__copy">
@@ -127,8 +104,8 @@
       </p>
       {{- end }}
     </div>
-    {{- if $hasImage }}
-    <div class="td-landing-hero__media" style="{{ $imageStyle | safeCSS }}"{{ with $imageAlt }} role="img" aria-label="{{ . | markdownify | plainify }}"{{ else }} aria-hidden="true"{{ end }}></div>
+    {{- with $image }}
+    <div class="td-landing-hero__media" style="{{ (printf "--td-hero-image-light: url(%q); --td-hero-image-dark: url(%q);" .light .dark) | safeCSS }}"{{ with .alt }} role="img" aria-label="{{ . | markdownify | plainify }}"{{ else }} aria-hidden="true"{{ end }}></div>
     {{- end }}
   </div>
 </section>

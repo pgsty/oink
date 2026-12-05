@@ -2,9 +2,9 @@
 {{- $class := .class | default "" -}}
 {{- $mode := .mode | default "menu" -}}
 {{- $shellIcon := eq (.icon | default "") "shell" -}}
-{{- $peers := partialCached "content/site-peers.html" (dict "site" $page.Site "dimension" "language") $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name "language" -}}
+{{- $peers := partialCached "content/site-peers.html" (dict "site" $page.Site "dimension" "language") $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name "language" -}}
 {{- if gt (len $peers) 1 -}}
-{{- $targets := partialCached "language-targets.html" $page $page.Site.BaseURL $page.Site.Version.Name $page.Site.Role.Name $page.RelPermalink $page.Site.Language.Lang -}}
+{{- $targets := partialCached "language-targets.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Path $page.RelPermalink -}}
 {{- $count := len $targets -}}
 {{- if gt $count 1 -}}
   {{- $currentIndex := 0 -}}

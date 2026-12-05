@@ -9,7 +9,7 @@
 {{- $canonical := (or $html $page).Permalink -}}
 {{- $self := true -}}
 {{- $policy := partialCached "seo/page-indexable.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- if and $html $policy.indexable $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
   {{- $origin := urls.Parse $html.Permalink -}}

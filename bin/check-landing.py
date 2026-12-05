@@ -544,6 +544,43 @@ def check_centered_hero(hugo: str) -> list[str]:
     return errors
 
 
+def check_hero_preload(hugo: str) -> list[str]:
+    errors: list[str] = []
+    data = """sections:
+  - {type: metrics, enabled: false}
+  - type: hero
+    data:
+      image: {light: images/day.webp, dark: images/night.webp}
+      media: {hide_below: ' md '}
+"""
+    with tempfile.TemporaryDirectory(prefix="oink-hero-preload-") as temp:
+        site = Path(temp)
+        create_site(site, data)
+        config = (site / "hugo.yaml").read_text().replace("https://example.org/", "https://example.org/sub/")
+        config = config.replace("page: [HTML]", "page: [HTML, print]")
+        for mode in ("light", "dual", "override"):
+            write(site / "hugo.yaml", config + f"    dark_mode: {str(mode != 'light').lower()}\n")
+            if mode == "override":
+                write(site / "layouts/_partials/landing/sections/hero.html", "<h1>Custom hero</h1>")
+            result = run(hugo, site)
+            if result.returncode:
+                return [f"{mode} Hero preload build failed: {result.stdout}{result.stderr}"]
+            head = (site / "public/test/index.html").read_text().partition("</head>")[0]
+            printed = (site / "public/_print/test/index.html").read_text().partition("</head>")[0]
+            require("day.webp" not in printed and "night.webp" not in printed, "Print hinted a Hero image", errors)
+            if mode == "override":
+                require("day.webp" not in head and "night.webp" not in head,
+                        "consumer Hero override scheduled stock artwork", errors)
+            elif mode == "light":
+                require('href="/sub/images/day.webp" fetchpriority="high" media="(min-width: 768px)"' in head
+                        and "night.webp" not in head, "fixed light Hero hinted the wrong resource", errors)
+            else:
+                require("dataset.bsTheme" in head and all(image in head for image in
+                        ("/sub/images/day.webp", "/sub/images/night.webp", "(min-width: 768px)")),
+                        "switchable Hero lost its deployment prefix, saved mode or viewport gate", errors)
+    return errors
+
+
 def check_preview_scopes(hugo: str) -> list[str]:
     errors: list[str] = []
     source_body = """- [ ] Review the preview
@@ -965,6 +1002,7 @@ def main() -> int:
         + check_localized_fields(args.hugo)
         + check_layout_controls(args.hugo)
         + check_centered_hero(args.hugo)
+        + check_hero_preload(args.hugo)
         + check_link_boundaries(args.hugo)
         + check_preview_scopes(args.hugo)
         + check_metric_display(args.hugo)

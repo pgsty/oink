@@ -1,7 +1,7 @@
 {{ define "recurse-toc" }}
   {{ $s := .section }}
   {{ $psid := .psid }}
-  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name $s.RelPermalink }}
+  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name (or $s.RelPermalink $s.Path) }}
   {{ $subSection := 1 }}
 
   {{ range $pages }}
@@ -9,7 +9,7 @@
     {{ $subSection = add $subSection 1 }}
     <li>
       {{- partial "print/toc-li.html" (dict "sid" $sid "Page" .) -}}
-      {{ if and .IsSection (partialCached "print/children.html" . .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .RelPermalink) }}
+      {{ if and .IsSection (partialCached "print/children.html" . .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name (or .RelPermalink .Path)) }}
       <ul>
         {{ template "recurse-toc" (dict "section" . "psid" (printf "%s." $sid)) }}
       </ul>
@@ -22,7 +22,7 @@
   {{ $s := .section }}
   {{ $psid := .psid }}
   {{ $root := .root | default $s }}
-  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name $s.RelPermalink }}
+  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name (or $s.RelPermalink $s.Path) }}
   {{ $subSection := 1 }}
 
   {{ $breakOnWordCount := .breakOnWordCount }}
@@ -44,7 +44,7 @@
 {{- $breakOnWordCount := partial "validate.html" (dict
     "value" (.Site.Param "print.section_break_wordcount") "kind" "int"
     "min" 0 "fallback" 50 "key" "params.print.section_break_wordcount") -}}
-{{- $rootChildren := partialCached "print/children.html" .CurrentSection .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .CurrentSection.RelPermalink -}}
+{{- $rootChildren := partialCached "print/children.html" .CurrentSection .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name (or .CurrentSection.RelPermalink .CurrentSection.Path) -}}
 <div class="td-content">
 <div class="td-page-notice td-page-notice--primary d-print-none">
 <p>
@@ -65,7 +65,7 @@
 {{ end }}
 
 {{- $content := partialCached "print/page-content.html" (dict "page" .) .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
-{{- $namespaced := partialCached "book/namespace-print-headings.html" (dict "page" . "content" $content.plain "headings" $content.plainHeadings "cacheKey" "tdPrintNsPlain") "ns-plain" .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
+{{- $namespaced := partialCached "book/namespace-print-headings.html" (dict "page" . "content" $content.plain "headings" $content.plainHeadings) "ns-plain" .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
 <div class="content">
       {{ $namespaced }}
 </div>

@@ -37,8 +37,8 @@
   {{- partialCached "shell/appearance-menu.html" (dict "cached" true "context" $context "class" $class "trigger" $trigger "label" $label "keyboardNav" $keyboardNav) $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $context $class $trigger $label $keyboardNav -}}
 {{- else -}}
 {{- $context := .context -}}
-{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" site.Language.Lang -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" site.Language.Lang -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" site.BaseURL site.Language.Lang site.Version.Name site.Role.Name -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" site.BaseURL site.Language.Lang site.Version.Name site.Role.Name -}}
 {{- if or $darkMode.showMenu $preset.menu -}}
 {{- $canvases := partialCached "_funcs/preset-canvases.html" "preset-canvases" -}}
 {{- $presetIcons := dict "paper" "file-lines" "slate" "layers" "ink" "pen-nib" "terminal" "terminal" "news" "newspaper" "github" "github" -}}

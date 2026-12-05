@@ -8,10 +8,10 @@ accepted decisions, dated research, and active proposals.
 
 ## Current baseline
 
-The prerelease target on `main` is **v1.9.0**. The sibling site's v1.9.0
-Design contracts and release-note draft describe this candidate. Accumulate
-changes under `## Unreleased` in `CHANGELOG.md` until the tag is cut. Check
-public tags, Go proxy resolution and consumer pins independently.
+The v1.9.0 release is dated 2026-12-05 in `CHANGELOG.md`. The sibling site's
+v1.9.0 Design contracts describe this release. Accumulate subsequent changes
+under `## Unreleased` in `CHANGELOG.md` until the next tag is cut. Check public
+tags, Go proxy resolution and consumer pins independently.
 
 ## Repository boundary
 

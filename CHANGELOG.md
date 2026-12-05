@@ -6,9 +6,11 @@ sites keep the `github.com/pgsty/oink` module path instead of moving to a
 `/v2` path. Version 1.6.0 retired several in this way, and 1.8.0 replaces
 the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
-## Unreleased
+## [1.9.0] — 2026-12-05
 
-Release target **1.9.0**.
+Sites can publish multiple editions and audience spaces in one Hugo build.
+Readers can search within an edition, compare versions or translations side by
+side, and share a link to the version they are reading.
 
 ### Added
 
@@ -3457,6 +3459,7 @@ fail the build with the new name rather than being silently ignored.
   responsive shell rails, improved footer/hero/blog layouts, and accessibility
   repairs.
 
+[1.9.0]: https://github.com/pgsty/oink/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/pgsty/oink/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/pgsty/oink/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/pgsty/oink/compare/v1.5.1...v1.6.0

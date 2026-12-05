@@ -4,6 +4,54 @@
 {{- $mode := .mode -}}
 {{- $top := .top -}}
 {{- $depth := .depth -}}
+{{- $inactive := .inactive | default false -}}
+{{- $quiet := .quiet | default false -}}
+{{- with .itemsMeta -}}
+  {{- range $child := . -}}
+    {{- $entry := $child.entry -}}
+    {{- $childMaybeActive := false -}}
+    {{- if not $inactive -}}
+      {{- $childMaybeActive = or
+        ($page.IsMenuCurrent "main" $entry)
+        ($page.HasMenuCurrent "main" $entry)
+        (and $child.matchesDocs (eq $page.Type "docs"))
+        (and $child.matchesBlog (eq $page.Type "blog"))
+      -}}
+      {{- if and (not $childMaybeActive) $child.hasPages -}}
+        {{- if or (index $child.pagePaths $page.Path) (index $child.pageRels $page.RelPermalink) -}}
+          {{- $childMaybeActive = true -}}
+        {{- else -}}
+          {{- range $page.Ancestors -}}
+            {{- if index $child.pagePaths .Path }}{{ $childMaybeActive = true }}{{ break }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (not $inactive) (not $childMaybeActive) -}}
+      {{- if eq $mode "desktop" }}{{ $child.inactiveDesktopHTML }}{{ else }}{{ $child.inactiveMobileHTML }}{{ end -}}
+    {{- else if $child.hasChildren -}}
+      {{- if not $quiet -}}
+        {{- warnf "navbar menu %q: only one interactive child level is supported; nested entry %q is rendered as a flat group heading" $top.Name $entry.Name -}}
+      {{- end -}}
+      <div class="td-navbar-group" data-td-navbar-group data-td-navbar-depth="{{ $depth }}">
+        {{- if eq $mode "desktop" -}}
+          {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "meta" $child "class" "td-nav-menu__group-title" "level" $depth "kind" "group" "inactive" $inactive) }}
+        {{- else -}}
+          {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "meta" $child "class" "td-site-nav__menu-link td-site-nav__menu-group-title" "level" $depth "kind" "group" "region" "mobile" "inactive" $inactive) }}
+        {{- end -}}
+        <div class="td-navbar-group__items">
+        {{ partial "navbar-group-items.html" (dict "page" $page "itemsMeta" $child.childrenMeta "mode" $mode "top" $top "depth" (add $depth 1) "inactive" $inactive "quiet" $quiet) }}
+        </div>
+      </div>
+    {{- else -}}
+      {{- if eq $mode "desktop" -}}
+        {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "meta" $child "class" "td-nav-menu__item-link" "level" $depth "inactive" $inactive) }}
+      {{- else -}}
+        {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "meta" $child "class" "td-site-nav__menu-link td-site-nav__menu-child" "level" $depth "region" "mobile" "inactive" $inactive) }}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- else -}}
 {{- $items := partial "content/role-menus.html" (dict "site" $page.Site "items" .items "where" (printf "menus.main.%s" ($top.Identifier | default $top.Name))) -}}
 {{- range $items -}}
   {{- $entry := . -}}
@@ -28,4 +76,5 @@
       {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "td-site-nav__menu-link td-site-nav__menu-child" "level" $depth "region" "mobile") }}
     {{- end -}}
   {{- end -}}
+{{- end -}}
 {{- end -}}

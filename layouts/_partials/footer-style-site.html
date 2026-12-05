@@ -1,0 +1,5 @@
+{{- return partial "validate.html" (dict
+    "value" .Site.Params.ui.footer_style "kind" "enum"
+    "allowed" (slice "fat" "slim" "none")
+    "fallback" "fat"
+    "key" "params.ui.footer_style" "where" "") -}}

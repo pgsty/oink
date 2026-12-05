@@ -3,7 +3,15 @@
        computing the variants in a fixed order keeps tdBookAggregate local to
        this coordinator instead of racing two differently keyed partials. */ -}}
 {{- $page := .page -}}
-{{- $page.Store.Set "tdOutputFormat" "print" -}}
+{{- with $page.Store.Get "tdPrintContent" }}{{ return . }}{{ end -}}
+{{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
+{{- if ne (lower ($previousFormat | default "html")) "print" -}}
+  {{- /* Finish or wait for the HTML Content sync.Once before setting print mode,
+         so concurrent HTML rendering of this page never observes print mode. */ -}}
+  {{- $_ := $page.Content -}}
+{{- end -}}
+{{- if not .prewarm }}{{ $page.Store.Set "tdOutputFormat" "print" }}{{ end -}}
+{{- $page.Store.Set "tdPrintRender" true -}}
 {{- $page.Store.Delete "tdBookAggregate" -}}
 {{- $plain := $page.RenderString (dict "display" "block") $page.RawContent -}}
 {{- $plainHeadings := partial "print/heading-ids.html" $plain -}}
@@ -22,4 +30,7 @@
   {{- $book = partial "print/resolve-links.html" (dict "page" $page "content" $book) -}}
   {{- $page.Store.Delete "tdBookAggregate" -}}
 {{- end -}}
-{{- return (dict "plain" $plain "book" $book "plainHeadings" $plainHeadings "bookHeadings" $bookHeadings) -}}
+{{- $page.Store.Delete "tdPrintRender" -}}
+{{- $result := dict "plain" $plain "book" $book "plainHeadings" $plainHeadings "bookHeadings" $bookHeadings -}}
+{{- $page.Store.Set "tdPrintContent" $result -}}
+{{- return $result -}}

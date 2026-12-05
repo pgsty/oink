@@ -4,6 +4,9 @@
      A global resource's Name carries a leading slash, so compare without it:
      otherwise production also publishes an unfingerprinted copy of the entry
      that nothing requests. No chunk imports the entry back. */ -}}
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "scripts/markmap.html" (dict "cached" true) .Site.BaseURL -}}
+{{- else -}}
 {{- range resources.Match "third_party/markmap/*.js" -}}
   {{- if ne (strings.TrimPrefix "/" .Name) "third_party/markmap/markmap.js" -}}
     {{- $published := .Publish -}}
@@ -12,3 +15,4 @@
 {{- $engine := resources.Get "third_party/markmap/markmap.js" -}}
 {{- if hugo.IsProduction }}{{ $engine = $engine | fingerprint }}{{ end -}}
 <script type="application/json" data-td-markmap-config>{{ dict "src" $engine.RelPermalink | jsonify | safeJS }}</script>
+{{ end -}}

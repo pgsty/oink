@@ -1,5 +1,11 @@
 {{/* Hugo normalizes keys under Params to lowercase. */ -}}
-{{- $giscus := .Site.Params.comments.giscus | default dict -}}
+{{- if not (reflect.IsMap .) -}}
+  {{- .Page.Store.Set "hasGiscus" true -}}
+  {{- partialCached "giscus.html" (dict "home" .Site.Home) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- else -}}
+{{- $home := .home -}}
+{{- $site := $home.Site -}}
+{{- $giscus := $home.Site.Params.comments.giscus | default dict -}}
 {{- $repo := index $giscus "repo" -}}
 {{- $repoID := index $giscus "repoid" -}}
 {{- $category := index $giscus "category" -}}
@@ -7,9 +13,9 @@
 
 {{- $lang := index $giscus "lang" | default "" -}}
 {{- if not $lang -}}
-  {{- $candidate := .Site.Language.Name | default "en" | replaceRE "_" "-" | lower -}}
+  {{- $candidate := $site.Language.Name | default "en" | replaceRE "_" "-" | lower -}}
   {{- if hasPrefix $candidate "zh" -}}
-    {{- $candidate = .Site.Language.Locale | default $candidate | replaceRE "_" "-" | lower -}}
+    {{- $candidate = $site.Language.Locale | default $candidate | replaceRE "_" "-" | lower -}}
     {{- if or (in $candidate "-tw") (in $candidate "hant") -}}
       {{- $lang = "zh-TW" -}}
     {{- else if in $candidate "-hk" -}}
@@ -44,7 +50,6 @@
   {{- $emitMetadata = cond (or (eq $value "1") (eq $value "true")) 1 0 -}}
 {{- end -}}
 
-{{- .Page.Store.Set "hasGiscus" true -}}
 {{- $ariaLabel := index $giscus "arialabel" | default (T "comments_title") -}}
 {{- $errorMessage := index $giscus "errormessage" | default (T "comments_error") -}}
 {{- $theme := index $giscus "theme" | default "auto" -}}
@@ -54,7 +59,7 @@
 {{- $lightTheme := index $giscus "lighttheme" | default (resources.Get "css/giscus-light.css").Permalink -}}
 {{- $darkTheme := index $giscus "darktheme" | default (resources.Get "css/giscus-dark.css").Permalink -}}
 {{- $presetThemes := dict -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" .Site.Language.Lang -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $site.Language.Lang -}}
 {{- range union (slice "paper" "slate") $preset.offered -}}
   {{- $name := . -}}
   {{- $modes := dict -}}
@@ -100,3 +105,4 @@
     </p>
   </noscript>
 </section>
+{{- end -}}

@@ -1,10 +1,23 @@
-{{- $value := partial "ui-param.html" (dict "page" . "key" "keyboard_nav") -}}
+{{- if reflect.IsMap . -}}
+  {{- $value := .site.Params.ui.keyboard_nav -}}
+  {{- $enabled := true -}}
+  {{- if eq (printf "%T" $value) "bool" -}}
+    {{- $enabled = $value -}}
+  {{- else if ne $value nil -}}
+    {{- $raw := jsonify $value -}}
+    {{- warnidf (printf "validate:bool:params.ui.keyboard_nav:%s" $raw) "params.ui.keyboard_nav must be a boolean; got %s; using true" $raw -}}
+  {{- end -}}
+  {{- return $enabled -}}
+{{- end -}}
+{{- if not (isset .Params "keyboard_nav") -}}
+  {{- return partialCached "shell/keyboard-enabled.html" (dict "site" .Site) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "site" -}}
+{{- end -}}
+{{- $value := .Params.keyboard_nav -}}
 {{- $enabled := true -}}
 {{- if eq (printf "%T" $value) "bool" -}}
   {{- $enabled = $value -}}
-{{- else if or (ne $value nil) (isset .Params "keyboard_nav") -}}
-  {{- $where := "" -}}
-  {{- if isset .Params "keyboard_nav" }}{{ $where = printf " at %s (%s)" .Path .Language.Lang }}{{ end -}}
+{{- else -}}
+  {{- $where := printf " at %s (%s)" .Path .Language.Lang -}}
   {{- $raw := jsonify $value -}}
   {{- warnidf (printf "validate:bool:params.ui.keyboard_nav:%s%s" $raw $where) "params.ui.keyboard_nav must be a boolean; got %s%s; using true" $raw $where -}}
 {{- end -}}

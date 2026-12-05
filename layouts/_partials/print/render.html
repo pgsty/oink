@@ -1,7 +1,7 @@
 {{ define "recurse-toc" }}
   {{ $s := .section }}
   {{ $psid := .psid }}
-  {{ $pages := partial "print/children.html" $s }}
+  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name $s.RelPermalink }}
   {{ $subSection := 1 }}
 
   {{ range $pages }}
@@ -9,7 +9,7 @@
     {{ $subSection = add $subSection 1 }}
     <li>
       {{- partial "print/toc-li.html" (dict "sid" $sid "Page" .) -}}
-      {{ if and .IsSection (partial "print/children.html" .) }}
+      {{ if and .IsSection (partialCached "print/children.html" . .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .RelPermalink) }}
       <ul>
         {{ template "recurse-toc" (dict "section" . "psid" (printf "%s." $sid)) }}
       </ul>
@@ -22,12 +22,10 @@
   {{ $s := .section }}
   {{ $psid := .psid }}
   {{ $root := .root | default $s }}
-  {{ $pages := partial "print/children.html" $s }}
+  {{ $pages := partialCached "print/children.html" $s $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name $s.RelPermalink }}
   {{ $subSection := 1 }}
 
-  {{ $breakOnWordCount := partial "validate.html" (dict
-      "value" ($s.Site.Param "print.section_break_wordcount") "kind" "int"
-      "min" 0 "fallback" 50 "key" "params.print.section_break_wordcount") }}
+  {{ $breakOnWordCount := .breakOnWordCount }}
   {{ $doPageBreak := gt $s.WordCount $breakOnWordCount }}
 
   {{ range $pages }}
@@ -37,12 +35,16 @@
     {{ partial "print/content.html" $params }}
 
     {{ if .IsSection }}
-      {{ template "recurse-content" (dict "section" . "root" $root "psid" (printf "%s." $sid) ) }}
+      {{ template "recurse-content" (dict "section" . "root" $root "psid" (printf "%s." $sid) "breakOnWordCount" $breakOnWordCount) }}
     {{ end }}
 	{{ $doPageBreak = true }}
   {{ end }}
 {{ end }}
 
+{{- $breakOnWordCount := partial "validate.html" (dict
+    "value" (.Site.Param "print.section_break_wordcount") "kind" "int"
+    "min" 0 "fallback" 50 "key" "params.print.section_break_wordcount") -}}
+{{- $rootChildren := partialCached "print/children.html" .CurrentSection .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .CurrentSection.RelPermalink -}}
 <div class="td-content">
 <div class="td-page-notice td-page-notice--primary d-print-none">
 <p>
@@ -56,17 +58,17 @@
 
 {{ if and (partial "validate.html" (dict
     "value" (.Param "print.toc") "kind" "bool"
-    "fallback" true "key" "params.print.toc")) (partial "print/children.html" .CurrentSection) }}
+    "fallback" true "key" "params.print.toc")) $rootChildren }}
     <ul>
     {{ template "recurse-toc" (dict "section" .CurrentSection "psid" "") }}
     </ul>
 {{ end }}
 
-{{- $content := partialCached "print/page-content.html" (dict "page" .) .Site.BaseURL .Language.Lang .RelPermalink -}}
-{{- $content = partial "book/namespace-print-headings.html" (dict "page" . "content" $content.plain "headings" $content.plainHeadings) -}}
+{{- $content := partialCached "print/page-content.html" (dict "page" .) .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
+{{- $namespaced := partialCached "book/namespace-print-headings.html" (dict "page" . "content" $content.plain "headings" $content.plainHeadings "cacheKey" "tdPrintNsPlain") "ns-plain" .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
 <div class="content">
-      {{ $content }}
+      {{ $namespaced }}
 </div>
 </div>
 
-{{ template "recurse-content" (dict "section" .CurrentSection "root" . "psid" "") }}
+{{ template "recurse-content" (dict "section" .CurrentSection "root" . "psid" "" "breakOnWordCount" $breakOnWordCount) }}

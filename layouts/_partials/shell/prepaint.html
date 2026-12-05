@@ -1,8 +1,7 @@
-{{- $shell := partial "shell/chrome-enabled.html" . -}}
-{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
-{{- $compareEnabled := partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
-{{- $readingSurface := or $shell (and .IsHome $keyboardNav) -}}
-{{- if $readingSurface -}}
+{{- if reflect.IsMap . -}}
+{{- $shell := .shell -}}
+{{- $keyboardNav := .keyboardNav -}}
+{{- $compareEnabled := .compareEnabled -}}
 <script>
   (function () {
     {{- if $compareEnabled }}
@@ -45,4 +44,12 @@
     } catch (_) {}
   })();
 </script>
+{{- else -}}
+{{- $shell := partial "shell/chrome-enabled.html" . -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
+{{- $compareEnabled := partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{- $readingSurface := or $shell (and .IsHome $keyboardNav) -}}
+{{- if $readingSurface -}}
+{{- partialCached "shell/prepaint.html" (dict "shell" $shell "keyboardNav" $keyboardNav "compareEnabled" $compareEnabled) $shell $keyboardNav $compareEnabled -}}
+{{- end -}}
 {{- end -}}

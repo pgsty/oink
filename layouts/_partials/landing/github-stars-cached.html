@@ -1,0 +1,24 @@
+{{- $value := false -}}
+{{- $result := false -}}
+{{- if isset .Site.Params.ui "github_stars" -}}
+  {{- $value = .Site.Params.ui.github_stars -}}
+{{- else -}}
+  {{- with index hugo.Data "brand" -}}
+    {{- with index . "metrics" -}}
+      {{- if isset . "github_stars" }}{{ $value = .github_stars }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if ne $value false -}}
+  {{- if not (in (slice "string" "int" "int8" "int16" "int32" "int64" "uint" "uint8" "uint16" "uint32" "uint64" "float32" "float64") (printf "%T" $value)) -}}
+    {{- warnf "params.ui.github_stars must be a string or number; got %v; ignoring it" $value -}}
+  {{- else -}}
+    {{- $label := partial "landing/compact-number.html" $value -}}
+    {{- if $label -}}
+      {{- $result = $label -}}
+    {{- else -}}
+      {{- warnf "params.ui.github_stars must not be empty; ignoring it" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

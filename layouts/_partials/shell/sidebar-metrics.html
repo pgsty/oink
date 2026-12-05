@@ -6,7 +6,29 @@
 
      Input: dict "page" <page>. Returns dict "min" <int> "max" <int>
      "wrap" <bool>. */ -}}
+{{- if .siteOnly -}}
+{{- $ui := .site.Params.ui -}}
+{{- $min := partial "validate.html" (dict
+    "value" $ui.sidebar_width_min "kind" "int"
+    "min" 1 "fallback" 220 "key" "params.ui.sidebar_width_min" "where" "") -}}
+{{- $max := partial "validate.html" (dict
+    "value" $ui.sidebar_width_max "kind" "int"
+    "min" 1 "fallback" 480 "key" "params.ui.sidebar_width_max" "where" "") -}}
+{{- if gt $min $max -}}
+  {{- warnidf (printf "sidebar-width-pair:%v:%v" $min $max)
+      "params.ui.sidebar_width_min %v is larger than sidebar_width_max %v -- using 220 and 480" $min $max -}}
+  {{- $min = 220 -}}
+  {{- $max = 480 -}}
+{{- end -}}
+{{- $overflow := partial "validate.html" (dict
+    "value" $ui.sidebar_item_overflow "kind" "enum"
+    "allowed" (slice "ellipsis" "wrap") "fallback" "ellipsis" "key" "params.ui.sidebar_item_overflow" "where" "") -}}
+{{- return (dict "min" $min "max" $max "wrap" (eq $overflow "wrap")) -}}
+{{- end -}}
 {{- $page := .page -}}
+{{- if not (or (isset $page.Params "sidebar_width_min") (isset $page.Params "sidebar_width_max") (isset $page.Params "sidebar_item_overflow")) -}}
+  {{- return partialCached "shell/sidebar-metrics.html" (dict "siteOnly" true "site" $page.Site) $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name "site" -}}
+{{- end -}}
 {{- $min := partial "validate.html" (dict
     "value" (partial "ui-param.html" (dict "page" $page "key" "sidebar_width_min")) "kind" "int"
     "min" 1 "fallback" 220 "key" "params.ui.sidebar_width_min"

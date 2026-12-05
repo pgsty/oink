@@ -1,0 +1,31 @@
+{{- $ui := .Site.Params.ui -}}
+{{- $cacheLimit := partial "validate.html" (dict
+    "value" $ui.sidebar_cache_limit "kind" "int"
+    "min" 1 "fallback" 500 "key" "params.ui.sidebar_cache_limit") -}}
+{{- $compact := partial "validate.html" (dict
+    "value" $ui.sidebar_menu_compact "kind" "bool"
+    "fallback" true "key" "params.ui.sidebar_menu_compact" "where" "") -}}
+{{- $foldable := partial "validate.html" (dict
+    "value" $ui.sidebar_menu_foldable "kind" "bool"
+    "fallback" true "key" "params.ui.sidebar_menu_foldable" "where" "") -}}
+{{- $expandLevels := partial "validate.html" (dict
+    "value" $ui.sidebar_expand_levels "kind" "int"
+    "min" 0 "fallback" 2 "key" "params.ui.sidebar_expand_levels" "where" "") -}}
+{{- $overflow := partial "validate.html" (dict
+    "value" $ui.sidebar_item_overflow "kind" "enum"
+    "allowed" (slice "ellipsis" "wrap") "fallback" "ellipsis" "key" "params.ui.sidebar_item_overflow" "where" "") -}}
+{{- $rootEnabled := partial "validate.html" (dict
+    "value" $ui.sidebar_root_enabled "kind" "bool"
+    "fallback" true "key" "params.ui.sidebar_root_enabled") -}}
+{{- $truncate := partial "validate.html" (dict
+    "value" $ui.sidebar_menu_truncate "kind" "int"
+    "min" 1 "fallback" 2000 "key" "params.ui.sidebar_menu_truncate") -}}
+{{- return (dict
+    "cacheLimit" $cacheLimit
+    "compact" $compact
+    "foldable" $foldable
+    "expandLevels" $expandLevels
+    "overflow" $overflow
+    "rootEnabled" $rootEnabled
+    "truncate" $truncate
+) -}}

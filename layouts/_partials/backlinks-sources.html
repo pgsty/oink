@@ -3,19 +3,27 @@
        consume this partial, so the two outputs cannot disagree about what
        links here. Site: params.ui.backlinks (boolean, default off).
        Page: front matter backlinks; a section can cascade it. */ -}}
+{{- if reflect.IsMap . -}}
+  {{- $home := .page -}}
+  {{- return (partial "validate.html" (dict
+      "value" (index $home.Site.Params.ui "backlinks") "kind" "bool"
+      "fallback" false "key" "params.ui.backlinks")) -}}
+{{- end -}}
 {{- $page := . -}}
-{{- $enabled := partial "validate.html" (dict
-    "value" (index $page.Site.Params.ui "backlinks") "kind" "bool"
-    "fallback" false "key" "params.ui.backlinks") -}}
-{{- $enabled = partial "validate.html" (dict
-    "value" (index $page.Params "backlinks") "kind" "bool"
-    "fallback" $enabled "key" "front matter backlinks"
-    "where" (cond (isset $page.Params "backlinks") $page.Path "")) -}}
+{{- $enabled := partialCached "backlinks-sources.html" (dict "page" $page.Site.Home) "site-default" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- if isset $page.Params "backlinks" -}}
+  {{- $enabled = partial "validate.html" (dict
+      "value" (index $page.Params "backlinks") "kind" "bool"
+      "fallback" $enabled "key" "front matter backlinks"
+      "where" $page.Path) -}}
+{{- end -}}
 {{- $sources := slice -}}
 {{- if $enabled -}}
   {{- $backlinkIndex := partialCached "backlinks-index.html" $page.Site $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
-  {{- range sort (index $backlinkIndex $page.Path | default (slice)) "Path" -}}
-    {{- $sources = $sources | append . -}}
+  {{- with index $backlinkIndex $page.Path -}}
+    {{- range sort . "Path" -}}
+      {{- $sources = $sources | append . -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- return $sources -}}

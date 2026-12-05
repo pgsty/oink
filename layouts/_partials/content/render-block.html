@@ -13,48 +13,63 @@
        the page's own. Fail instead of publishing either. A reference the page
        never defines is literal text at page level too, so it passes; code is
        stripped first, because `[^0-9]` in a listing is a character class. */ -}}
-{{- $probe := replaceRE "(?s)```.*?```" " " $content -}}
-{{- $probe = replaceRE "(?s)~~~.*?~~~" " " $probe -}}
-{{- $probe = replaceRE "`[^`\n]*`" " " $probe -}}
-{{- range $reference := findRESubmatch `\[\^([^\]\s]+)\]` $probe -}}
-  {{- $label := index $reference 1 -}}
-  {{- $definition := printf "[^%s]:" $label -}}
-  {{- if or (strings.Contains $page.RawContent $definition) (strings.Contains $content $definition) -}}
-    {{- warnf "%s: footnote reference [^%s] cannot be used inside a shortcode body — Hugo renders the body as its own document, so the reference prints literally when the definition sits on the page, and builds a second, colliding footnote list when it sits in the body. Author the block in its native form (a Markdown table, image, or fence followed by {num=\"…\" caption=\"…\"}) and keep footnotes in page Markdown." $origin $label -}}
+{{- if strings.Contains $content "[^" -}}
+  {{- $probe := $content -}}
+  {{- if strings.Contains $probe "```" }}{{ $probe = replaceRE "(?s)```.*?```" " " $probe }}{{ end -}}
+  {{- if strings.Contains $probe "~~~" }}{{ $probe = replaceRE "(?s)~~~.*?~~~" " " $probe }}{{ end -}}
+  {{- if strings.Contains $probe "`" }}{{ $probe = replaceRE "`[^`\n]*`" " " $probe }}{{ end -}}
+  {{- range $reference := findRESubmatch `\[\^([^\]\s]+)\]` $probe -}}
+    {{- $label := index $reference 1 -}}
+    {{- $definition := printf "[^%s]:" $label -}}
+    {{- if or (strings.Contains $page.RawContent $definition) (strings.Contains $content $definition) -}}
+      {{- warnf "%s: footnote reference [^%s] cannot be used inside a shortcode body — Hugo renders the body as its own document, so the reference prints literally when the definition sits on the page, and builds a second, colliding footnote list when it sits in the body. Author the block in its native form (a Markdown table, image, or fence followed by {num=\"…\" caption=\"…\"}) and keep footnotes in page Markdown." $origin $label -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $prevScope := $page.Store.Get "tdRenderBlockScope" | default "" -}}
-{{- if $scope }}{{ $page.Store.Set "tdRenderBlockScope" ($scope | anchorize) }}{{ end -}}
+{{- $anchorScope := "" -}}
+{{- if $scope -}}
+  {{- $anchorScope = $scope | anchorize -}}
+  {{- $page.Store.Set "tdRenderBlockScope" $anchorScope -}}
+{{- end -}}
 {{- $markup := $page.Page.Markup -}}
 {{- if $scope }}{{ $markup = $page.Page.Markup (printf "td-block/%s" $scope) }}{{ end -}}
 {{- $html := $markup.RenderString (dict "display" (.display | default "block")) $content -}}
 {{- if $prevScope }}{{ $page.Store.Set "tdRenderBlockScope" $prevScope }}{{ else }}{{ $page.Store.Delete "tdRenderBlockScope" }}{{ end -}}
-{{- if $scope -}}
-  {{- $prefix := printf "td-code-%.8s-" (md5 $page.RelPermalink) -}}
-  {{- range findRESubmatch `id="(td-code-[^"]+)" data-td-code\s+data-td-code-auto-id(?:\s|>)` $html -}}
-    {{- $old := index . 1 -}}
-    {{- if strings.HasPrefix $old $prefix -}}
-      {{- $new := printf "%s%s-%s" $prefix ($scope | anchorize) (strings.TrimPrefix $prefix $old) -}}
-      {{- range (slice "" "-viewport" "-title") -}}
-        {{- $html = replace $html (printf `="%s%s"` $old .) (printf `="%s%s"` $new .) -}}
-      {{- end -}}
-      {{- range findRESubmatch (printf `id="%s-([0-9]+)"` $old) $html -}}
-        {{- $line := index . 1 -}}
-        {{- range $attribute := slice `id="` `href="#` -}}
-          {{- $html = replace $html (printf `%s%s-%s"` $attribute $old $line) (printf `%s%s-%s"` $attribute $new $line) -}}
+{{- if and $scope (strings.Contains $html `id="td-`) -}}
+  {{- $hash := $page.Store.Get "tdPageMD5" -}}
+  {{- if not $hash -}}
+    {{- $hash = md5 $page.RelPermalink -}}
+    {{- $page.Store.Set "tdPageMD5" $hash -}}
+  {{- end -}}
+  {{- if strings.Contains $html "data-td-code-auto-id" -}}
+    {{- $prefix := printf "td-code-%.8s-" $hash -}}
+    {{- range findRESubmatch `id="(td-code-[^"]+)" data-td-code\s+data-td-code-auto-id(?:\s|>)` $html -}}
+      {{- $old := index . 1 -}}
+      {{- if strings.HasPrefix $old $prefix -}}
+        {{- $new := printf "%s%s-%s" $prefix $anchorScope (strings.TrimPrefix $prefix $old) -}}
+        {{- range (slice "" "-viewport" "-title") -}}
+          {{- $html = replace $html (printf `="%s%s"` $old .) (printf `="%s%s"` $new .) -}}
+        {{- end -}}
+        {{- range findRESubmatch (printf `id="%s-([0-9]+)"` $old) $html -}}
+          {{- $line := index . 1 -}}
+          {{- range $attribute := slice `id="` `href="#` -}}
+            {{- $html = replace $html (printf `%s%s-%s"` $attribute $old $line) (printf `%s%s-%s"` $attribute $new $line) -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
   {{- /* Data fences and field-table labels also use document-local ordinals.
          Rewrite only generated families, keeping their ID references together. */ -}}
-  {{- $hash := md5 $page.RelPermalink -}}
-  {{- $generated := printf `id="(td-(infographic|echarts|filetree|map)-%s-f[0-9]+(-canvas|-title)?|td-fields-%s-t[0-9]+-label|td-audio-%s-a[0-9]+-(title|caption))"` $hash $hash $hash -}}
-  {{- range findRESubmatch $generated $html -}}
-    {{- $old := index . 1 -}}
-    {{- $new := printf "td-%s-%s" ($scope | anchorize) (strings.TrimPrefix "td-" $old) -}}
-    {{- range $attr := slice `id="` `aria-labelledby="` `aria-describedby="` `aria-controls="` `href="#` -}}
-      {{- $html = replace $html (printf `%s%s"` $attr $old) (printf `%s%s"` $attr $new) -}}
+  {{- if strings.Contains $html $hash -}}
+    {{- $generated := printf `id="(td-(infographic|echarts|filetree|map)-%s-f[0-9]+(-canvas|-title)?|td-fields-%s-t[0-9]+-label|td-audio-%s-a[0-9]+-(title|caption))"` $hash $hash $hash -}}
+    {{- range findRESubmatch $generated $html -}}
+      {{- $old := index . 1 -}}
+      {{- $new := printf "td-%s-%s" $anchorScope (strings.TrimPrefix "td-" $old) -}}
+      {{- range $attr := slice `id="` `aria-labelledby="` `aria-describedby="` `aria-controls="` `href="#` -}}
+        {{- $html = replace $html (printf `%s%s"` $attr $old) (printf `%s%s"` $attr $new) -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
   {{- $html = $html | safeHTML -}}

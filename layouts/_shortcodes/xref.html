@@ -55,7 +55,7 @@
   {{- warnf "shortcode %q: an anchor-only reference requires inner link text at %s; using the anchor as its text" .Name .Position -}}
   {{- $label = $anchor -}}
 {{- end -}}
-{{- if and (eq $format "print") (.Page.Store.Get "tdBookAggregate") $targetPage -}}
+{{- if and (eq $format "print") (or (eq hugo.Context.MarkupScope "td-print-book") (.Page.Store.Get "tdBookAggregate")) $targetPage -}}
   {{- $navRoot := partial "shell/sidebar-root.html" .Page -}}
   {{- $inAggregate := and (ne $targetPage.Params.no_print true) (or (eq $targetPage $navRoot) ($targetPage.IsDescendant $navRoot)) -}}
   {{- if and $inAggregate (partial "content/renders-page.html" $targetPage) (partial "shell/nav-page-enabled.html" $targetPage) -}}

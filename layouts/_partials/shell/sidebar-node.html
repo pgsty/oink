@@ -13,7 +13,7 @@
 {{- $iconPolicy := .iconPolicy -}}
 {{- $children := .children | default "" -}}
 
-{{- $showIcon := partial "shell/sidebar-icon-enabled.html" (dict "policy" $iconPolicy "root" $iconRoot "hasChildren" $withChild) -}}
+{{- $showIcon := or (eq $iconPolicy "all") (and (eq $iconPolicy "groups") (or $iconRoot $withChild)) -}}
 {{- $ellipsis := ne .overflow "wrap" -}}
 {{- $nodeID := $s.RelPermalink | default $s.Path | default $s.Title -}}
 {{- $mid := printf "m-%s" ($nodeID | anchorize) -}}
@@ -79,7 +79,7 @@
       </button>
       {{- end }}
     </div>
-    {{- if eq $s.Type "book" }}{{ partial "book/sidebar-headings.html" (dict "page" $s "current" $p) }}{{ end -}}
+    {{- if and (eq $s $p) (eq $s.Type "book") }}{{ partial "book/sidebar-headings.html" (dict "page" $s "current" $p) }}{{ end -}}
 
     {{ if $withChild -}}
       <div id="{{ $mid }}-children" class="td-shell-tree__children{{ if not $foldable }} td-shell-tree__children--static{{ else if $shouldExpand }} td-is-open{{ end }}">

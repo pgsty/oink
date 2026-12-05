@@ -1,0 +1,18 @@
+{{- /* Validate site-level params.ui.pager_types once per site. */ -}}
+{{- $types := slice "docs" "book" "blog" -}}
+{{- if isset .Site.Params.ui "pager_types" -}}
+  {{- $types = index .Site.Params.ui "pager_types" -}}
+{{- end -}}
+{{- if not (reflect.IsSlice $types) -}}
+  {{- warnf "params.ui.pager_types must be an array of docs, book, and/or blog; got %v; using the default [docs book blog]" $types -}}
+  {{- $types = slice "docs" "book" "blog" -}}
+{{- end -}}
+{{- $keptTypes := slice -}}
+{{- range $types -}}
+  {{- if or (ne (printf "%T" .) "string") (not (in (slice "docs" "book" "blog") .)) -}}
+    {{- warnf "invalid params.ui.pager_types value %q (allowed: docs | book | blog); dropping it" . -}}
+  {{- else -}}
+    {{- $keptTypes = $keptTypes | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- return $keptTypes -}}

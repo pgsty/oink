@@ -1,0 +1,35 @@
+{{- /* Pre-warm Print page content and namespaced aggregate HTML in parallel
+       across Hugo's HTML page workers. HTML output always completes before
+       Hugo starts the Print output format, and Page.Store is shared across
+       output formats, eliminating the single-threaded Print tail on large
+       documentation trees without duplicate renders. */ -}}
+{{- if not hugo.IsServer -}}
+  {{- $inPrintSection := false -}}
+  {{- $printSections := partialCached "print/site-print-sections.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+  {{- if gt (len $printSections) 0 -}}
+    {{- if and .IsSection (index $printSections .Path) -}}
+      {{- $inPrintSection = true -}}
+    {{- else if and .CurrentSection (index $printSections .CurrentSection.Path) -}}
+      {{- $inPrintSection = true -}}
+    {{- else -}}
+      {{- range .Ancestors -}}
+        {{- if index $printSections .Path }}{{ $inPrintSection = true }}{{ break }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $hasSinglePrint := and .IsPage (ne (.OutputFormats.Get "print") nil) -}}
+  {{- $inAggregate := and $inPrintSection (ne .Params.no_print true) -}}
+  {{- if or $inAggregate $hasSinglePrint -}}
+    {{- /* Skip pages with Book figure/table/example lists whose figure-list.html
+           touches sibling pages while HTML workers are active. */ -}}
+    {{- if not (and (eq .Type "book") (findRE `\{\{[<%]\s*(?:book-figures|lof|lot|loe)\b` .RawContent 1)) -}}
+      {{- $content := partial "print/page-content.html" (dict "page" . "prewarm" true) -}}
+      {{- if $inAggregate -}}
+        {{- $_ := partial "book/namespace-print-headings.html" (dict "page" . "content" $content.plain "headings" $content.plainHeadings "cacheKey" "tdPrintNsPlain") -}}
+        {{- if eq .Type "book" -}}
+          {{- $_ := partial "book/namespace-print-headings.html" (dict "page" . "content" $content.book "headings" $content.bookHeadings "cacheKey" "tdPrintNsBook") -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

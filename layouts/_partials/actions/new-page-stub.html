@@ -1,0 +1,3 @@
+{{- $stub := "" -}}
+{{- with resources.Get "stubs/new-page-template.md" }}{{ $stub = .Content }}{{ end -}}
+{{- return $stub -}}

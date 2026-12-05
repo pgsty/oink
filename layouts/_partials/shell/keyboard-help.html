@@ -76,12 +76,8 @@
     {{- end }}
   </div>
 </div>
-{{- else -}}
-{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
-{{- $localSearch := partial "shell/search-enabled.html" . -}}
-{{- if eq $mode "template" -}}
-{{- if $keyboardNav }}<template data-td-keyboard-help-source>{{ partialCached "shell/keyboard-help.html" (dict "page" . "mode" "sheet") .Site.Language.Lang }}</template>{{ end -}}
-{{- else if or $keyboardNav $localSearch -}}
+{{- else if eq $mode "menu-cached" -}}
+{{- $keyboardNav := $.keyboardNav -}}
 <div class="td-shell-keyboard td-nav-hover-menu" data-td-nav-hover>
   <button type="button" class="td-shell-iconbtn td-shell-keyboard__trigger"
     data-td-nav-hover-trigger data-td-nav-hover-open
@@ -113,6 +109,13 @@
   </div>
   {{- end }}
 </div>
+{{- else -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
+{{- $localSearch := partial "shell/search-enabled.html" . -}}
+{{- if eq $mode "template" -}}
+{{- if $keyboardNav }}<template data-td-keyboard-help-source>{{ partialCached "shell/keyboard-help.html" (dict "page" . "mode" "sheet") .Site.Language.Lang }}</template>{{ end -}}
+{{- else if or $keyboardNav $localSearch -}}
+{{- partialCached "shell/keyboard-help.html" (dict "page" .Site.Home "mode" "menu-cached" "keyboardNav" $keyboardNav) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $keyboardNav -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

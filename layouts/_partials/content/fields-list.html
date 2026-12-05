@@ -2,15 +2,20 @@
 {{- $labelID := .labelID | default "" -}}
 {{- $format := lower (.format | default "html") -}}
 <div class="td-fields{{ with .class }} {{ . }}{{ end }}"{{ with .id }} id="{{ . }}"{{ end }}
-  {{- partial "content/attrs.html" (.generic | default dict) }}>
+  {{- with .generic }}{{ partial "content/attrs.html" . }}{{ end }}>
 {{- if $label }}
 <p class="td-fields__label" id="{{ $labelID }}">{{ $label }}</p>
 {{- end }}
 <dl class="td-fields__list"{{ if $label }} aria-labelledby="{{ $labelID }}"{{ end }}>
 {{- $anchored := eq $format "html" -}}
+{{- $selfLinkLabel := "" -}}
+{{- if $anchored }}{{ $selfLinkLabel = T "ui_field_self_link" }}{{ end -}}
 {{- range .entries }}
 {{- /* An anchored field is a search entry: local search opens it by name. */ -}}
-{{- $entryName := .name | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace }}
+{{- $entryName := "" -}}
+{{- if and $anchored .anchor -}}
+  {{- $entryName = .name | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- end }}
 <div class="td-field"{{ if $anchored }}{{ with .anchor }} id="{{ . }}"{{ with $entryName }} data-td-search-entry="{{ . }}"{{ end }}{{ end }}{{ end }}>
 <dt class="td-field__term"><code class="td-field__name">{{ .name | safeHTML }}</code>
 {{- range .meta }}
@@ -27,7 +32,7 @@
 {{- if and $anchored .anchor }}
 {{- /* Same affordance and class as a heading self-link (td/render-heading.html),
        so hover behaviour, print suppression, and RTL come for free. */ -}}
-<a class="td-heading-self-link td-field__self-link" href="#{{ .anchor }}" aria-label="{{ T "ui_field_self_link" }}"></a>
+<a class="td-heading-self-link td-field__self-link" href="#{{ .anchor }}" aria-label="{{ $selfLinkLabel }}"></a>
 {{- end }}
 </dt>
 {{- if .descriptionMarkdown }}

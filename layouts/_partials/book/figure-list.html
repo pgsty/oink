@@ -2,10 +2,10 @@
 {{- $page := .page -}}
 {{- $kind := .kind | default "fig" -}}
 {{- $format := partial "content/markup-format.html" $page -}}
-{{- $aggregate := and (eq $format "print") ($page.Store.Get "tdBookAggregate") -}}
+{{- $aggregate := and (eq $format "print") (or (eq hugo.Context.MarkupScope "td-print-book") ($page.Store.Get "tdBookAggregate")) -}}
 {{- $entries := slice -}}
 {{- $root := partial "shell/sidebar-root.html" $page -}}
-{{- $sequence := partialCached "shell/nav-flatten.html" (dict "page" $page "root" $root) (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Type -}}
+{{- $sequence := partialCached "shell/nav-flatten.html" (dict "page" $page "root" $root) $page.Site.BaseURL (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Type -}}
 {{- range $sequence -}}
   {{- if eq . $page }}{{ continue }}{{ end -}}
   {{- /* Collect numbered targets without recursively expanding a sibling's

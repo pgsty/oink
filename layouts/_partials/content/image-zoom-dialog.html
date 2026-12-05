@@ -1,3 +1,6 @@
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "content/image-zoom-dialog.html" (dict "cached" true) .Site.Language.Lang -}}
+{{- else -}}
 <dialog class="td-image-zoom d-print-none" data-td-image-zoom-dialog
         aria-label="{{ T "ui_image_zoom_dialog" }}"
         data-td-open-label="{{ T "ui_image_zoom_open" }}">
@@ -12,3 +15,4 @@
     </figure>
   </div>
 </dialog>
+{{ end -}}

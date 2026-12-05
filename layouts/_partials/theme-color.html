@@ -29,7 +29,7 @@
      never from author text, which is what makes the `safeCSS` below safe. */ -}}
 {{- $page := . -}}
 {{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
-{{- if eq $format "html" -}}
+{{- if and (eq $format "html") (or (isset $page.Site.Params.ui "theme_color") (isset $page.Site.Params.ui "theme_color_dark") (isset $page.Params "theme_color") (isset $page.Params "theme_color_dark")) -}}
   {{- /* Validation and its warnings live here, once per page; the resolver
        below is silent so the root switcher can ask it about every section
        without repeating them. */ -}}

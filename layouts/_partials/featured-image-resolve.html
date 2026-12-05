@@ -6,7 +6,7 @@
 {{- $images := .Resources.ByType "image" -}}
 
 {{- $own := partial "images-param.html" .Params.images -}}
-{{- $inherited := and $own (not (partialCached "images-authored.html" . .Site.BaseURL .Path .Language.Lang .Site.Version.Name .Site.Role.Name)) -}}
+{{- $inherited := and $own (gt (len $images) 0) (not (partialCached "images-authored.html" . .Site.BaseURL .Path .Language.Lang .Site.Version.Name .Site.Role.Name)) -}}
 
 {{- if and $own (not $inherited) -}}
   {{- $path = index $own 0 -}}

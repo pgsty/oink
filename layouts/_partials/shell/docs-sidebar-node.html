@@ -26,9 +26,9 @@
   {{- $childMarkup := "" -}}
   {{- if $withChild -}}
     {{- $childUlNr := add $ulNr 1 -}}
-    {{- $rows := "" -}}
+    {{- $rows := slice -}}
     {{- range $node.children -}}
-      {{- $rows = printf "%s%s" $rows (partial "shell/docs-sidebar-node.html" (dict
+      {{- $childArgs := dict
           "page" $p
           "node" .
           "currentURL" $currentURL
@@ -39,9 +39,17 @@
           "iconPolicy" $iconPolicy
           "foldable" $foldableEnabled
           "overflow" $overflow
-      )) -}}
+      -}}
+      {{- $childPage := $p.Site.GetPage .page -}}
+      {{- $childOnActive := or $shouldDelayActive (and $childPage (or (eq $childPage $p) ($p.IsDescendant $childPage) (in $activePages $childPage))) (in $activeURLs .url) (eq .url $currentURL) -}}
+      {{- if $childOnActive -}}
+        {{- $rows = $rows | append (partial "shell/docs-sidebar-node.html" $childArgs) -}}
+      {{- else -}}
+        {{- $rows = $rows | append (partialCached "shell/docs-sidebar-node.html" $childArgs
+            $p.Site.BaseURL $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name .page $childUlNr $iconPolicy $foldableEnabled $overflow) -}}
+      {{- end -}}
     {{- end -}}
-    {{- $childMarkup = printf "<ul class=\"td-shell-tree__list td-shell-tree__list--%d\">%s</ul>" $childUlNr $rows | safeHTML -}}
+    {{- $childMarkup = printf "<ul class=\"td-shell-tree__list td-shell-tree__list--%d\">%s</ul>" $childUlNr (delimit $rows "") | safeHTML -}}
   {{- end -}}
 
   {{- partial "shell/sidebar-node.html" (dict

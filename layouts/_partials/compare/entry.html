@@ -1,3 +1,4 @@
+{{- if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
 {{- $targets := partialCached "compare/page-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name (partial "compare/page-key.html" .) (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if $targets -}}
 {{- $hasTranslation := gt (len (where $targets "version" .Site.Version.Name)) 0 -}}
@@ -13,4 +14,5 @@
   <i class="fa-solid fa-code-compare" aria-hidden="true"></i>
 </button>
 <span class="visually-hidden" role="status" data-td-compare-error></span>
+{{- end -}}
 {{- end -}}

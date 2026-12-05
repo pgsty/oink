@@ -66,7 +66,7 @@
          Plain and Book Print are separate documents and count independently. */ -}}
   {{- $idPrefix := $base -}}
   {{- if $group -}}
-    {{- $printVariant := cond (and (eq $format "print") (.Page.Store.Get "tdBookAggregate")) "book" "plain" -}}
+    {{- $printVariant := cond (and (eq $format "print") (or (eq hugo.Context.MarkupScope "td-print-book") (.Page.Store.Get "tdBookAggregate"))) "book" "plain" -}}
     {{- $seenKey := printf "tdTabsGroupSeen:%s:%s:%s" $format $printVariant $group -}}
     {{- $seen := .Page.Store.Get $seenKey | default 0 -}}
     {{- $seen = add $seen 1 -}}

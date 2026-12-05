@@ -4,30 +4,48 @@
 {{- $level := .level | default 0 -}}
 {{- $kind := .kind | default "link" -}}
 {{- $region := .region | default (cond (strings.Contains $class "mobile-menu") "mobile" "desktop") -}}
-{{- $baseURL := urls.Parse $page.Site.BaseURL -}}
-{{- $target := urls.Parse $entry.URL -}}
-{{- $external := and $target.Host (ne $baseURL.Host $target.Host) -}}
-{{- $current := $page.IsMenuCurrent "main" $entry -}}
-{{- $active := or $current ($page.HasMenuCurrent "main" $entry) -}}
-{{- if and (eq $entry.Identifier "docs") (eq $page.Type "docs") -}}
-  {{- $active = true -}}
-{{- else if and (eq $entry.Identifier "blog") (eq $page.Type "blog") -}}
-  {{- $active = true -}}
+{{- $meta := .meta -}}
+{{- $external := false -}}
+{{- $link := false -}}
+{{- $icon := "" -}}
+{{- $hasIcon := false -}}
+{{- $labelPlain := "" -}}
+{{- if $meta -}}
+  {{- $external = $meta.external -}}
+  {{- $link = $meta.link -}}
+  {{- $icon = $meta.icon -}}
+  {{- $hasIcon = $meta.hasIcon -}}
+  {{- $labelPlain = $meta.labelPlain -}}
+{{- else -}}
+  {{- $baseURL := urls.Parse $page.Site.BaseURL -}}
+  {{- $target := urls.Parse $entry.URL -}}
+  {{- $external = and $target.Host (ne $baseURL.Host $target.Host) -}}
+  {{- $link = partial "content/menu-link.html" . -}}
+  {{- $icon = partial "menu-icon.html" $entry -}}
+  {{- $hasIcon = ne $icon "" -}}
+  {{- $labelPlain = $entry.Name | plainify -}}
 {{- end -}}
-{{- $link := partial "content/menu-link.html" . -}}
-{{- with $entry.Page -}}
-  {{- $current = eq $page.RelPermalink .RelPermalink -}}
-  {{- $active = or $active ($page.IsDescendant .) -}}
+{{- $current := false -}}
+{{- $active := false -}}
+{{- if and (not .inactive) (ne $link.state "role") -}}
+  {{- $current = $page.IsMenuCurrent "main" $entry -}}
+  {{- $active = or $current ($page.HasMenuCurrent "main" $entry) -}}
+  {{- if and (eq $entry.Identifier "docs") (eq $page.Type "docs") -}}
+    {{- $active = true -}}
+  {{- else if and (eq $entry.Identifier "blog") (eq $page.Type "blog") -}}
+    {{- $active = true -}}
+  {{- end -}}
+  {{- with $entry.Page -}}
+    {{- $current = eq $page.RelPermalink .RelPermalink -}}
+    {{- $active = or $active ($page.IsDescendant .) -}}
+  {{- end -}}
 {{- end -}}
-{{- if eq $link.state "role" }}{{ $current = false }}{{ $active = false }}{{ end -}}
-{{- $icon := partial "menu-icon.html" $entry -}}
-{{- $hasIcon := ne $icon "" -}}
 <a class="{{ $class }}{{ if $active }} active{{ end }}" href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}
   data-td-navbar-level="{{ $level }}" data-td-navbar-kind="{{ $kind }}"
   {{- if and (eq $level 0) (not $external) }} data-td-navbar-route{{ end }}
-  aria-label="{{ $entry.Name | plainify }}"
-  {{- if and (eq $level 0) (eq $region "desktop") }} title="{{ $entry.Name | plainify }}"{{ end }}
-  data-td-navbar-region="{{ $region }}" data-td-navbar-label="{{ $entry.Name | plainify }}"
+  aria-label="{{ $labelPlain }}"
+  {{- if and (eq $level 0) (eq $region "desktop") }} title="{{ $labelPlain }}"{{ end }}
+  data-td-navbar-region="{{ $region }}" data-td-navbar-label="{{ $labelPlain }}"
   data-td-navbar-icon="{{ if $hasIcon }}true{{ else }}false{{ end }}"
   data-td-navbar-external="{{ if $external }}true{{ else }}false{{ end }}"{{ if $current }} aria-current="page"{{ end }}{{ with .controls }} aria-controls="{{ . }}" aria-expanded="false"{{ end }}{{ if $external }} target="_blank" rel="noopener noreferrer"{{ end }}>
   {{- if $hasIcon }}

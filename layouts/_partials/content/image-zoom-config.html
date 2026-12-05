@@ -1,10 +1,15 @@
 {{- /* Resolve and validate the Image Zoom switch without losing explicit false.
      Site: params.ui.image_zoom (boolean). Page: front matter image_zoom
      (boolean), the site key with its ui. prefix dropped. */ -}}
+{{- if reflect.IsMap . -}}
+  {{- $home := .page -}}
+  {{- return (dict "enable" (partial "validate.html" (dict
+      "value" (index $home.Site.Params.ui "image_zoom") "kind" "bool"
+      "fallback" false "key" "params.ui.image_zoom"))) -}}
+{{- end -}}
+{{- $siteCfg := partialCached "content/image-zoom-config.html" (dict "page" .Site.Home) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "site" -}}
+{{- if not (isset .Params "image_zoom") }}{{ return $siteCfg }}{{ end -}}
 {{- $enabled := partial "validate.html" (dict
-    "value" (index .Site.Params.ui "image_zoom") "kind" "bool"
-    "fallback" false "key" "params.ui.image_zoom") -}}
-{{- $enabled = partial "validate.html" (dict
     "value" (index .Params "image_zoom") "kind" "bool"
-    "fallback" $enabled "key" "front matter image_zoom" "where" (cond (isset .Params "image_zoom") .Path "")) -}}
+    "fallback" $siteCfg.enable "key" "front matter image_zoom" "where" .Path) -}}
 {{- return (dict "enable" $enabled) -}}

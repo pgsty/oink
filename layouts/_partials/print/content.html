@@ -3,13 +3,13 @@
 {{ if templates.Exists (printf "_partials/%s" $tpl) }}
   {{ partial $tpl . }}
 {{ else -}}
-{{- $content := partialCached "print/page-content.html" (dict "page" .Page) .Page.Site.BaseURL .Page.Language.Lang .Page.RelPermalink -}}
-{{- $content = partial "book/namespace-print-headings.html" (dict "page" .Page "content" $content.plain "headings" $content.plainHeadings) -}}
+{{- $content := partialCached "print/page-content.html" (dict "page" .Page) .Page.Site.BaseURL .Page.Language.Lang .Page.Site.Version.Name .Page.Site.Role.Name .Page.Path -}}
+{{- $namespaced := partialCached "book/namespace-print-headings.html" (dict "page" .Page "content" $content.plain "headings" $content.plainHeadings "cacheKey" "tdPrintNsPlain") "ns-plain" .Page.Site.BaseURL .Page.Language.Lang .Page.Site.Version.Name .Page.Site.Role.Name .Page.Path -}}
 {{- if and .Root (.Page.Store.Get "hasMath") }}{{ .Root.Store.Set "hasMath" true }}{{ end -}}
 {{ $break := cond .DoPageBreak "page-break-before: always" "" -}}
 <div class="td-content" style="{{ $break }}">
 	<h1 id="{{ partial "print/page-id.html" .Page }}">{{ .PageNum }} - {{ .Page.Title }}</h1>
     {{ with .Page.Description }}<div class="lead">{{ . | markdownify }}</div>{{ end }}
-	{{ $content }}
+	{{ $namespaced }}
 </div>
 {{ end }}

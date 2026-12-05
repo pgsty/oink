@@ -2,9 +2,12 @@
 
 Absent stays `all` through 1.0. `groups` shows structural roots and nodes with
 children. Invalid values warn and safely fall back to `all`. */ -}}
+{{- if not (reflect.IsMap .) -}}
+  {{- return partialCached "shell/sidebar-icon-policy.html" (dict "site" .Site) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- end -}}
 {{- $raw := "all" -}}
-{{- if isset .Site.Params.ui "sidebar_icon_policy" -}}
-  {{- $raw = printf "%v" .Site.Params.ui.sidebar_icon_policy -}}
+{{- if isset .site.Params.ui "sidebar_icon_policy" -}}
+  {{- $raw = printf "%v" .site.Params.ui.sidebar_icon_policy -}}
 {{- end -}}
 {{- $policy := lower (strings.TrimSpace $raw) -}}
 {{- if not (in (slice "all" "groups" "none") $policy) -}}

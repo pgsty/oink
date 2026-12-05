@@ -1,7 +1,12 @@
 {{- $home := partialCached "content/reader-home.html" .Site .Site -}}
 {{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $repo := (partialCached "actions/repo-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path).display -}}
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+{{- $langPeers := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{- $targets := slice -}}
+{{- if gt (len $langPeers) 1 -}}
+  {{- $targets = partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+{{- end -}}
+{{- $hasVersions := partialCached "content/has-versions.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
        icon below md that opens the shell drawer (docs tree + relocated
@@ -21,6 +26,9 @@
 {{- $altSite := false -}}
 {{- if le (len $targets) 1 }}{{ $altSite = partial "landing/alt-site.html" . }}{{ end -}}
 {{- $autohide := partial "shell/navbar-autohide.html" . -}}
+{{- $navData := partialCached "navbar-menu-data.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $ancestors := slice -}}
+{{- if $navData.items }}{{ $ancestors = .Ancestors }}{{ end -}}
 {{- if $autohide }}
 <div class="td-navbar-autohide" data-td-navbar-autohide>
 {{- end }}
@@ -45,10 +53,26 @@
            navbar-menu.js collapses icon-bearing entries to icons first and
            folds any remaining overflow into the trailing disclosure button. */ -}}
       <div class="td-nav-links td-nav-menu-zone">
-        {{- $mainMenu := partialCached "content/role-menus.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-        {{- range $index, $entry := $mainMenu -}}
-          {{- if ne .Identifier "github" -}}
-            {{- partial "navbar-item.html" (dict "page" $ "entry" $entry "mode" "desktop" "index" $index) -}}
+        {{- range $item := $navData.items -}}
+          {{- $maybeActive := or
+            ($.IsMenuCurrent "main" $item.entry)
+            ($.HasMenuCurrent "main" $item.entry)
+            (and $item.matchesDocs (eq $.Type "docs"))
+            (and $item.matchesBlog (eq $.Type "blog"))
+          -}}
+          {{- if and (not $maybeActive) $item.hasPages -}}
+            {{- if or (index $item.pagePaths $.Path) (index $item.pageRels $.RelPermalink) -}}
+              {{- $maybeActive = true -}}
+            {{- else -}}
+              {{- range $ancestors -}}
+                {{- if index $item.pagePaths .Path }}{{ $maybeActive = true }}{{ break }}{{ end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if $maybeActive -}}
+            {{- partial "navbar-item.html" (dict "page" $ "entry" $item.entry "mode" "desktop" "index" $item.index "meta" $item) -}}
+          {{- else -}}
+            {{- $item.inactiveDesktopHTML -}}
           {{- end -}}
         {{- end }}
         <div class="td-nav-overflow" data-td-nav-overflow hidden>
@@ -81,7 +105,9 @@
            title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
         {{- end }}
         {{- end }}
-        {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+        {{- $versionTargets := slice -}}
+        {{- if $hasVersions }}{{ $versionTargets = partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}{{ end -}}
+        {{- with $versionTargets }}
         {{- $menuName := $.Site.Params.version_menu | default (T "ui_version") }}
         <div class="td-nav-hover-menu td-nav-version-menu" data-td-nav-hover>
           <button type="button" class="td-nav-util" data-td-nav-hover-trigger data-td-nav-hover-open
@@ -138,16 +164,32 @@
 {{- if $landingSurface }}
 <div class="td-site-drawer d-print-none" id="td-landing-mobile-menu" data-td-landing-menu hidden>
   <nav aria-label="{{ T "ui_main_nav" }}">
-    {{- range $mainMenu }}
-      {{- if ne .Identifier "github" }}
-        {{- partial "navbar-entry-link.html" (dict "page" $ "entry" . "class" "td-site-nav__menu-link" "region" "mobile") -}}
-        {{- $drawerChildren := partial "content/role-menus.html" (dict "site" $.Site "items" .Children "where" (printf "menus.main.%s" (.Identifier | default .Name))) -}}
-        {{- if gt (len $drawerChildren) 0 }}
+    {{- range $item := $navData.items }}
+      {{- $maybeActive := or
+        ($.IsMenuCurrent "main" $item.entry)
+        ($.HasMenuCurrent "main" $item.entry)
+        (and $item.matchesDocs (eq $.Type "docs"))
+        (and $item.matchesBlog (eq $.Type "blog"))
+      -}}
+      {{- if and (not $maybeActive) $item.hasPages -}}
+        {{- if or (index $item.pagePaths $.Path) (index $item.pageRels $.RelPermalink) -}}
+          {{- $maybeActive = true -}}
+        {{- else -}}
+          {{- range $ancestors -}}
+            {{- if index $item.pagePaths .Path }}{{ $maybeActive = true }}{{ break }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $maybeActive -}}
+        {{- partial "navbar-entry-link.html" (dict "page" $ "entry" $item.entry "meta" $item "class" "td-site-nav__menu-link" "region" "mobile") -}}
+        {{- if $item.hasChildren }}
         <div class="td-site-drawer__children">
-          {{- partial "navbar-group-items.html" (dict "page" $ "items" $drawerChildren "mode" "mobile" "top" . "depth" 1) -}}
+          {{- partial "navbar-group-items.html" (dict "page" $ "itemsMeta" $item.childrenMeta "mode" "mobile" "top" $item.entry "depth" 1 "quiet" true) -}}
         </div>
         {{- end }}
-      {{- end }}
+      {{- else -}}
+        {{- $item.inactiveMobileHTML -}}
+      {{- end -}}
     {{- end }}
     {{- if $localSearch }}
     <button type="button" class="td-site-nav__menu-link td-site-nav__menu-link--button" data-td-shell-search-open data-td-landing-menu-dismiss
@@ -158,7 +200,7 @@
     <a class="td-site-nav__menu-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
     {{- end }}
     {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
-    {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+    {{- with $versionTargets }}
       {{ partial "navbar-version-selector.html" (dict "page" $) }}
     {{- end }}
     {{- with $repo.url }}

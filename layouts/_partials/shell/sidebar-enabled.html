@@ -1,6 +1,9 @@
 {{- /* `ui.sidebar_enabled` is the site/section/page switch. */ -}}
-{{- $enabled := (partial "ui-param.html" (dict "page" . "key" "sidebar_enabled")) -}}
-{{- $enabled = partial "validate.html" (dict
-    "value" $enabled "kind" "bool" "fallback" true
-    "key" "params.ui.sidebar_enabled" "where" (cond (isset .Params "sidebar_enabled") .Path "")) -}}
-{{- return $enabled -}}
+{{- if not (isset .Params "sidebar_enabled") -}}
+  {{- return partialCached "validate.html" (dict
+      "value" .Site.Params.ui.sidebar_enabled "kind" "bool" "fallback" true
+      "key" "params.ui.sidebar_enabled" "where" "") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "sidebar_enabled" -}}
+{{- end -}}
+{{- return partial "validate.html" (dict
+    "value" .Params.sidebar_enabled "kind" "bool" "fallback" true
+    "key" "params.ui.sidebar_enabled" "where" .Path) -}}

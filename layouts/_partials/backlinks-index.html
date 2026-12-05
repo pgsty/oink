@@ -16,34 +16,53 @@
 {{- $siteHost := $parsedBase.Host -}}
 {{- $siteIndex := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $siteRoot := $siteIndex.root -}}
+{{- $httpSelf := printf "http://%s" $siteHost -}}
+{{- $httpsSelf := printf "https://%s" $siteHost -}}
 {{- $scratch := newScratch -}}
 {{- range $source := where $site.Pages "Kind" "in" (slice "home" "section" "page") -}}
-  {{- if or (ne $source.Site.Home $site.Home) (not $source.RelPermalink) (not (partial "content/renders-page.html" $source)) }}{{ continue }}{{ end -}}
+  {{- if or (ne $source.Site.Home $site.Home) (not $source.RelPermalink) (and $source.Params.build (not (partial "content/renders-page.html" $source))) }}{{ continue }}{{ end -}}
   {{- $clean := $source.RawContent -}}
-  {{- $clean = replaceRE "(?s)```+.*?```+" " " $clean -}}
-  {{- $clean = replaceRE "(?s)~~~+.*?~~~+" " " $clean -}}
-  {{- $clean = replaceRE "`[^`\n]+`" " " $clean -}}
+  {{- if not (or (strings.Contains $clean "](") (strings.Contains $clean "ref")) }}{{ continue }}{{ end -}}
+  {{- if strings.Contains $clean "```" }}{{ $clean = replaceRE "(?s)```+.*?```+" " " $clean }}{{ end -}}
+  {{- if strings.Contains $clean "~~~" }}{{ $clean = replaceRE "(?s)~~~+.*?~~~+" " " $clean }}{{ end -}}
+  {{- if strings.Contains $clean "`" }}{{ $clean = replaceRE "`[^`\n]+`" " " $clean }}{{ end -}}
   {{- $dests := slice -}}
-  {{- range findRESubmatch "\\[[^\\]]*\\]\\(\\s*<?([^)\\s>]+)" $clean -}}
-    {{- $dests = $dests | append (index . 1) -}}
+  {{- if strings.Contains $clean "](" -}}
+    {{- range findRESubmatch "\\[[^\\]]*\\]\\(\\s*<?([^)\\s>]+)" $clean -}}
+      {{- $dests = $dests | append (index . 1) -}}
+    {{- end -}}
   {{- end -}}
-  {{- range findRESubmatch "\\{\\{[<%]\\s*(?:rel)?ref\\s+\"([^\"]+)\"" $clean -}}
-    {{- $dests = $dests | append (index . 1) -}}
+  {{- if strings.Contains $clean "ref" -}}
+    {{- range findRESubmatch "\\{\\{[<%]\\s*(?:rel)?ref\\s+\"([^\"]+)\"" $clean -}}
+      {{- $dests = $dests | append (index . 1) -}}
+    {{- end -}}
   {{- end -}}
-  {{- $seen := dict -}}
-  {{- range $dest := $dests -}}
+  {{- if not $dests }}{{ continue }}{{ end -}}
+  {{- $seen := newScratch -}}
+  {{- $seenLookup := newScratch -}}
+  {{- range $dest := uniq $dests -}}
     {{- if or (not $dest) (hasPrefix $dest "#") }}{{ continue }}{{ end -}}
-    {{- $parsedDest := try (urls.Parse $dest) -}}
-    {{- if $parsedDest.Err }}{{ continue }}{{ end -}}
-    {{- $u := $parsedDest.Value -}}
-    {{- if and $u.Scheme (not (in (slice "http" "https") $u.Scheme)) }}{{ continue }}{{ end -}}
-    {{- if and $u.Host (ne $u.Host $siteHost) }}{{ continue }}{{ end -}}
-    {{- $path := $u.Path -}}
+    {{- if or (hasPrefix $dest "https://") (hasPrefix $dest "http://") -}}
+      {{- if and (not (hasPrefix $dest $httpsSelf)) (not (hasPrefix $dest $httpSelf)) }}{{ continue }}{{ end -}}
+    {{- else if or (hasPrefix $dest "mailto:") (hasPrefix $dest "tel:") }}{{ continue }}{{ end -}}
+    {{- $path := $dest -}}
+    {{- if and (strings.Contains $dest "#") (not (strings.ContainsAny $dest ":?%")) (not (hasPrefix $dest "//")) -}}
+      {{- $path = index (split $dest "#") 0 -}}
+    {{- else if or (strings.ContainsAny $dest ":?#%") (hasPrefix $dest "//") -}}
+      {{- $parsedDest := try (urls.Parse $dest) -}}
+      {{- if $parsedDest.Err }}{{ continue }}{{ end -}}
+      {{- $u := $parsedDest.Value -}}
+      {{- if and $u.Scheme (not (in (slice "http" "https") $u.Scheme)) }}{{ continue }}{{ end -}}
+      {{- if and $u.Host (ne $u.Host $siteHost) }}{{ continue }}{{ end -}}
+      {{- $path = $u.Path -}}
+    {{- end -}}
     {{- if not $path }}{{ continue }}{{ end -}}
     {{- if and $siteRoot (hasPrefix $path "/") (or (eq $path $siteRoot) (hasPrefix $path (printf "%s/" $siteRoot))) -}}
       {{- $path = strings.TrimPrefix $siteRoot $path | default "/" -}}
     {{- end -}}
     {{- $lookup := strings.TrimSuffix "/" $path | default "/" -}}
+    {{- if $seenLookup.Get $lookup }}{{ continue }}{{ end -}}
+    {{- $seenLookup.Set $lookup true -}}
     {{- /* GetPage errors on an ambiguous reference; an ambiguous or missing
          destination is a dropped edge, never a broken build. */ -}}
     {{- $attempt := try ($source.GetPage $lookup) -}}
@@ -51,10 +70,9 @@
     {{- if not $target }}{{ continue }}{{ end -}}
     {{- if not (in (slice "home" "section" "page") $target.Kind) }}{{ continue }}{{ end -}}
     {{- if eq $target $source }}{{ continue }}{{ end -}}
-    {{- if index $seen $target.Path }}{{ continue }}{{ end -}}
-    {{- $seen = merge $seen (dict $target.Path true) -}}
-    {{- $existing := index ($scratch.Get "index" | default dict) $target.Path | default (slice) -}}
-    {{- $scratch.SetInMap "index" $target.Path ($existing | append $source) -}}
+    {{- if $seen.Get $target.Path }}{{ continue }}{{ end -}}
+    {{- $seen.Set $target.Path true -}}
+    {{- $scratch.Add $target.Path (slice $source) -}}
   {{- end -}}
 {{- end -}}
-{{- return ($scratch.Get "index" | default dict) -}}
+{{- return $scratch.Values -}}

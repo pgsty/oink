@@ -1,14 +1,24 @@
-{{- $enabled := true -}}
-{{- $settings := slice (dict "value" .Site.Params.ui.language_suggest "where" "site configuration") -}}
-{{- if isset .Params "language_suggest" -}}
-  {{- $settings = $settings | append (dict "value" .Params.language_suggest "where" .Path) -}}
+{{- if reflect.IsMap . -}}
+  {{- $enabled := true -}}
+  {{- $val := .site.Params.ui.language_suggest -}}
+  {{- if eq (printf "%T" $val) "bool" -}}
+    {{- $enabled = $val -}}
+  {{- else if ne $val nil -}}
+    {{- warnidf (printf "validate:bool:params.ui.language_suggest:%v" $val) "params.ui.language_suggest must be true or false; got %v at site configuration -- using true" $val -}}
+  {{- end -}}
+  {{- $peers := partialCached "content/site-peers.html" (dict "site" .site "dimension" "language") .site.Language.Lang .site.Version.Name .site.Role.Name "language" -}}
+  {{- return (dict "enabled" $enabled "multiLang" (gt (len $peers) 1)) -}}
 {{- end -}}
-{{- range $settings -}}
-  {{- if eq (printf "%T" .value) "bool" -}}
-    {{- $enabled = and $enabled .value -}}
-  {{- else if ne .value nil -}}
-    {{- warnidf (printf "validate:bool:params.ui.language_suggest:%v" .value) "params.ui.language_suggest must be true or false; got %v at %s -- using true" .value .where -}}
+{{- $siteCfg := partialCached "language-suggest/enabled.html" (dict "site" .Site) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "site" -}}
+{{- $enabled := $siteCfg.enabled -}}
+{{- if isset .Params "language_suggest" -}}
+  {{- $val := .Params.language_suggest -}}
+  {{- if eq (printf "%T" $val) "bool" -}}
+    {{- $enabled = and $enabled $val -}}
+  {{- else if ne $val nil -}}
+    {{- warnidf (printf "validate:bool:params.ui.language_suggest:%v" $val) "params.ui.language_suggest must be true or false; got %v at %s -- using true" $val .Path -}}
   {{- end -}}
 {{- end -}}
+{{- if or (not $enabled) (not $siteCfg.multiLang) }}{{ return false }}{{ end -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
-{{- return (and $enabled (gt (len $targets) 1)) -}}
+{{- return (gt (len $targets) 1) -}}

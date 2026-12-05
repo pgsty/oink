@@ -1,7 +1,13 @@
 {{- /* Remove interaction-only markup from cached static HTML outputs (print,
        RSS): image zoom attributes and the hover-revealed heading self-links. */ -}}
 {{- $html := printf "%s" . -}}
-{{- $html = replaceRE `\sdata-td-image-zoom(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(\s|/?>)` "$1" $html -}}
-{{- $html = replaceRE `\sdata-no-zoom(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(\s|/?>)` "$1" $html -}}
-{{- $html = replaceRE `<a class="td-heading-self-link" href="#[^"]*" aria-label="[^"]*"></a>` "" $html -}}
+{{- if strings.Contains $html "data-td-image-zoom" -}}
+  {{- $html = replaceRE `\sdata-td-image-zoom(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(\s|/?>)` "$1" $html -}}
+{{- end -}}
+{{- if strings.Contains $html "data-no-zoom" -}}
+  {{- $html = replaceRE `\sdata-no-zoom(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(\s|/?>)` "$1" $html -}}
+{{- end -}}
+{{- if strings.Contains $html "td-heading-self-link" -}}
+  {{- $html = replaceRE `<a class="td-heading-self-link" href="#[^"]*" aria-label="[^"]*"></a>` "" $html -}}
+{{- end -}}
 {{- $html | safeHTML -}}

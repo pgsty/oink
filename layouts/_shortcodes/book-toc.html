@@ -19,7 +19,7 @@
 {{- end -}}
 {{- $root := partial "shell/sidebar-root.html" .Page -}}
 {{- $format := partial "content/markup-format.html" .Page -}}
-{{- $aggregate := and (eq $format "print") (.Page.Store.Get "tdBookAggregate") -}}
+{{- $aggregate := and (eq $format "print") (or (eq hugo.Context.MarkupScope "td-print-book") (.Page.Store.Get "tdBookAggregate")) -}}
 {{- if eq $format "rss" -}}
 {{- else if eq $format "markdown" -}}
   {{- partial "book/toc-markdown.html" (dict "page" $root "depth" $depth "level" 1 "prefix" "" "includeDraft" $includeDraft) | safeHTML -}}

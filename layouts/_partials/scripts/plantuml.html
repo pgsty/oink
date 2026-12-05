@@ -1,5 +1,8 @@
 {{- /* These precompiled runtimes stay separate and byte-for-byte vendored.
      Ordinary Hugo builds need no npm, Java, Graphviz or network fetch. */ -}}
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "scripts/plantuml.html" (dict "lang" .Site.Language.Lang) .Site.BaseURL .Site.Language.Lang -}}
+{{- else -}}
 {{- $engine := resources.Get "third_party/plantuml/plantuml.js" -}}
 {{- $viz := resources.Get "third_party/plantuml/viz-global.js" -}}
 {{- range slice "LICENSE" "LICENSE.viz" "LICENSE.graphviz" "LICENSE.expat" "NOTICE" -}}
@@ -11,8 +14,9 @@
   {{- $viz = $viz | fingerprint -}}
 {{- end -}}
 {{- $runtime := resources.Get "js/plantuml-browser.js" | resources.ExecuteAsTemplate
-  (printf "js/chunks/plantuml-browser-%s.js" .Site.Language.Lang)
+  (printf "js/chunks/plantuml-browser-%s.js" .lang)
   (dict "engine" $engine.RelPermalink "viz" $viz.RelPermalink) -}}
 {{- if hugo.IsProduction }}{{ $runtime = $runtime | minify | fingerprint }}{{ end -}}
 <script type="module" src="{{ $runtime.RelPermalink }}"
   {{- with $runtime.Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end }}></script>
+{{ end -}}

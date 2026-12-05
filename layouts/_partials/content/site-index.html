@@ -37,5 +37,5 @@
 {{- $archivePattern := "" -}}
 {{- with $archives }}{{ $archivePattern = printf "^(?:%s)(?:/|$)" (delimit . "|") }}{{ end -}}
 {{- return (dict "all" $desc.sites "sites" $desc.siteMap "languages" ($members.Get "languages" | default dict) "versions" ($members.Get "versions" | default dict) "default" $desc.defaultVersion
-  "roles" $roles "missingMode" $missing "dimensions" ($members.Get "dimensions" | default dict)
+  "roles" $roles "missingMode" $missing "singleRole" (eq (len $roles.order) 1) "baseHost" (lower $base.Host) "dimensions" ($members.Get "dimensions" | default dict)
   "basePath" $basePath "archivePattern" $archivePattern "rolePrefix" $role "versionPrefix" $versionPrefix "root" $root) -}}

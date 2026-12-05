@@ -732,6 +732,7 @@
       var fallback = languageFallback();
       if (!fallback) return false;
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      if (win.OinkLanguagePreference) win.OinkLanguagePreference.choose(fallback.getAttribute('hreflang') || fallback.lang);
       win.location.assign(fallback.getAttribute('href'));
       return true;
     }

@@ -2516,6 +2516,12 @@ def check_multihost(public: Path, hosts: dict[str, str]) -> None:
         if retired_alternates != expected_retired:
             raise ValueError(f"{lang}: multihost retired hreflang {retired_alternates}")
 
+        for page, targets in ((latest_tags, expected_latest), (retired_tags, expected_retired)):
+            suggestions = {a.get("hreflang"): a.get("href") for tag, a in page.tags
+                           if tag == "a" and "data-td-language-action" in a}
+            if suggestions != {peer: targets[peer] for peer in hosts if peer != lang}:
+                raise ValueError(f"{lang}: language suggestion points outside its translation: {suggestions}")
+
         folder = public / lang / "v4.1"
         source = (folder / "docs/links/index.html").read_text()
         markdown = (folder / "docs/links/index.md").read_text()

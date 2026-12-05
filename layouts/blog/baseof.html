@@ -39,6 +39,7 @@
         {{ if $hasSidebar }}{{ partial "shell/sidebar-drawer.html" . }}{{ end }}
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
+            {{ partial "language-suggest.html" . }}
             {{ partial "version-banner.html" . }}
             {{- /* On the blog root and its first-level sections the split
                  button leads with RSS instead of copy: those are the pages a

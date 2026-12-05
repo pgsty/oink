@@ -113,6 +113,10 @@
     "landing": {
       "description": "Front matter key read by the theme's templates."
     },
+    "language_suggest": {
+      "description": "Offer real page translations in the reader’s preferred language.",
+      "type": "boolean"
+    },
     "lastmod_commit": {
       "description": "Front matter key read by the theme's templates."
     },

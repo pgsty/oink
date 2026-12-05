@@ -107,7 +107,13 @@
     (resources.Get "js/navbar-menu.js")
     (resources.Get "js/sidebar-state.js")
     (resources.Get "js/sidebar-nav.js")
-    | resources.Concat "js/core.js" -}}
+    -}}
+  {{ $coreTarget := "js/core.js" -}}
+  {{ if partial "language-suggest/enabled.html" . -}}
+    {{ $core = $core | append (resources.Get "js/language-preference.js") -}}
+    {{ $coreTarget = "js/chunks/language-core.js" -}}
+  {{ end -}}
+  {{ $core = $core | resources.Concat $coreTarget -}}
   {{ if hugo.IsProduction -}}
     {{ $core = $core | minify | fingerprint -}}
     <script src="{{ $core.RelPermalink }}" integrity="{{ $core.Data.Integrity }}" crossorigin="anonymous"></script>

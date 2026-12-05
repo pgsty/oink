@@ -104,6 +104,7 @@ PAGE_OVERRIDES = {
     "page_context_menu": "ui.page_context_menu",
     "share": "ui.share",
     "translation_notice": "ui.translation_notice",
+    "language_suggest": "ui.language_suggest",
     "comments": "comments",
     "repo": "repo",
     "github_repo": "github_repo",
@@ -285,6 +286,7 @@ INVALID_SITE_CASES = [
     ("ui:\n  sidebar_item_overflow: clip", "invalid params.ui.sidebar_item_overflow"),
     ("ui:\n  sidebar_menu_foldable: definitely", "params.ui.sidebar_menu_foldable must be true or false"),
     # Typeset copy is a bare switch; anything else warns and stays on.
+    ("ui:\n  language_suggest: definitely", "params.ui.language_suggest must be true or false"),
     ("ui:\n  rich_copy: definitely", "params.ui.rich_copy must be a boolean"),
     ("ui:\n  sidebar_expand_levels: nope", 'params.ui.sidebar_expand_levels "nope" is not a whole number'),
     ("ui:\n  sidebar_menu_truncate: nope", 'params.ui.sidebar_menu_truncate "nope" is not a whole number'),
@@ -350,6 +352,7 @@ INVALID_PAGE_CASES = [
     # front matter value must warn with the page's path, not fail the build.
     ("sidebar_width_min: nope", 'params.ui.sidebar_width_min "nope" is not a whole number'),
     ("sidebar_menu_foldable: definitely", "params.ui.sidebar_menu_foldable must be true or false"),
+    ("language_suggest: definitely", "params.ui.language_suggest must be true or false"),
     ("rich_copy: definitely", "params.ui.rich_copy must be a boolean"),
     ("repo: true", "front matter repo must be a repository URL or a map or false"),
     ("repo:\n  platform: bitbucket", 'invalid front matter repo.platform "bitbucket"'),

@@ -174,6 +174,8 @@ params:
     # `translation_notice: false` opts out a page written natively in this
     # language.
     translation_notice: false
+    # Offer real page translations in the reader’s preferred language.
+    language_suggest: true
     # Reading time in the article header. Front matter `reading_time: false`
     # hides it for one page.
     reading_time: false

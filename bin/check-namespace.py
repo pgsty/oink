@@ -93,6 +93,8 @@ THIRD_PARTY_CLASS = re.compile(
 
 # Data attributes required by a third-party runtime's own API.
 THIRD_PARTY_DATA = {
+    # Search engines use this attribute on localized suggestion copy.
+    "data-nosnippet",
     # Giscus embed contract
     "data-repo", "data-repo-id", "data-category", "data-category-id", "data-mapping",
     "data-strict", "data-reactions-enabled", "data-emit-metadata", "data-input-position",

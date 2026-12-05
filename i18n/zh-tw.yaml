@@ -84,6 +84,10 @@ ui_toc_show: 顯示目錄
 ui_role: "空間"
 ui_version: 版本
 ui_language_select: 選擇語言
+language_suggest_label: "語言建議"
+language_suggest_message: "此頁面也有{{ .Language }}版本。"
+language_suggest_action: "閱讀{{ .Language }}版"
+language_suggest_close: "關閉語言建議"
 ui_language_switch: 切換語言
 
 

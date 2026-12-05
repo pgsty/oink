@@ -25,6 +25,7 @@
         {{ if $hasSidebar }}{{ partial "shell/sidebar-drawer.html" . }}{{ end }}
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
+            {{ partial "language-suggest.html" . }}
             {{ partial "version-banner.html" . }}
             {{ if $crumbs -}}
             <div class="td-shell-topline">

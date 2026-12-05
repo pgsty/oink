@@ -1,0 +1,11 @@
+{{- /* .Render runs this view in the translation's language, including site i18n overrides. */ -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+{{- with index (where $targets "active" true) 0 -}}
+  {{- $copy := dict "Language" .label -}}
+<aside class="td-page-notice td-language-suggest" lang="{{ .code }}" dir="{{ .direction }}" aria-label="{{ T "language_suggest_label" | plainify }}">
+  <i class="fa-solid fa-language" aria-hidden="true"></i>
+  <div data-nosnippet><span>{{ printf "%s" (T "language_suggest_message" $copy) }}</span>
+    <a href="{{ .url }}" hreflang="{{ .code }}" data-td-language-action>{{ printf "%s" (T "language_suggest_action" $copy) }}</a></div>
+  <button type="button" data-td-language-close aria-label="{{ T "language_suggest_close" | plainify }}"><span aria-hidden="true">×</span></button>
+</aside>
+{{- end -}}

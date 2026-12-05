@@ -419,6 +419,7 @@ def build(check_params) -> dict[str, str]:
             front_properties[key].update(entry)
         else:
             front_properties[key] = entry
+    front_properties["language_suggest"]["type"] = ui["language_suggest"]["type"]
     front_properties["translation_notice"]["anyOf"] = ui["translation_notice"]["anyOf"]
     front_properties["repo"] = {
         "description": "Page repository URL or field overrides. Set false to hide repository links on this page.",

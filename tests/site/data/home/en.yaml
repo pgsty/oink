@@ -95,7 +95,6 @@ cards:
   title: Three map entries, three cards
   desc: The general-purpose collection — features, benefits, services, any short list of things.
   columns: 3
-  link_label: Learn more
   items:
     - name: Markdown-aware
       icon: fa-brands fa-markdown

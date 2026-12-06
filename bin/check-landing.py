@@ -49,6 +49,7 @@ def run(
 def check_example(public: Path) -> list[str]:
     errors: list[str] = []
     paths = {
+        "home": public / "index.html",
         "html": public / "landing-demo/index.html",
         "print": public / "_print/landing-demo/index.html",
         "markdown": public / "landing-demo/index.md",
@@ -59,10 +60,25 @@ def check_example(public: Path) -> list[str]:
     if not all(path.exists() for path in paths.values()):
         return errors
 
+    home_html = paths["home"].read_text(encoding="utf-8")
     html = paths["html"].read_text(encoding="utf-8")
     print_html = paths["print"].read_text(encoding="utf-8")
     markdown = paths["markdown"].read_text(encoding="utf-8")
     docs = paths["docs"].read_text(encoding="utf-8")
+
+    cards_section = home_html.partition('<section id="cards"')[2].partition("</section>")[0]
+    require('class="td-landing-card__head"' in cards_section and 'class="td-landing-card__heading"' in cards_section,
+            "landing cards lost their compact header band", errors)
+    require('<h3><a class="td-landing-card__link" href="https://commonmark.org/" target="_blank" rel="noopener noreferrer">Markdown-aware</a></h3>' in cards_section,
+            "linked landing card did not bind its URL to the heading anchor", errors)
+    require('<a href="https://commonmark.org/">links</a>' in cards_section,
+            "landing card description lost its inline link", errors)
+    require("<h3>Link-optional</h3>" in cards_section,
+            "unlinked landing card did not stay a plain heading", errors)
+    require(cards_section.find("<h3>") < cards_section.find('class="td-landing-card__meta"'),
+            "landing card header must place the h3 title above the meta subtitle", errors)
+    require("td-landing-card-link" not in cards_section,
+            "landing cards still emitted a redundant bottom action link", errors)
 
     for marker in (
         'class="td-site-header',
@@ -488,6 +504,13 @@ def check_link_boundaries(hugo: str) -> list[str]:
       items:
         - {label: Count, value: 1, source: {label: Source, url: /data/}}
         - {label: Count, value: 2, source: {label: Unsafe source, url: 'javascript:alert(1)'}}
+  - type: cards
+    data:
+      link_label: IgnoredButton
+      items:
+        - {title: HeaderOnly, meta: Compact, icon: fa-solid fa-bolt, url: /cards/}
+        - {title: '[Inline](/inline/)', url: /fallback/}
+        - {title: UnsafeCard, url: 'javascript:alert(1)'}
 """
     with tempfile.TemporaryDirectory(prefix="oink-landing-links-") as temp:
         site = Path(temp)
@@ -507,9 +530,18 @@ def check_link_boundaries(hugo: str) -> list[str]:
             bundle = (site / "public/zh/docs/llms-full.txt").read_text()
             require(standalone.strip() in bundle and "[Anchor](#install)" in standalone,
                     "the section bundle lost its Landing page's published Markdown", errors)
-            for target in ("#install", "/sub/zh/docs/", "?view=all", "/sub/zh/start/", "/sub/zh/data/"):
+            for target in ("#install", "/sub/zh/docs/", "?view=all", "/sub/zh/start/", "/sub/zh/data/", "/sub/zh/cards/"):
                 require(f'href="{target}"' in html, f"landing HTML changed link {target}", errors)
                 require(f"]({target})" in markdown, f"landing Markdown changed link {target}", errors)
+            cards_html = html.partition('class="td-landing-card-grid"')[2].partition("</section>")[0]
+            require("IgnoredButton" not in cards_html and "td-landing-card-link" not in cards_html,
+                    "landing cards emitted a bottom button row despite whole-card links", errors)
+            require("td-landing-card__description" not in cards_html,
+                    "header-only landing cards emitted an empty description container", errors)
+            require("<h3>UnsafeCard</h3>" in cards_html,
+                    "landing card with unsafe URL did not fall back to a plain heading", errors)
+            require(not re.search(r"<a\b[^>]*>(?:(?!</a\b).)*<a\b", cards_html, re.S),
+                    "landing card nested an anchor inside another anchor", errors)
             for output in (html, markdown):
                 require("javascript:" not in output and "ZgotmplZ" not in output, "landing leaked an unsafe URL", errors)
             main = re.search(r"<main\b[^>]*>(.*?)</main>", html, re.S)

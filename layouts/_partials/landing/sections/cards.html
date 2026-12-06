@@ -8,12 +8,30 @@
     {{- with $data.items }}
     <div class="td-landing-card-grid" style="--td-columns: {{ $data.columns | default 3 }}">
       {{- range $scopeIndex1, $scopeItem1 := . }}{{- $scope := printf "%s-item-%v" $scope $scopeIndex1 -}}
+      {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" (.url | default .href)) -}}
+      {{- $hasLink := and $url $url.href -}}
+      {{- $rawTitle := .title | default .name -}}
+      {{- $renderedTitle := "" -}}
+      {{- with $rawTitle -}}
+        {{- $renderedTitle = partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cards-field-2" $scope) "value" .) -}}
+      {{- end -}}
+      {{- $titleLinked := and $hasLink $renderedTitle (not (in (printf "%s" $renderedTitle) "<a ")) -}}
       <article class="td-landing-card{{ with .class }} {{ . }}{{ end }}">
-        {{- if or .image .logo .icon }}<div class="td-landing-card__media">{{ partial "landing/media.html" (dict "page" $page "item" .) }}</div>{{ end }}
-        {{- with .meta }}<p class="td-landing-card__meta">{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cards-field-1" $scope) "value" .) }}</p>{{ end }}
-        {{- with (.title | default .name) }}<h3>{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cards-field-2" $scope) "value" .) }}</h3>{{ end }}
+        {{- if or .image .logo .icon .meta $renderedTitle }}
+        <div class="td-landing-card__head">
+          {{- if or .image .logo .icon }}<div class="td-landing-card__media">{{ partial "landing/media.html" (dict "page" $page "item" .) }}</div>{{ end }}
+          {{- if or .meta $renderedTitle }}
+          <div class="td-landing-card__heading">
+            {{- if $renderedTitle }}<h3>{{- if $titleLinked }}<a class="td-landing-card__link" href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ $renderedTitle }}</a>{{- else }}{{ $renderedTitle }}{{- end }}</h3>{{ end }}
+            {{- with .meta }}<p class="td-landing-card__meta">{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cards-field-1" $scope) "value" .) }}</p>{{ end }}
+          </div>
+          {{- end }}
+        </div>
+        {{- end }}
         {{- with (.desc | default .text) }}<div class="td-landing-card__description">{{ partial "landing/markdown-block.html" (dict "page" $page "scope" (printf "%s-cards-field-3" $scope) "value" .) }}</div>{{ end }}
-        {{- partial "landing/action.html" (dict "page" $page "scope" $scope "item" . "label" $data.link_label) }}
+        {{- if and $hasLink (not $titleLinked) }}
+        <a class="td-landing-card__link" href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}><span class="visually-hidden">{{ ($rawTitle | default "item") | markdownify | plainify }}</span></a>
+        {{- end }}
       </article>
       {{- end }}
     </div>

@@ -92,7 +92,6 @@ cards:
   title: 三个映射条目，三张卡片
   desc: 通用的集合区块——特性、优势、服务，任何一组短内容都可以放进来。
   columns: 3
-  link_label: 了解更多
   items:
     - name: 支持 Markdown
       icon: fa-brands fa-markdown

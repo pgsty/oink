@@ -1134,14 +1134,12 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025);
 }
 
-.td-landing-card,
 .td-landing-gallery-card,
 .td-landing-testimonial,
 .td-landing-contributor {
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.td-landing-card:hover,
 .td-landing-gallery-card:hover,
 .td-landing-testimonial:hover,
 .td-landing-contributor:hover {
@@ -1150,32 +1148,95 @@
   transform: translateY(-3px);
 }
 
+/* Compact two-band card: a header row (optional media + title over optional
+   meta subtitle) above an optional short description. When a card carries a
+   URL, the title anchor stretches across the whole card while inline links in
+   the copy stay clickable above it; unlinked cards remain static surfaces. */
 .td-landing-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
+  min-width: 0;
   min-height: 100%;
-  padding: clamp(22px, 3vw, 30px);
+  padding: 16px 18px;
+}
+
+.td-landing-card:has(:where(.td-landing-card__link)) {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.td-landing-card:has(:where(.td-landing-card__link)):hover {
+  border-color: var(--td-copper-dim);
+  box-shadow: var(--td-shadow);
+  transform: translateY(-2px);
+}
+
+.td-landing-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.td-landing-card__heading {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .td-landing-card h3, .td-landing-card .h3 {
-  margin: 0 0 10px;
-  color: var(--td-ink);
-  font-size: 1.18rem;
-  font-weight: 800;
+  margin: 0;
+  color: var(--bs-emphasis-color);
+  font-family: var(--td-heading-font-family);
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+
+.td-landing-card__link {
+  color: inherit;
+  transition: color 160ms ease;
+}
+
+.td-landing-card__link::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  content: '';
+}
+
+.td-landing-card__link:focus-visible {
+  outline: none;
+}
+
+.td-landing-card:has(:where(.td-landing-card__link:hover)) .td-landing-card__link,
+.td-landing-card:has(:where(.td-landing-card__link:focus-visible)) .td-landing-card__link {
+  color: var(--td-blue-strong);
+}
+
+.td-landing-card:has(:where(.td-landing-card__link:focus-visible)) {
+  outline: 2px solid var(--td-copper);
+  outline-offset: 3px;
+}
+
+.td-landing-card :is(a:not(.td-landing-card__link), button, summary, input, select, textarea) {
+  position: relative;
+  z-index: 2;
 }
 
 .td-landing-card__media {
   display: grid;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 20px;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 38px;
   place-items: center;
   border: 1px solid var(--td-line);
-  border-radius: 10px;
+  border-radius: var(--td-radius-sm);
   background: color-mix(in srgb, var(--td-blue) 7%, transparent);
   color: var(--td-blue);
-  font-size: 1.25rem;
+  font-size: 1.05rem;
 }
 
 .td-landing-card__media img {
@@ -1184,7 +1245,17 @@
   object-fit: contain;
 }
 
-.td-landing-card__meta,
+.td-landing-card__meta {
+  margin-block: 2px 0;
+  color: var(--td-copper);
+  font-family: var(--td-meta-font-family);
+  font-size: 0.65rem;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
 .td-landing-gallery-card__badge {
   margin: 0 0 8px;
   color: var(--td-copper);
@@ -1194,14 +1265,27 @@
   text-transform: uppercase;
 }
 
-.td-landing-card__description,
+.td-landing-card__description {
+  margin-block-start: 10px;
+  color: var(--td-soft);
+  font-family: var(--td-body-font-family);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
 .td-landing-gallery-card__description {
   color: var(--td-soft);
   font-size: 0.9rem;
 }
 
+.td-landing-card__description p {
+  margin-block: 0 0.4rem;
+}
+
 .td-landing-card__description > :last-child,
-.td-landing-gallery-card__description > :last-child {
+.td-landing-card__description > .td-content > :last-child,
+.td-landing-gallery-card__description > :last-child,
+.td-landing-gallery-card__description > .td-content > :last-child {
   margin-bottom: 0;
 }
 
@@ -2591,6 +2675,7 @@
   .td-landing-button,
 .td-landing-metric,
 .td-landing-card,
+.td-landing-card__link,
 .td-landing-logo-card,
 .td-landing-gallery-card,
 .td-landing-testimonial,
@@ -2660,6 +2745,12 @@
 }
 
 @media print {
+  .td-landing-card__link::after {
+    display: none;
+  }
+  .td-landing-card h3, .td-landing-card .h3 {
+    margin-top: 0;
+  }
   .td-landing-codeplate {
     background: #fff;
     box-shadow: none;

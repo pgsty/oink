@@ -6,6 +6,19 @@ sites keep the `github.com/pgsty/oink` module path instead of moving to a
 `/v2` path. Version 1.6.0 retired several in this way, and 1.8.0 replaces
 the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
+## [Unreleased]
+
+### Changed
+
+- **Compact, whole-card Landing `cards`.** `layouts/_partials/landing/sections/cards.html`
+  and `assets/css/td/landing.css` now arrange each card in two compact bands: a
+  header row pairing the optional icon/media badge with the title block
+  (`h3` title above an optional `meta` subtitle), followed by an optional
+  description row below. Cards with `url` (or `href`) stretch their heading link
+  across the whole card while keeping inline links in the description
+  independently clickable, and omit the redundant bottom action link
+  (`link_label` / arrow row); unlinked cards stay static without hover lift.
+
 ## [1.9.0] — 2026-12-05
 
 Sites can publish multiple editions and audience spaces in one Hugo build.

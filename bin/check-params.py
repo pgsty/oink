@@ -105,6 +105,8 @@ PAGE_OVERRIDES = {
     "share": "ui.share",
     "translation_notice": "ui.translation_notice",
     "language_suggest": "ui.language_suggest",
+    "version_banner": "ui.version_banner",
+    "announcement": "ui.announcement",
     "comments": "comments",
     "repo": "repo",
     "github_repo": "github_repo",
@@ -185,6 +187,8 @@ ACCEPTED_SITE_CASES = [
     "repo:\n  url: https://bitbucket.org/acme/docs\n  platform: custom\n  branch: main\n  urls:\n    edit: '{repo}/src/{branch}/{path}?mode=edit'\n    history: '{repo}/history-node/{branch}/{path}'\n    commit: '{repo}/commits/{hash}'",
     "github_repo: https://gitlab.com/acme/docs\ngithub_branch: main",
     "ui:\n  noindex: true",
+    "ui:\n  language_suggest: home\n  version_banner: archived\n  announcement: 'OINK 1.9 is out.'",
+    "ui:\n  language_suggest: true\n  version_banner: all\n  announcement:\n    id: v1.9\n    text: 'Read the [release notes](https://example.org/release/).'\n    dismissible: true\n    tone: accent\n    icon: fa-solid fa-bullhorn",
 ]
 ACCEPTED_PAGE_CASES = [
     "image_zoom: true\nreading_time: false\nannotation: false\npage_context_menu: false\nreading_width: wide\ntranslation_notice: false\nscroll_spy: true\nnoindex: true",
@@ -211,6 +215,9 @@ ACCEPTED_PAGE_CASES = [
     "theme_color: '#0f766e'\ntheme_color_dark: '#5ca29c'",
     "ui:\n  sidebar_width_min: 260\n  sidebar_width_max: 520",
     "ui:\n  sidebar_expand_levels: 0",
+    "language_suggest: true\nversion_banner: archived\nannouncement: 'Page notice'",
+    "language_suggest: false\nversion_banner: false\nannouncement: false",
+    "announcement:\n  id: page-1\n  text: 'Heads up'\n  dismissible: true\n  tone: warning\n  icon: fa-solid fa-triangle-exclamation",
 ]
 
 INVALID_SITE_CASES = [
@@ -286,8 +293,16 @@ INVALID_SITE_CASES = [
     ("ui:\n  sidebar_width_min: 600", "is larger than sidebar_width_max"),
     ("ui:\n  sidebar_item_overflow: clip", "invalid params.ui.sidebar_item_overflow"),
     ("ui:\n  sidebar_menu_foldable: definitely", "params.ui.sidebar_menu_foldable must be true or false"),
-    # Typeset copy is a bare switch; anything else warns and stays on.
-    ("ui:\n  language_suggest: definitely", "params.ui.language_suggest must be true or false"),
+    # Top ribbons default off; invalid values warn and stay off.
+    ("ui:\n  language_suggest: definitely", "params.ui.language_suggest must be false, home, or true"),
+    ("ui:\n  version_banner: latest", 'invalid params.ui.version_banner "latest"'),
+    ("ui:\n  announcement: true", "params.ui.announcement cannot be true without text"),
+    ("ui:\n  announcement: 42", "params.ui.announcement must be false, a string, or a map"),
+    ("ui:\n  announcement:\n    text: Hi\n    extra: 1", 'params.ui.announcement has unknown key "extra"'),
+    ("ui:\n  announcement:\n    text: ''", "params.ui.announcement.text must not be empty"),
+    ("ui:\n  announcement:\n    text: Hi\n    tone: neon", 'invalid params.ui.announcement.tone "neon"'),
+    ("ui:\n  announcement:\n    text: Hi\n    dismissible: maybe", "params.ui.announcement.dismissible must be true or false"),
+    ("ui:\n  announcement:\n    text: Hi\n    icon: 'fa-solid fa-bell onload=alert(1)'", "params.ui.announcement.icon must be one Font Awesome class pair"),
     ("ui:\n  rich_copy: definitely", "params.ui.rich_copy must be a boolean"),
     ("ui:\n  sidebar_expand_levels: nope", 'params.ui.sidebar_expand_levels "nope" is not a whole number'),
     ("ui:\n  sidebar_menu_truncate: nope", 'params.ui.sidebar_menu_truncate "nope" is not a whole number'),
@@ -353,7 +368,14 @@ INVALID_PAGE_CASES = [
     # front matter value must warn with the page's path, not fail the build.
     ("sidebar_width_min: nope", 'params.ui.sidebar_width_min "nope" is not a whole number'),
     ("sidebar_menu_foldable: definitely", "params.ui.sidebar_menu_foldable must be true or false"),
-    ("language_suggest: definitely", "params.ui.language_suggest must be true or false"),
+    ("language_suggest: definitely", "language_suggest must be true or false"),
+    ("language_suggest: home", "language_suggest must be true or false"),
+    ("version_banner: latest", 'invalid version_banner "latest"'),
+    ("announcement: {text: Hi, id: '  '}", "announcement.id must be a non-empty string"),
+    ("language_suggest: ''", "language_suggest must be true or false"),
+    ("version_banner: ''", "invalid version_banner"),
+    ("announcement: true", "announcement cannot be true without text"),
+    ("announcement:\n  text: Hi\n  tone: neon", 'invalid announcement.tone "neon"'),
     ("rich_copy: definitely", "params.ui.rich_copy must be a boolean"),
     ("repo: true", "front matter repo must be a repository URL or a map or false"),
     ("repo:\n  platform: bitbucket", 'invalid front matter repo.platform "bitbucket"'),
@@ -417,6 +439,24 @@ def check_schema_contract() -> list[str]:
             scope['items']['type'] == 'string' and scope['items']['minLength'] == 1,
             'command roles must reject scalar filters and empty names', errors)
     front = json.loads((ROOT / 'schema/front-matter.schema.json').read_text())['properties']
+    definitions = site["definitions"]
+    fields = definitions["announcementFields"]["properties"]
+    require(not re.search(fields["text"]["pattern"], "   ") and not re.search(fields["id"]["pattern"], "\t")
+            and re.fullmatch(fields["icon"]["pattern"], " fa-regular fa-bell ")
+            and not re.fullmatch(fields["icon"]["pattern"], "fa-bell extra"),
+            "announcement schema must enforce trimmed nonblank text/id and a single icon pair", errors)
+    require(params["properties"]["archived_version"].get("type") == "boolean"
+            and site["properties"]["cascade"] == front["cascade"]
+            and {"languages", "params"} <= site["properties"].keys()
+            and definitions["ribbonPageParams"]["properties"]["language_suggest"] == {"type": "boolean"},
+            "ribbon schema lost language or cascade settings, or accepts a non-boolean legacy flag", errors)
+    localized = site["properties"]["languages"]["additionalProperties"]["properties"]["params"]["properties"]
+    require(localized["ui"]["properties"]["language_suggest"]["anyOf"] == [{"type": "boolean"}, {"const": "home"}]
+            and {"$ref": "#/definitions/announcementFields"} in localized["ui"]["properties"]["announcement"]["anyOf"]
+            and site["if"]["properties"]["params"]["properties"]["ui"]["properties"]["announcement"]["required"] == ["text"]
+            and "languages" in site["else"]["properties"]
+            and definitions["ribbonCascadeEntry"]["properties"]["params"] == front["params"],
+            "localized maps may inherit global text; nested and flat cascades must enforce page shapes", errors)
     require(not {'version_home', 'versions', 'offline_search_index', 'offline_search_summary_length'} & front.keys(),
             'site-only version or search settings appeared in front matter', errors)
     require(not any('.' in key for key in front), 'front-matter schema exposes dotted literal keys', errors)

@@ -393,7 +393,7 @@
   /* Share the article's top inset so the restore control lines up with the
      breadcrumb / page-actions row instead of occupying the navbar reveal
      strip at the viewport corner. */
-  top: calc( var(--td-shell-nav-h) + var(--td-shell-content-top, 2.5rem));
+  top: calc(var(--td-ribbons-visible, 0px) + var(--td-shell-nav-h) + var(--td-shell-content-top, 2.5rem));
   z-index: 40;
   gap: 2px;
   padding: 2px;

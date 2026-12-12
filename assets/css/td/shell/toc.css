@@ -32,7 +32,7 @@
 @media (min-width: 1200px) {
   .td-shell-toc__panel {
     position: fixed;
-    inset-block-start: var(--td-shell-nav-h);
+    inset-block-start: calc(var(--td-ribbons-visible, 0px) + var(--td-shell-nav-h));
     /* Share the sidebar's available height when the footer enters view. */
     inset-block-end: var(--td-shell-footer-offset, 0px);
     inset-inline-end: 0;
@@ -46,6 +46,13 @@
     padding-block: var(--td-shell-content-top, 2.5rem) 12px;
     padding-inline: 8px 20px;
     transition: transform var(--td-motion-duration) ease, opacity var(--td-motion-duration) ease;
+  }
+
+  /* In normal flow the rail already starts below the stack. Keep it there
+     until the shell can measure the visible part for fixed positioning. */
+  html:not([data-td-ribbons-measured]) .td-ribbons ~ .td-outer .td-shell-layout:not(.td-shell-layout--toc-flow) .td-shell-toc__panel {
+    position: sticky;
+    max-block-size: calc(100dvh - var(--td-shell-nav-h));
   }
 }
 
@@ -70,7 +77,7 @@
   display: none;
   position: fixed;
   /* Match the breadcrumb / RSS-copy action row on the article canvas. */
-  top: calc( var(--td-shell-nav-h) + var(--td-shell-content-top, 2.5rem));
+  top: calc(var(--td-ribbons-visible, 0px) + var(--td-shell-nav-h) + var(--td-shell-content-top, 2.5rem));
   inset-inline-end: 16px;
   z-index: 40;
   gap: 2px;

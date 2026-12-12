@@ -172,13 +172,43 @@
     var toggle = root.querySelector('[data-td-landing-menu-toggle]');
     var menu = root.querySelector('[data-td-landing-menu]');
     if (!toggle || !menu) return false;
+    var header = root.querySelector('.td-site-header');
+    var ribbons = root.querySelector('.td-ribbons');
+    var ribbonObserver = ribbons && win && win.ResizeObserver ? new win.ResizeObserver(syncTop) : null;
+    function syncTop() {
+      if (!header || typeof header.getBoundingClientRect !== 'function' || !menu.style || typeof menu.style.setProperty !== 'function') return;
+      var rect = header.getBoundingClientRect();
+      if (rect && rect.height > 0) {
+        menu.style.setProperty('--td-site-drawer-top', Math.max(0, Math.round(rect.bottom)) + 'px');
+      }
+    }
     function setOpen(open, restoreFocus) {
       var wasOpen = !menu.hidden;
+      if (open) syncTop();
       menu.hidden = !open;
       menu.classList.toggle('td-is-open', open);
       toggle.classList.toggle('td-is-open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (!open && wasOpen && restoreFocus) toggle.focus();
+      if (open && !wasOpen) {
+        if (ribbonObserver) ribbonObserver.observe(ribbons);
+        if (win && typeof win.addEventListener === 'function') {
+          win.addEventListener('scroll', syncTop, { passive: true });
+          win.addEventListener('resize', syncTop);
+        }
+        if (doc && typeof doc.addEventListener === 'function') {
+          doc.addEventListener('click', syncTop);
+        }
+      } else if (!open && wasOpen) {
+        if (ribbonObserver) ribbonObserver.disconnect();
+        if (win && typeof win.removeEventListener === 'function') {
+          win.removeEventListener('scroll', syncTop);
+          win.removeEventListener('resize', syncTop);
+        }
+        if (doc && typeof doc.removeEventListener === 'function') {
+          doc.removeEventListener('click', syncTop);
+        }
+        if (restoreFocus) toggle.focus();
+      }
     }
     var coordinator = win && win.OinkSurfaceCoordinator;
     if (coordinator && typeof coordinator.register === 'function') {

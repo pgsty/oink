@@ -1,0 +1,247 @@
+/* Unified top utility ribbons (announcement, language suggestion, version
+   notice). Every ribbon sits above the navbar in normal flow so it scrolls
+   away cleanly, never invades hero artwork, and speaks the active preset's
+   native surface, hairline, and accent tokens instead of a heavy boxed callout. */
+
+.td-ribbons {
+  position: relative;
+  z-index: 55;
+}
+
+.td-ribbon {
+  --td-ribbon-bg: var(--bs-secondary-bg);
+  --td-ribbon-fg: var(--bs-secondary-color);
+  --td-ribbon-border: var(--bs-border-color);
+  --td-ribbon-icon: var(--bs-tertiary-color);
+  --td-ribbon-link: var(--bs-link-color);
+  --td-ribbon-link-hover: var(--bs-link-hover-color);
+  position: relative;
+  padding-block: 0.4375rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--td-ribbon-border);
+  background: var(--td-ribbon-bg);
+  color: var(--td-ribbon-fg);
+  font-family: system-ui, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* On desktop reading shells whose fixed sidebar starts at y=0, pad the outer
+   wrapper (which always inherits the document direction, even when an inner
+   language ribbon flips dir for an RTL/LTR peer) so every ribbon sits cleanly
+   to the right/left of the fixed sidebar. */
+@media (min-width: 768px) {
+  .td-ribbons--sidebar {
+    padding-inline-start: clamp(var(--td-shell-sidebar-min), var(--td-shell-sidebar-w), var(--td-shell-sidebar-max));
+    transition: padding-inline-start var(--td-motion-duration) ease;
+  }
+
+  html[data-td-shell-sidebar='collapsed'] .td-ribbons--sidebar {
+    padding-inline-start: 0;
+  }
+
+  html[data-td-shell-resizing] .td-ribbons--sidebar {
+    transition: none;
+  }
+}
+
+.td-ribbon__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+}
+
+.td-ribbon--language .td-ribbon__inner,
+[data-td-announcement-ready] .td-ribbon__inner {
+  padding-inline: 2rem;
+}
+
+.td-ribbon__icon {
+  flex: none;
+  inline-size: 1.25em;
+  block-size: 1em;
+  text-align: center;
+  color: var(--td-ribbon-icon);
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.td-ribbon__body {
+  margin: 0;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.td-ribbon__body > p {
+  margin: 0;
+}
+
+.td-ribbon a {
+  color: var(--td-ribbon-link);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+.td-ribbon a:hover,
+.td-ribbon a:focus-visible {
+  color: var(--td-ribbon-link-hover);
+}
+
+.td-ribbon__close {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--td-control-radius);
+  background: transparent;
+  color: var(--bs-tertiary-color);
+  font: 1.125rem/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+
+.td-ribbon__close:hover {
+  background: var(--td-shell-accent);
+  color: var(--bs-body-color);
+}
+
+.td-ribbon__close:focus-visible {
+  outline: 2px solid var(--bs-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.td-ribbon--announcement:not(:has(> .td-ribbon__inner)),
+.td-ribbon--announcement:not([data-td-announcement-ready]) .td-ribbon__close {
+  display: none;
+}
+
+.td-ribbon code {
+  font-family: ui-monospace, monospace;
+}
+
+.td-ribbon--language .td-ribbon__body > a {
+  margin-inline-start: 0.25rem;
+}
+
+.td-ribbon--archived,
+.td-ribbon--tone-warning {
+  --td-ribbon-bg: color-mix(in srgb, var(--td-brand-copper) var(--td-callout-tint, 6%), var(--bs-secondary-bg));
+  --td-ribbon-fg: var(--bs-body-color);
+  --td-ribbon-icon: var(--td-brand-copper);
+}
+
+.td-ribbon--tone-accent {
+  --td-ribbon-bg: color-mix(in srgb, var(--td-accent, var(--bs-link-color)) var(--td-callout-tint, 6%), var(--bs-secondary-bg));
+  --td-ribbon-fg: var(--bs-body-color);
+  --td-ribbon-icon: var(--td-accent, var(--bs-link-color));
+}
+
+@media (max-width: 767.98px) {
+  .td-ribbon {
+    padding-inline: 0.75rem;
+  }
+
+  .td-ribbon__inner,
+  .td-ribbon--language .td-ribbon__inner,
+  [data-td-announcement-ready] .td-ribbon__inner {
+    justify-content: flex-start;
+    padding-inline: 0;
+  }
+
+  .td-ribbon__body {
+    flex: 1;
+    text-align: start;
+  }
+
+  .td-ribbon__close {
+    position: static;
+    transform: none;
+    margin-inline-start: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .td-ribbon__close {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .td-ribbon--language .td-ribbon__inner,
+  [data-td-announcement-ready] .td-ribbon__inner {
+    min-block-size: 44px;
+    padding-inline: calc(44px + 0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-ribbons--sidebar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .td-ribbon {
+    border-block-end-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .td-ribbon__icon {
+    color: CanvasText;
+  }
+
+  .td-ribbon a {
+    color: LinkText;
+  }
+
+  .td-ribbon__close {
+    color: ButtonText;
+  }
+}
+
+@media print {
+  .td-ribbons--sidebar {
+    padding-inline-start: 0;
+  }
+
+  .td-ribbon--language,
+  .td-ribbon--announcement {
+    display: none;
+  }
+
+  .td-ribbon--version {
+    padding-inline: 0;
+    border-block-end-color: var(--td-print-line, #999);
+    background: transparent;
+    color: inherit;
+  }
+
+  .td-ribbon--version .td-ribbon__inner {
+    justify-content: flex-start;
+  }
+
+  .td-ribbon--version .td-ribbon__body {
+    text-align: start;
+  }
+
+  .td-ribbon--version .td-ribbon__icon,
+  .td-ribbon--version a {
+    color: inherit;
+  }
+}

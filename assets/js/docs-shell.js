@@ -135,23 +135,29 @@
 
   /* --------------------------------------------------------- footerOffset */
 
-  // Shorten fixed rails as the footer enters the viewport.
-  function initFooterOffset() {
+  // Fit fixed rails between the visible ribbons and the footer.
+  function initRailOffsets() {
     var footer = document.querySelector('[data-td-shell-footer]');
+    var ribbons = document.querySelector('.td-ribbons');
     var panel = document.querySelector(
       '.td-shell-sidebar__panel, .td-shell-toc__panel',
     );
-    if (!footer || !panel) return;
+    if (!panel || (!footer && !ribbons)) return;
     var frame = 0;
     var applied = null;
+    var visibleRibbons = null;
 
     function update() {
       frame = 0;
+      var bottom = ribbons ? Math.max(0, ribbons.getBoundingClientRect().bottom) : 0;
       // Fixed rails and footer bounds both use layout-viewport coordinates.
-      var offset = Math.max(
-        0,
-        window.innerHeight - footer.getBoundingClientRect().top,
-      );
+      var offset = footer ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top) : 0;
+      if (ribbons && bottom !== visibleRibbons) {
+        html.style.setProperty('--td-ribbons-visible', bottom + 'px');
+        if (visibleRibbons === null) html.setAttribute('data-td-ribbons-measured', '');
+        visibleRibbons = bottom;
+      }
+      if (!footer) return;
       if (offset > 0) offset += 1;
       // The footer is off screen for most of a long page, so nearly every
       // scroll frame measures the same zero; leave the root's style alone.
@@ -174,7 +180,8 @@
     }
     if ('ResizeObserver' in window) {
       var observer = new ResizeObserver(schedule);
-      observer.observe(footer);
+      if (footer) observer.observe(footer);
+      if (ribbons) observer.observe(ribbons);
       // Tabs, blog views and loaded media move the footer without resizing it.
       // Observe normal-flow content; the fixed rails never size this element.
       var main = document.getElementById('td-main-content');
@@ -1068,7 +1075,7 @@
 
   initRootMenu();
   initRightCollapse();
-  initFooterOffset();
+  initRailOffsets();
   initDrawer();
   initCollapse();
   initResize();

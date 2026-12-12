@@ -142,9 +142,8 @@
 .td-shell-chrome--hero .td-site-header {
   --bs-tertiary-color: var(--bs-body-color);
   --td-shell-muted-fg: var(--bs-body-color);
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
+  position: relative;
+  margin-block-end: -50px;
   z-index: 60;
   border-block-end: 0;
   /* Solid through the whole control row; the wash may not reach the search

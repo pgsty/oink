@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -26,12 +27,21 @@ def require(condition: bool, message: str, errors: list[str]) -> None:
 
 def check_sources() -> list[str]:
     errors: list[str] = []
-    for layout in (ROOT / "layouts").rglob("*.html"):
+    for layout in (ROOT / "layouts").rglob("baseof*.html"):
+        if ".print." in layout.name:
+            continue
         source = layout.read_text()
-        if 'partial "version-banner.html"' in source:
-            require('partial "language-suggest.html"' in source
-                    and source.index('partial "language-suggest.html"') < source.index('partial "version-banner.html"'),
-                    f"{layout.relative_to(ROOT)} lost the language suggestion slot", errors)
+        require('partial "ribbons.html"' in source
+                and 'partial "navbar.html"' in source
+                and source.index('partial "ribbons.html"') < source.index('partial "navbar.html"'),
+                f"{layout.relative_to(ROOT)} must place ribbons.html before navbar.html", errors)
+        require('partial "language-suggest.html"' not in source and 'partial "version-banner.html"' not in source,
+                f"{layout.relative_to(ROOT)} must route language/version banners through ribbons.html", errors)
+    ribbons_source = (ROOT / "layouts/_partials/ribbons.html").read_text()
+    require(all(f'partial "{name}"' in ribbons_source for name in ("announcement.html", "language-suggest.html", "version-banner.html"))
+            and ribbons_source.index('partial "announcement.html"') < ribbons_source.index('partial "language-suggest.html"')
+            < ribbons_source.index('partial "version-banner.html"'),
+            "layouts/_partials/ribbons.html must order announcement, language-suggest, and version-banner", errors)
     root_entries = (ROOT / "layouts/_partials/shell/root-menu-entries.html").read_text()
     root_roots = (ROOT / "layouts/_partials/shell/root-menu-roots.html").read_text()
     root_menu = (ROOT / "layouts/_partials/shell/root-menu.html").read_text()
@@ -1175,11 +1185,18 @@ def build_example(hugo: str) -> list[str]:
             html = (public / prefix / "index.html").read_text()
             template = re.search(r'<template data-td-language-suggest="([^"]+)">(.+?)</template><script>(.+?)</script>', html, re.S)
             require(bool(template and template[1] == tag and f'aria-label="{label}"' in template[2]
+                         and 'td-ribbon td-ribbon--language' in template[2]
                          and f'href="{url}"' in template[2] and 'data-nosnippet' in template[2]),
                     f"{prefix}home did not render the peer's localized notice and real link", errors)
+            require(bool(template) and '<header class="td-site-header' in html
+                    and template.start() < html.index('<header class="td-site-header'),
+                    f"{prefix}home did not render the language suggestion ribbon above the navbar", errors)
             if template:
                 boots.append(template[3])
         require(len(boots) == 2 and boots[0] == boots[1], "localized pages need identical CSP script bytes", errors)
+        if docs.is_file():
+            require('data-td-language-suggest=' not in docs_source,
+                    "language_suggest: home leaked suggestion template onto interior docs page", errors)
         errors += check_featured_image_output(public)
         errors += check_immersive_output(public)
     return errors
@@ -2499,6 +2516,216 @@ params:
     return errors
 
 
+def build_ribbons_fixture(hugo: str) -> list[str]:
+    """Top ribbons default off, opt in cleanly, stay above the navbar, and omit from non-HTML."""
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="oink-ribbons-") as temporary:
+        root = Path(temporary)
+
+        # 1. Defaults: all three top ribbons stay completely off on a bilingual multi-version site.
+        quiet = root / "quiet"
+        for rel in ("content/_index.md", "content/_index.zh.md",
+                    "content/docs/guide.md", "content/docs/guide.zh.md",
+                    "content/v1/docs/old.md", "content/v1/docs/old.zh.md"):
+            p = quiet / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            extra = "version_status: archived\n" if "v1/" in rel else ""
+            p.write_text(f"---\ntitle: Page\n{extra}---\nBody.\n", encoding="utf-8")
+        (quiet / "hugo.yaml").write_text(
+            f"""baseURL: https://example.org/
+title: Quiet ribbons
+theme: {ROOT.name}
+defaultContentLanguage: en
+defaultContentVersion: v2
+versions:
+  v2: {{weight: 1}}
+  v1: {{weight: 2}}
+languages:
+  en: {{weight: 1, locale: en-US}}
+  zh: {{weight: 2, locale: zh-CN}}
+module:
+  mounts:
+    - {{source: content, target: content, files: ['! v1/**'], sites: {{matrix: {{versions: [v2]}}}}}}
+    - {{source: content/v1, target: content, sites: {{matrix: {{versions: [v1]}}}}}}
+""",
+            encoding="utf-8",
+        )
+        res = run_hugo_process(
+            [hugo, "--source", str(quiet), "--themesDir", str(ROOT.parent), "--destination", str(quiet / "public")],
+            cwd=ROOT, text=True, capture_output=True,
+        )
+        if res.returncode:
+            return ["quiet ribbons fixture failed:\n" + res.stdout + res.stderr]
+        for rel in ("index.html", "docs/guide/index.html", "v1/docs/old/index.html"):
+            html = (quiet / "public" / rel).read_text(encoding="utf-8")
+            require("td-ribbons" not in html and "data-td-language-suggest=" not in html
+                    and "td-ribbon--version" not in html and "td-ribbon--announcement" not in html,
+                    f"default-off ribbons leaked markup onto {rel}", errors)
+
+        # 2. Opt-in: announcement (map + page override), language_suggest: home, version_banner: archived.
+        active = root / "active"
+        literals = {
+            "shortcode": "Use `{{< review-example >}}`.",
+            "raw": "Press <kbd data-example='key'>Enter</kbd>.",
+            "mixed": "Use `List<T>` and <em>raw markup</em>.",
+            "unclosed": "Unclosed `code and <em>raw markup</em>.",
+            "escaped": r"Escaped \` and <em>raw markup</em> \`.",
+            "block": "# Release notes",
+            "multiline": "First line\n- Second line",
+            "image": "![Example](/cover.png)",
+            "reference": "[guide]: /docs/guide/",
+            "math": r"Use \(x + y\).",
+        }
+        for rel, fm in (
+            ("content/_index.md", "title: Home"),
+            ("content/_index.zh.md", "title: 首页"),
+            ("content/docs/_index.md", "title: Docs\ncascade:\n  - target: {path: /docs/child}\n    params: {language_suggest: true, announcement: {text: Inherited notice}}"),
+            ("content/docs/child.md", "title: Child"),
+            ("content/docs/child.zh.md", "title: 子页"),
+            ("content/docs/guide.md", "title: Guide\ntype: docs"),
+            ("content/docs/guide.zh.md", "title: 指南\ntype: docs"),
+            ("content/docs/quiet.md", "title: Quiet\ntype: docs\nannouncement: false\nlanguage_suggest: true"),
+            ("content/docs/quiet.zh.md", "title: 安静\ntype: docs\nannouncement: false"),
+            ("content/inherited/_index.md", "title: Section\ncascade: {params: {announcement: {text: Notice, tone: neon}}}"),
+            ("content/inherited/first.md", "title: First"),
+            ("content/inherited/second.md", "title: Second"),
+            ("content/v1/docs/_index.md", "title: Archive\noutputs: [HTML, print, markdown, RSS, LLMSFULL]"),
+            ("content/v1/docs/archived.md", "title: Archived\ntype: docs\nversion_status: archived\nlanguage_suggest: true"),
+            ("content/v1/docs/archived.zh.md", "title: 归档\ntype: docs\nversion_status: archived\nlanguage_suggest: true"),
+            ("content/v1/docs/suppressed.md", "title: Suppressed\ntype: docs\nversion_status: archived\nversion_banner: false"),
+            ("content/v1/docs/ordinary.md", "title: Ordinary\ntype: docs"),
+            ("content/v1/docs/guide.md", "title: Guide\ntype: docs"),
+            ("content/v1/docs/guide.zh.md", "title: 指南\ntype: docs"),
+        ):
+            p = active / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"---\n{fm}\n---\nBody.\n", encoding="utf-8")
+        for name, literal in literals.items():
+            (active / f"content/docs/{name}.md").write_text(
+                f"---\ntitle: Literal\nannouncement: {json.dumps(literal)}\n---\nBody.\n")
+        (active / "hugo.yaml").write_text(
+            f"""baseURL: https://example.org/
+title: Active ribbons
+markup:
+  goldmark:
+    renderer: {{unsafe: true}}
+theme: {ROOT.name}
+defaultContentLanguage: en
+defaultContentVersion: v2
+outputs:
+  home: [HTML, LLMS]
+  page: [HTML, print, markdown]
+  section: [HTML, print, markdown, RSS]
+versions:
+  v2: {{weight: 1}}
+  v1: {{weight: 2}}
+languages:
+  en: {{weight: 1, locale: en-US}}
+  zh:\n    weight: 2\n    locale: zh-CN\n    params:\n      ui:\n        announcement: {{tone: warning}}
+params:
+  ui:
+    language_suggest: home
+    version_banner: archived
+    announcement:
+      id: rel-19
+      text: "RibbonOnlyMarker **Read** *the* `guide` `2 < 3` `List<T>` ``curl <url>`` [here](/docs/guide/)."
+      dismissible: true
+      tone: accent
+      icon: fa-solid fa-bullhorn
+module:
+  mounts:
+    - {{source: content, target: content, files: ['! v1/**'], sites: {{matrix: {{versions: [v2]}}}}}}
+    - {{source: content/v1, target: content, sites: {{matrix: {{versions: [v1]}}}}}}
+""",
+            encoding="utf-8",
+        )
+        res = run_hugo_process(
+            [hugo, "--source", str(active), "--themesDir", str(ROOT.parent), "--destination", str(active / "public")],
+            cwd=ROOT, text=True, capture_output=True,
+        )
+        if res.returncode:
+            return ["active ribbons fixture failed:\n" + res.stdout + res.stderr]
+        pub = active / "public"
+        home = (pub / "index.html").read_text(encoding="utf-8")
+        require('class="td-ribbons"' in home and '<header class="td-site-header' in home
+                and home.index('class="td-ribbons"') < home.index('<header class="td-site-header'),
+                "home did not render td-ribbons before navbar", errors)
+        require('td-ribbon--announcement td-ribbon--tone-accent' in home
+                and 'data-td-announcement="rel-19"' in home
+                and 'fa-solid fa-bullhorn td-ribbon__icon' in home
+                and 'href="/docs/guide/"' in home
+                and '<strong>Read</strong> <em>the</em> <code>guide</code> <code>2 &lt; 3</code>' in home
+                and '<code>List&lt;T&gt;</code> <code>curl &lt;url&gt;</code> <a href="/docs/guide/"' in home
+                and 'displaying literal text: "RibbonOnlyMarker' not in res.stdout + res.stderr
+                and 'data-td-announcement-close' in home
+                and 'data-td-language-suggest="zh-CN"' in home,
+                "home missed announcement or language ribbon attributes", errors)
+
+        guide = (pub / "docs/guide/index.html").read_text(encoding="utf-8")
+        require('class="td-ribbons td-ribbons--sidebar"' in guide
+                and 'td-ribbon--announcement' in guide
+                and 'data-td-language-suggest=' not in guide
+                and 'js/chunks/language-core' in guide,
+                "docs guide under language_suggest: home should keep announcement + preference tracker without suggestion template", errors)
+
+        zh_home = (pub / "zh/index.html").read_text()
+        require("td-ribbon--tone-warning" in zh_home and 'data-td-announcement="rel-19"' in zh_home
+                and "RibbonOnlyMarker" in zh_home, "localized announcement did not inherit global fields", errors)
+        child = (pub / "docs/child/index.html").read_text()
+        require("Inherited notice" in child and "RibbonOnlyMarker" not in child
+                and "data-td-language-suggest=" in child, "targeted cascade did not override ribbon policies", errors)
+        for start in ('data-td-announcement="rel-19"><script>', '</template><script>'):
+            def boot(html):
+                return html.partition(start)[2].partition("</script>")[0]
+            require(boot(home) and boot(home) == boot(zh_home),
+                    f"EN/ZH inline boot bytes differ or are absent after {start}", errors)
+        quiet_page = (pub / "docs/quiet/index.html").read_text(encoding="utf-8")
+        require('td-ribbon--announcement' not in quiet_page and 'data-td-language-suggest="zh-CN"' in quiet_page,
+                "page overrides (announcement: false, language_suggest: true) did not take effect", errors)
+
+        archived_page = (pub / "v1/docs/archived/index.html").read_text(encoding="utf-8")
+        suppressed_page = (pub / "v1/docs/suppressed/index.html").read_text(encoding="utf-8")
+        ordinary_page = (pub / "v1/docs/ordinary/index.html").read_text(encoding="utf-8")
+        require('td-ribbon--version td-ribbon--archived' in archived_page
+                and 'fa-box-archive td-ribbon__icon' in archived_page,
+                "version_banner: archived did not emit archived ribbon", errors)
+        require('td-ribbon--version' not in suppressed_page,
+                "version_banner: false page override failed to suppress archived ribbon", errors)
+        require('td-ribbon--version' not in ordinary_page,
+                "version_banner: archived unexpectedly rendered ribbon on unarchived non-default version", errors)
+
+        from html import unescape
+        for name, literal in literals.items():
+            html = (pub / f"docs/{name}/index.html").read_text()
+            body = re.search(r'<div class="td-ribbon__body">(.*?)</div>', html, re.S)
+            require(body and "<" not in body[1] and unescape(body[1]) == literal
+                    and f"at /docs/{name}" in res.stdout + res.stderr,
+                    f"{name}: unsupported announcement should warn and display as literal text", errors)
+        for name in ("first", "second"):
+            diagnostic = f'invalid announcement.tone "neon" at /inherited/{name} '
+            html = (pub / f"inherited/{name}/index.html").read_text()
+            require((res.stdout + res.stderr).count(diagnostic) == 1 and "td-ribbon--tone-neutral" in html,
+                    f"{name}: invalid cascade should name the effective page and use the neutral tone", errors)
+        for locale in ("", "zh/"):
+            html = (pub / f"v1/{locale}docs/archived/index.html").read_text()
+            require(all(mark in html for mark in ("RibbonOnlyMarker", "data-td-language-suggest=",
+                                                  "td-ribbon--archived", 'role="note"')),
+                    f"{locale}archive did not exercise all three ribbons", errors)
+        for rel, marker in (
+            ("v1/_print/docs/archived/index.html", "Body."),
+            ("v1/docs/archived/index.md", "Body."),
+            ("v1/docs/index.xml", "Archived"),
+            ("v1/llms.txt", "Archived"),
+            ("v1/docs/llms-full.txt", "Body."),
+        ):
+            output = pub / rel
+            text = output.read_text() if output.is_file() else ""
+            require(marker in text and not any(token in text for token in
+                    ("RibbonOnlyMarker", "td-ribbon", "data-td-language-suggest", "td-announcement:")),
+                    f"{rel}: expected representative content without ribbon markup, copy or boots", errors)
+    return errors
+
+
 def main() -> int:
     import argparse
 
@@ -2513,7 +2740,7 @@ def main() -> int:
               + build_term_thumbnails(args.hugo) + build_sidebar_branch_cache(args.hugo)
               + build_shell_overrides(args.hugo)
               + build_blog_index_forms(args.hugo) + build_blog_card_fixture(args.hugo)
-              + build_share_fixture(args.hugo))
+              + build_share_fixture(args.hugo) + build_ribbons_fixture(args.hugo))
     if errors:
         print("shell and page-end checks failed:")
         for error in errors:

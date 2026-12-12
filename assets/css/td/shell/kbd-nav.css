@@ -23,6 +23,7 @@ html[data-td-kbd-zen] #td-shell-sidebar,
 html[data-td-kbd-zen] .td-shell-toc,
 html[data-td-kbd-zen] .td-shell-float,
 html[data-td-kbd-zen] .td-shell-toc-float,
+html[data-td-kbd-zen] .td-ribbons,
 html[data-td-kbd-zen] [data-td-shell-footer] {
   display: none;
 }

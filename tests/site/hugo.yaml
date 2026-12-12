@@ -90,6 +90,7 @@ params:
       assistant_links: true
     image_zoom: true
     feedback: false
+    language_suggest: home
 
 languages:
   en:

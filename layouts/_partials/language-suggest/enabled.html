@@ -1,13 +1,16 @@
-{{- $enabled := true -}}
-{{- $settings := slice (dict "value" .Site.Params.ui.language_suggest "where" "site configuration") -}}
+{{- /* Whether this page emits localized peer suggestion templates and boot
+     script. Page front matter `language_suggest: true|false` overrides the site
+     default (`false | home | true`). */ -}}
+{{- $siteMode := partial "language-suggest/site-mode.html" . -}}
+{{- $enabled := or (eq $siteMode "true") (and (eq $siteMode "home") .IsHome) -}}
 {{- if isset .Params "language_suggest" -}}
-  {{- $settings = $settings | append (dict "value" .Params.language_suggest "where" .Path) -}}
-{{- end -}}
-{{- range $settings -}}
-  {{- if eq (printf "%T" .value) "bool" -}}
-    {{- $enabled = and $enabled .value -}}
-  {{- else if ne .value nil -}}
-    {{- warnidf (printf "validate:bool:params.ui.language_suggest:%v" .value) "params.ui.language_suggest must be true or false; got %v at %s -- using true" .value .where -}}
+  {{- $pageVal := .Params.language_suggest -}}
+  {{- if eq (printf "%T" $pageVal) "bool" -}}
+    {{- $enabled = $pageVal -}}
+  {{- else -}}
+    {{- warnidf (printf "validate:bool:language_suggest:%v" $pageVal)
+        "language_suggest must be true or false; got %q at %s -- using %v"
+        (printf "%v" $pageVal) .Path $enabled -}}
   {{- end -}}
 {{- end -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}

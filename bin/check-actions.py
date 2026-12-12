@@ -502,18 +502,28 @@ def validate_custom_url_policy(workspace: Path) -> None:
     site_arch = workspace / "site-archived"
     output_arch, log_arch = build_action_site(workspace, "archived", archived)
     banner_pages = [p for p in output_arch.rglob("index.html")
-                    if "td-page-notice--primary" in p.read_text(errors="ignore")]
+                    if "td-ribbon--version" in p.read_text(errors="ignore")]
     require(banner_pages, "the archived-version banner never rendered")
     for page in banner_pages:
         text = page.read_text(errors="ignore")
         require("onmouseover=alert(1)>" not in text,
                 f"the archived-version URL broke out of its attribute in {page}")
-    # The Print output's own notice shares the class; the archive banner is
-    # the one with the archive glyph, and it heads every HTML page.
+    # The archive ribbon carries the archive glyph and heads every HTML page.
     docs_home = (output_arch / "en/docs/index.html").read_text(errors="ignore")
-    require('<div class="td-page-notice td-page-notice--primary" role="note">' in docs_home
-            and '<i class="fa-solid fa-box-archive td-page-notice__icon" aria-hidden="true"></i>' in docs_home,
+    require('<aside class="td-ribbon td-ribbon--version td-ribbon--archived" aria-label="Version">' in docs_home
+            and '<p class="td-ribbon__body" role="note">' in docs_home
+            and '<i class="fa-solid fa-box-archive td-ribbon__icon" aria-hidden="true"></i>' in docs_home,
             "the archived-version banner lost its note role or decorative icon")
+
+    bad, diagnostics = build_action_site(workspace, "archived-string", archived.replace(
+        "archived_version: true", "archived_version: 'false'"))
+    require("params.archived_version must be true or false" in diagnostics
+            and "td-ribbon--version" not in (bad / "en/docs/index.html").read_text(),
+            "a quoted false must warn and omit the legacy archive notice")
+    suppressed, _ = build_action_site(workspace, "archived-suppressed", archived
+                                      + "\ncascade:\n  params:\n    version_banner: false\n")
+    require("td-ribbon--version" not in (suppressed / "en/docs/index.html").read_text(),
+            "a page or cascade opt-out must also suppress the legacy notice")
 
     # The banner's sentence names the archived version. Without one it warns
     # once and leaves the banner out instead of drawing an empty band.

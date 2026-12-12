@@ -1,0 +1,35 @@
+{{- /* Resolve `params.ui.version_banner` together with its page/cascade
+     override (`version_banner`).
+     Allowed values: false (default), "archived", "all", or true (shorthand for
+     "all"). Returns dict "mode" ("false" | "archived" | "all") and
+     "pageFalse" (true when front matter explicitly disabled the banner). */ -}}
+{{- $siteRaw := .Site.Params.ui.version_banner -}}
+{{- $mode := "false" -}}
+{{- if isset .Site.Params.ui "version_banner" -}}
+  {{- $t := printf "%T" $siteRaw -}}
+  {{- if eq $t "bool" -}}
+    {{- $mode = cond $siteRaw "all" "false" -}}
+  {{- else if and (eq $t "string") (in (slice "archived" "all") $siteRaw) -}}
+    {{- $mode = $siteRaw -}}
+  {{- else -}}
+    {{- warnidf (printf "validate:enum:params.ui.version_banner:%v" $siteRaw)
+        "invalid params.ui.version_banner %q at site configuration (allowed: false | archived | all | true) -- using false"
+        (printf "%v" $siteRaw) -}}
+  {{- end -}}
+{{- end -}}
+{{- $pageFalse := false -}}
+{{- if isset .Params "version_banner" -}}
+  {{- $pageRaw := .Params.version_banner -}}
+  {{- $pt := printf "%T" $pageRaw -}}
+  {{- if eq $pt "bool" -}}
+    {{- $mode = cond $pageRaw "all" "false" -}}
+    {{- $pageFalse = not $pageRaw -}}
+  {{- else if and (eq $pt "string") (in (slice "archived" "all") $pageRaw) -}}
+    {{- $mode = $pageRaw -}}
+  {{- else -}}
+    {{- warnidf (printf "validate:enum:version_banner:%v" $pageRaw)
+        "invalid version_banner %q at %s (allowed: false | archived | all | true) -- using %s"
+        (printf "%v" $pageRaw) .Path $mode -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "mode" $mode "pageFalse" $pageFalse) -}}

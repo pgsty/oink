@@ -573,8 +573,11 @@
     function jumpHeading(delta) {
       var targets = headingTargets();
       if (!targets.length) return scrollByStep(delta * SCROLL_STEP);
+      // The first Landing section starts the page, even when one or more
+      // ribbons push its box below the normal heading threshold.
+      var first = isHomePage() ? 0 : -1;
       var queued = scrollAnimating && outlineCursor !== null;
-      var current = queued ? outlineCursor : -1;
+      var current = queued ? outlineCursor : first;
       if (!queued) {
         for (var i = 0; i < targets.length; i += 1) {
           if (
@@ -592,7 +595,7 @@
           anchorOffset(targets[current]) - 40
       ) next = current;
       if (next < 0) {
-        outlineCursor = -1;
+        outlineCursor = first;
         glideTo(0);
         if (win.history && win.history.replaceState)
           win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search);
@@ -601,10 +604,8 @@
       if (next >= targets.length) return;
       var target = targets[next];
       outlineCursor = next;
-      glideTo(
-        (win.scrollY || 0) + target.getBoundingClientRect().top -
-        anchorOffset(target),
-      );
+      glideTo(next === first ? 0 :
+        (win.scrollY || 0) + target.getBoundingClientRect().top - anchorOffset(target));
       if (target.id && win.history && win.history.replaceState)
         win.history.replaceState(win.history.state, '', '#' + encodeURIComponent(target.id));
     }

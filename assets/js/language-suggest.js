@@ -1,4 +1,4 @@
-/* The parser runs this at the notice slot, before it reads the article. */
+/* The parser runs this in the top ribbon slot, before the navbar and article. */
 (function (win) {
   'use strict';
   const pref = win.OinkLanguagePreference;
@@ -54,7 +54,7 @@
   notice.querySelector('[data-td-language-close]').addEventListener('click', function (event) {
     pref.dismiss(selected.tag);
     notice.remove();
-    if (event.detail === 0) doc.getElementById('td-main-content')?.focus({ preventScroll: true });
+    if (event.detail === 0) win.OinkFocusRibbonMain(doc);
   });
   script.before(notice);
 

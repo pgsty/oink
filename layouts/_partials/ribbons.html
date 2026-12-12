@@ -1,0 +1,18 @@
+{{- /* Unified top utility ribbon slot (announcement, language suggestion,
+     version notice). Placed immediately above the site navbar so every top-of-
+     site notice shares one quiet full-width bar grammar without invading hero
+     artwork or stacking boxed callouts above article headings. */ -}}
+{{- $page := .page -}}
+{{- $hasSidebar := .hasSidebar | default false -}}
+{{- $sidebarMin := .sidebarMin | default 0 -}}
+{{- $sidebarMax := .sidebarMax | default 0 -}}
+{{- $announcement := strings.TrimSpace (partial "announcement.html" $page) -}}
+{{- $language := strings.TrimSpace (partial "language-suggest.html" $page) -}}
+{{- $version := strings.TrimSpace (partial "version-banner.html" $page) -}}
+{{- if or $announcement $language $version -}}
+<div class="td-ribbons{{ if $hasSidebar }} td-ribbons--sidebar{{ end }}"{{ if $hasSidebar }} style="--td-shell-sidebar-min: {{ $sidebarMin }}px; --td-shell-sidebar-max: {{ $sidebarMax }}px;"{{ end }}>
+  {{- with $announcement }}{{ . | safeHTML }}{{ end -}}
+  {{- with $language }}{{ . | safeHTML }}{{ end -}}
+  {{- with $version }}{{ . | safeHTML }}{{ end -}}
+</div>
+{{- end -}}

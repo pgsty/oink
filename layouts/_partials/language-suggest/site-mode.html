@@ -1,0 +1,18 @@
+{{- /* Resolve the site-level `params.ui.language_suggest` policy.
+     Allowed: false (default), "home", or true. Invalid values warn once and
+     fall back to "false". Returns "false", "home", or "true". */ -}}
+{{- $raw := .Site.Params.ui.language_suggest -}}
+{{- $mode := "false" -}}
+{{- if isset .Site.Params.ui "language_suggest" -}}
+  {{- $type := printf "%T" $raw -}}
+  {{- if eq $type "bool" -}}
+    {{- $mode = cond $raw "true" "false" -}}
+  {{- else if and (eq $type "string") (eq $raw "home") -}}
+    {{- $mode = "home" -}}
+  {{- else -}}
+    {{- warnidf (printf "validate:enum:params.ui.language_suggest:%v" $raw)
+        "params.ui.language_suggest must be false, home, or true; got %q at site configuration -- using false"
+        (printf "%v" $raw) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $mode -}}

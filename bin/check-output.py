@@ -849,6 +849,7 @@ params:
   description: Site fallback
   ui:
     blog_index_size: 1
+    language_suggest: true
 """)
         write("layouts/legacy-head.html", '{{ template "_internal/opengraph.html" . }}'
               '{{ template "_internal/twitter_cards.html" . }}{{ template "_internal/schema.html" . }}')
@@ -1113,8 +1114,12 @@ languages:
         public = site / "public"
         for lang in ("en", "fr", "de"):
             html = (public / f"{lang}/docs/all/index.html").read_text()
-            if 'data-td-language-suggest=' in html or 'js/chunks/language-core' in html:
-                errors.append(f"{lang}/docs/all: page setting overrode the site-wide language suggestion opt-out")
+            if 'data-td-language-suggest=' not in html or 'js/chunks/language-core' not in html:
+                errors.append(f"{lang}/docs/all: explicit page language_suggest: true did not override site false")
+            if lang in ("fr", "de"):
+                eu_html = (public / f"{lang}/docs/eu-only/index.html").read_text()
+                if 'data-td-language-suggest=' in eu_html or 'js/chunks/language-core' in eu_html:
+                    errors.append(f"{lang}/docs/eu-only: inherited site language_suggest: false leaked suggestion")
             alts = dict(alternate.findall(html))
             if alts.get("x-default") != "https://example.org/manual/en/docs/all/":
                 errors.append(f"{lang}/docs/all: x-default under defaultContentLanguageInSubdir was {alts.get('x-default')!r}")

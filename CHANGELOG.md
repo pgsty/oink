@@ -8,8 +8,41 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ## [Unreleased]
 
+### Added
+
+- **Unified top utility ribbons (`announcement`, `language_suggest`, `version_banner`).**
+  All nine `baseof*.html` layouts place full-width notices (`.td-ribbons` /
+  `.td-ribbon`, `assets/css/td/ribbons.css`) directly above the site navbar.
+  Every ribbon inherits the active preset's surface, hairline,
+  and accent tokens across all six presets (`paper`, `slate`, `github`, `ink`,
+  `news`, `terminal`) in light and dark modes, clears the fixed desktop sidebar,
+  keeps hero artwork unobstructed, hides in Zen mode and Duo View panes, and
+  stays out of dedicated Print, Markdown, LLMS and RSS outputs. Fixed rail
+  controls and open mobile menus follow the visible stack as it scrolls or shrinks.
+  On the homepage, **J** skips to the second section and **K** returns to the
+  top of the page, including any visible ribbons.
+- **Top announcement bar (`params.ui.announcement` / page `announcement`).**
+  Defaults to `false`. Accepts an inline Markdown string or a map
+  `{ id, text, dismissible, tone: neutral|accent|warning, icon }`, supports
+  per-language localization and page/cascade overrides. Text supports emphasis,
+  code (including examples such as `List<T>`) and Markdown links. Unsupported
+  markup warns and displays literally.
+  The synchronous script checks `td-announcement:<id>` before the notice text
+  is parsed. All 32 locales supply `ui_announcement_label` and `ui_announcement_close`.
+- **Explicit version-banner policy (`params.ui.version_banner` / page `version_banner`).**
+  Defaults to `false`. Accepts `false`, `archived` (only pages marked
+  `version_status: archived`), `all` (or `true`, archived and non-default
+  editions). Legacy standalone `params.archived_version: true` remains
+  supported unless a page sets `version_banner: false`.
+
 ### Changed
 
+- **Opt-in language and version notices.** To keep the v1.9.0 behavior, set
+  `language_suggest: true` and `version_banner: all` under `params.ui`. Both
+  now default to `false`. With `language_suggest: home`, the suggestion appears
+  only on the homepage and language choices on interior pages still record
+  the reader's preference. Front matter `language_suggest: true | false`
+  overrides the site setting.
 - **Compact, whole-card Landing `cards`.** `layouts/_partials/landing/sections/cards.html`
   and `assets/css/td/landing.css` now arrange each card in two compact bands: a
   header row pairing the optional icon/media badge with the title block

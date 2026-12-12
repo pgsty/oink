@@ -110,29 +110,45 @@ for (const [value, display] of [['2189', '2.2k'], ['32', '32+'], ['12.50', '$12.
   const menuLink = element();
   const menu = element();
   menu.querySelectorAll = () => [menuLink];
+  const drawerVars = new Map();
+  menu.style = { setProperty(k, v) { drawerVars.set(k, v); } };
+  let headerBottom = 94;
+  const header = { getBoundingClientRect() { return { bottom: headerBottom, height: 50 }; } };
   const docListeners = new Map();
+  const winListeners = new Map();
   const menuRoot = {
     querySelector(selector) {
       if (selector === '[data-td-landing-menu-toggle]') return toggle;
       if (selector === '[data-td-landing-menu]') return menu;
+      if (selector === '.td-site-header') return header;
       return null;
     },
   };
   const coordinatorCalls = [];
   let registeredClose = null;
   const win = {
+    addEventListener(name, cb) { winListeners.set(name, cb); },
+    removeEventListener(name, cb) { if (winListeners.get(name) === cb) winListeners.delete(name); },
     OinkSurfaceCoordinator: {
       register(name, close) { coordinatorCalls.push(['register', name]); registeredClose = close; },
       closeOthers(name) { coordinatorCalls.push(['closeOthers', name]); },
     },
   };
-  const menuDoc = { addEventListener(name, callback) { docListeners.set(name, callback); } };
+  const menuDoc = {
+    addEventListener(name, callback) { docListeners.set(name, callback); },
+    removeEventListener(name, callback) { if (docListeners.get(name) === callback) docListeners.delete(name); },
+  };
   assert.equal(landing.initMobileMenu(menuRoot, win, menuDoc), true);
   toggle.dispatch('click');
   assert.equal(menu.hidden, false);
+  assert.equal(drawerVars.get('--td-site-drawer-top'), '94px');
+  headerBottom = 50;
+  winListeners.get('scroll')();
+  assert.equal(drawerVars.get('--td-site-drawer-top'), '50px');
   assert.deepEqual(coordinatorCalls, [['register', 'mobile-menu'], ['closeOthers', 'mobile-menu']]);
   registeredClose(false);
   assert.equal(menu.hidden, true);
+  assert.equal(winListeners.has('scroll'), false);
   toggle.dispatch('click');
   docListeners.get('keydown')({ key: 'Escape' });
   assert.equal(toggle.focused, true);

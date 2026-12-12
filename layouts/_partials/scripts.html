@@ -109,7 +109,7 @@
     (resources.Get "js/sidebar-nav.js")
     -}}
   {{ $coreTarget := "js/core.js" -}}
-  {{ if partial "language-suggest/enabled.html" . -}}
+  {{ if partial "language-suggest/preference-enabled.html" . -}}
     {{ $core = $core | append (resources.Get "js/language-preference.js") -}}
     {{ $coreTarget = "js/chunks/language-core.js" -}}
   {{ end -}}

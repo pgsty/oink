@@ -1510,6 +1510,16 @@
   }
 
   /* Shell: an opaque app header, Primer NavList rows, neutral grounds. */
+  [data-td-preset='github'] .td-ribbon--archived,
+  [data-td-preset='github'] .td-ribbon--tone-warning {
+    --td-ribbon-icon: var(--td-preset-warning);
+  }
+  [data-td-preset='github'] .td-ribbon--tone-accent {
+    --td-ribbon-icon: var(--bs-link-color);
+  }
+  [data-td-preset='github'] .td-ribbon__close {
+    border-radius: 6px;
+  }
   [data-td-preset='github'] .td-site-header {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1681,6 +1691,7 @@
     text-shadow: 0 0 8px rgba(61, 255, 122, 0.28);
   }
   [data-td-preset='terminal'][data-bs-theme='dark'] .td-content a:not(.btn):is(:hover, :focus-visible),
+  [data-td-preset='terminal'][data-bs-theme='dark'] .td-ribbon a:is(:hover, :focus-visible),
   [data-td-preset='terminal'][data-bs-theme='dark'] .td-landing-card:has(:where(.td-landing-card__link:hover, .td-landing-card__link:focus-visible)) .td-landing-card__link {
     text-shadow: 0 0 6px rgba(61, 255, 122, 0.45);
   }
@@ -1714,6 +1725,19 @@
   }
   [data-td-preset='terminal'][data-bs-theme='dark'] .chroma :is(.o, .ow, .p) {
     color: #9aa69f;
+  }
+  /* Ribbons: inherit each preset's geometry, typography, and accent voice. */
+  :is([data-td-preset='ink'], [data-td-preset='news'], [data-td-preset='terminal']) .td-ribbon__close {
+    border-radius: var(--td-experiment-radius);
+  }
+  [data-td-preset='ink'] :is(.td-ribbon--archived, .td-ribbon--tone-warning, .td-ribbon--tone-accent) {
+    --td-ribbon-icon: var(--td-preset-accent);
+  }
+  [data-td-preset='news'] :is(.td-ribbon--archived, .td-ribbon--tone-warning, .td-ribbon--tone-accent) {
+    --td-ribbon-icon: var(--td-preset-accent);
+  }
+  [data-td-preset='terminal'] .td-ribbon:not(.td-ribbon--language) {
+    font-size: 0.78125rem;
   }
 }
 

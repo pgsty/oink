@@ -31,6 +31,7 @@
   {{ $hero := eq $featured "hero" -}}
   <body class="td-{{ .Kind }} td-blog td-shell-chrome{{ if and $navbar (not $hero) }} td-shell-chrome--navbar{{ end }}{{ if $hero }} td-shell-chrome--hero{{ end }}{{ with .Page.Params.body_class }} {{ . }}{{ end }}">
     {{ partial "skip-link.html" . }}
+    {{ partial "ribbons.html" (dict "page" . "hasSidebar" $hasSidebar "sidebarMin" $sidebarMin "sidebarMax" $sidebarMax) }}
     {{ if $navbar }}{{ partial "navbar.html" . }}{{ else }}{{ partial "shell/subnav.html" . }}{{ end }}
     <div class="container-fluid td-outer">
       {{ if $hero }}{{ partial "featured-image-article.html" (dict "page" . "mode" "hero") }}{{ end }}
@@ -39,8 +40,6 @@
         {{ if $hasSidebar }}{{ partial "shell/sidebar-drawer.html" . }}{{ end }}
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
-            {{ partial "language-suggest.html" . }}
-            {{ partial "version-banner.html" . }}
             {{- /* On the blog root and its first-level sections the split
                  button leads with RSS instead of copy: those are the pages a
                  reader subscribes to. */ -}}

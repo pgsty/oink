@@ -1,0 +1,38 @@
+{{- /* Author copy is one inline paragraph. Keep shortcodes, raw HTML and
+       block or media hooks out of the page renderer, even in unsafe sites. */ -}}
+{{- $text := .text -}}
+{{- $page := .page -}}
+{{- $block := findRE `^(?:#{1,6}(?:\s|$)|>|[-+*]\s|[0-9]+[.)]\s|~~~|\x60{3}|(?:[-*_]\s*){3,}$|\[[^]]+\]:)` $text -}}
+{{- /* Only matched backtick runs protect literal examples such as List<T>.
+       Leave ambiguous escapes and unmatched runs subject to the full check.
+       Newlines and Hugo shortcode delimiters are forbidden everywhere. */ -}}
+{{- $prose := $text -}}
+{{- if and (findRE `\x60` $text) (not (findRE `\\\x60` $text)) -}}
+  {{- $delimiter := "" -}}
+  {{- $outside := "" -}}
+  {{- range findRE `\x60+|[^\x60]+` $text -}}
+    {{- if $delimiter -}}
+      {{- if eq . $delimiter }}{{ $delimiter = "" }}{{ end -}}
+    {{- else if hasPrefix . "\x60" -}}
+      {{- $delimiter = . -}}
+      {{- $outside = print $outside " " -}}
+    {{- else -}}
+      {{- $outside = print $outside . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $delimiter }}{{ $prose = $outside }}{{ end -}}
+{{- end -}}
+{{- $hook := or (findRE `[\r\n]|\{\{[<%]` $text) (findRE `<[a-zA-Z/!?]|!\[|\[\^|\\(?:\(|\[)|\$\$` $prose) -}}
+{{- if not (or $block $hook) -}}
+  {{- $render := try ($page.RenderString (dict "display" "inline") $text) -}}
+  {{- if and (not $render.Err) $render.Value -}}
+    {{- /* Accept only the inline elements and attributes emitted by the
+           Markdown link hook. Unexpected renderer extensions fall back too. */ -}}
+    {{- $rest := replaceRE `</?(?:strong|em|code)>|</a>|<a href="[^"<>]*"(?: data-td-link="[^"<>]*")?(?: title="[^"<>]*")?>` "" $render.Value -}}
+    {{- if not (strings.Contains $rest "<") }}{{ return $render.Value }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $key := cond (isset $page.Params "announcement") "announcement" "params.ui.announcement" -}}
+{{- $where := cond (isset $page.Params "announcement") $page.Path "site configuration" -}}
+{{- warnidf (printf "validate:announcement:inline:%s:%s" $key (sha256 $text)) "%s only supports inline emphasis, code and links at %s -- displaying literal text: %q" $key $where $text -}}
+{{- return (htmlEscape $text | safeHTML) -}}

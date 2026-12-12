@@ -19,6 +19,7 @@
   {{ $pageWidth := partial "shell/page-width.html" . -}}
   <body class="td-{{ .Kind }} td-swagger td-shell-chrome{{ if $navbar }} td-shell-chrome--navbar{{ end }}{{ with .Page.Params.body_class }} {{ . }}{{ end }}">
     {{ partial "skip-link.html" . }}
+    {{ partial "ribbons.html" (dict "page" . "hasSidebar" $hasSidebar "sidebarMin" $sidebarMin "sidebarMax" $sidebarMax) }}
     {{ if $navbar }}{{ partial "navbar.html" . }}{{ else }}{{ partial "shell/subnav.html" . }}{{ end }}
     <div class="container-fluid td-outer">
       <div class="td-main td-shell-layout td-shell-layout--w-{{ $pageWidth }}{{ if eq (partial "shell/toc-style.html" .) "flow" }} td-shell-layout--toc-flow{{ end }}{{ if not $hasToc }} td-shell-layout--no-toc{{ end }}{{ if not $hasSidebar }} td-shell-layout--no-sidebar{{ end }}{{ if $navWrap }} td-shell-layout--nav-wrap{{ end }}"
@@ -26,8 +27,6 @@
         {{ if $hasSidebar }}{{ partial "shell/sidebar-drawer.html" . }}{{ end }}
         <main id="td-main-content" class="td-shell-main" tabindex="-1">
           <article class="td-shell-article">
-            {{ partial "language-suggest.html" . }}
-            {{ partial "version-banner.html" . }}
             {{ $actionsHTML := partial "actions/title-menu.html" . -}}
             {{ partial "shell/article-topline.html" (dict "page" . "crumbs" $crumbs "actions" $actionsHTML) }}
             {{ block "main" . }}{{ end }}

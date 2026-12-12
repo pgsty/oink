@@ -133,7 +133,7 @@ def check_sources(lists: dict[str, list[str]]) -> None:
     expected_bundles = {"main", *PAGE_BUNDLES, *SHELL_BUNDLES}
     assert set(lists) == expected_bundles, f"unexpected stylesheets in layers.html: {sorted(lists)}"
     main = lists["main"]
-    assert len(main) == 119, f"expected 119 core layers, got {len(main)}"
+    assert len(main) == 120, f"expected 120 core layers, got {len(main)}"
     bootstrap = {p.relative_to(TD).with_suffix("").as_posix() for p in (TD / "bootstrap").rglob("*.css")}
     assert len(bootstrap) == 52 and bootstrap <= set(main), f"missing Bootstrap layers in main: {bootstrap - set(main)}"
     for name, expected in PAGE_BUNDLES.items():

@@ -1630,6 +1630,14 @@ function press(harness, values) {
   assert.equal(landing.win.hashes.at(-1), '#release', 'homepage section jump updates the hash');
   press(landing, { key: 'k' });
   assert.equal(landing.win.scrolledTo.at(-1), 0, 'homepage k jumps to the previous top-level section');
+  // A visible ribbon pushes the first section past the normal anchor offset.
+  landingRoot.children[0].getBoundingClientRect = () => ({ top: 118 - landing.win.scrollY });
+  press(landing, { key: 'j' });
+  assert.equal(landing.win.hashes.at(-1), '#release', 'j skips the first section even with stacked ribbons');
+  assert.equal(landing.win.scrollY, 576, 'a ribbon does not change subsequent anchor offsets');
+  press(landing, { key: 'k' });
+  assert.equal(landing.win.hashes.at(-1), '#hero');
+  assert.equal(landing.win.scrollY, 0, 'k restores the complete top of the landing page');
   const scrollsBeforeN = landing.win.scrolledTo.length;
   press(landing, { key: 'n' });
   assert.equal(landing.win.scrolledTo.length, scrollsBeforeN, 'n creates a page now; it is no homepage section alias');

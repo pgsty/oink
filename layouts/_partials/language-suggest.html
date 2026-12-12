@@ -6,7 +6,7 @@
     {{- range . -}}
       <template data-td-language-suggest="{{ .code }}">{{ .translation.Render "_td-language-suggestion" }}</template>
     {{- end -}}
-    {{- $boot := slice (resources.Get "js/language-preference.js") (resources.Get "js/language-suggest.js")
+    {{- $boot := slice (resources.Get "js/language-preference.js") (resources.Get "js/ribbon-focus.js") (resources.Get "js/language-suggest.js")
         | resources.Concat "js/chunks/language-suggest-boot.js" | minify -}}
     <script>{{ $boot.Content | safeJS }}</script>
   {{- end -}}

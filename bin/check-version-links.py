@@ -870,7 +870,7 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
         folder = (root + "/zh").strip("/")
         source = read(f"{folder}/docs/links/index.html")
         markdown = read(f"{folder}/docs/links/index.md")
-        expect(('fa-box-archive td-page-notice__icon' in source) == (version != VERSIONS[0]),
+        expect(('fa-box-archive td-ribbon__icon' in source) == (version != VERSIONS[0]),
                f"{folder}: archive cascade must respect its path and version")
         for locale in (root, root + "/zh"):
             docs = public / locale.lstrip("/") / "docs"
@@ -1054,8 +1054,8 @@ def check_fixture(public: Path, base: str, redirect: bool = True) -> None:
             expect(("Latest install" if not root else "Shared install") in titles, f"{site}: wrong installation page")
             expect(("Latest vault" in titles) == (not root), f"{site}: search leaked vault")
             expect(all(doc["ref"].startswith(deployment + site + "/") for doc in index), f"{site}: search ref")
-            expect("td-page-notice--primary" in page if root else "td-page-notice--primary" not in page, f"{site}: version notice")
-            expect(('fa-box-archive td-page-notice__icon' in page) == (version == "v3.2"), f"{site}: archive status")
+            expect("td-ribbon--version" in page if root else "td-ribbon--version" not in page, f"{site}: version notice")
+            expect(('fa-box-archive td-ribbon__icon' in page) == (version == "v3.2"), f"{site}: archive status")
             if lang == "en" and root:
                 label = f"latest version ({VERSIONS[0]})" if version == "v3.2" else VERSIONS[0]
                 phrase = "see the " if version == "v3.2" else "The latest version is "
@@ -1831,6 +1831,8 @@ params:
   offline_search: true
   version_menu_pagelinks: true
   versions: [{version: old, url: 'https://archive.example.org/old/'}, {version: legacy, url: /manual/zh/classic/}]
+  ui:
+    version_banner: all
 module:
   mounts:
     - {source: latest, target: content, sites: {matrix: {versions: [v2], roles: [reader, editor]}}}
@@ -1947,7 +1949,7 @@ module:
             if "borrowed" in text.lower() or "reader" not in text.lower():
                 raise ValueError(f"{role}v1/en: {title} should list the local reader and exclude the borrowed guide")
         latest_doc = (public / role / "v2/en/docs/borrowed/index.html").read_text()
-        banner = re.search(r'<div class="td-page-notice td-page-notice--primary"[^>]*>(.*?)</div>', latest_doc, re.S)
+        banner = re.search(r'<aside class="td-ribbon td-ribbon--version[^"]*"[^>]*>(.*?)</aside>', latest_doc, re.S)
         if not banner or "This page is an archived copy from version v2" not in banner[1] or "<a " in banner[1]:
             raise ValueError(f"{role}v2/en: an archived page in the default edition must not link to itself")
         external = f'https://archive.example.org/old/{role}en/docs/reader/'
@@ -1955,7 +1957,7 @@ module:
             raise ValueError(f"{role}v1/en: external archive menu should open {external}")
         for name, icon in (("archived", "fa-box-archive"), ("ordinary", "fa-code-branch")):
             page = (public / role / f"v1/zh/docs/{name}/index.html").read_text()
-            banner = re.search(r'<div class="td-page-notice td-page-notice--primary"[^>]*>(.*?)</div>', page, re.S)
+            banner = re.search(r'<aside class="td-ribbon td-ribbon--version[^"]*"[^>]*>(.*?)</aside>', page, re.S)
             if not banner or icon not in banner[1] or "v1" not in banner[1] or "<a " in banner[1]:
                 raise ValueError(f"{role}v1/zh/{name}: expected the localized notice without a latest HTML link")
             if ("归档快照" if name == "archived" else "v2") not in banner[1]:
@@ -2116,7 +2118,7 @@ def check_asymmetric_spaces(temp: Path, hugo: str) -> None:
             raise ValueError(f"{variant}: spec page missing noindex, nofollow")
         if 'data-td-history-scope="/manual/spec/"' not in spec_html:
             raise ValueError(f"{variant}: unlisted spec role did not isolate data-td-history-scope")
-        if "td-language-selector" in spec_html or "td-nav-version-menu" in spec_html or "td-page-notice" in spec_html:
+        if "td-language-selector" in spec_html or "td-nav-version-menu" in spec_html or "td-ribbon--version" in spec_html or "td-page-notice" in spec_html:
             raise ValueError(f"{variant}: single-language single-version spec rendered language/version UI")
         if "td-shell-icon--compass-drafting" not in spec_html or 'href="/manual/zh/"' not in spec_html:
             raise ValueError(f"{variant}: spec page missing role compass back to public/enterprise")

@@ -1,0 +1,16 @@
+{{- $cfg := partial "announcement/config.html" . -}}
+{{- if $cfg.enabled -}}
+<aside class="td-ribbon td-ribbon--announcement td-ribbon--tone-{{ $cfg.tone }}" aria-label="{{ T "ui_announcement_label" | plainify }}"{{ if $cfg.dismissible }} data-td-announcement="{{ $cfg.id }}"{{ end }}>
+  {{- if $cfg.dismissible -}}
+    {{- $boot := slice (resources.Get "js/ribbon-focus.js") (resources.Get "js/announcement.js") | resources.Concat "js/chunks/announcement-boot.js" | minify -}}
+    <script>{{ $boot.Content | safeJS }}</script>
+  {{- end -}}
+  <div class="td-ribbon__inner">
+    {{- with $cfg.icon }}<i class="{{ . }} td-ribbon__icon" aria-hidden="true"></i>{{ end -}}
+    <div class="td-ribbon__body">{{ partial "announcement/text.html" (dict "page" . "text" $cfg.text) }}</div>
+    {{- if $cfg.dismissible -}}
+    <button type="button" class="td-ribbon__close" data-td-announcement-close aria-label="{{ T "ui_announcement_close" | plainify }}"><span aria-hidden="true">×</span></button>
+    {{- end -}}
+  </div>
+</aside>
+{{- end -}}

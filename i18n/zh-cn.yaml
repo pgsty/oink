@@ -85,6 +85,8 @@ language_suggest_label: "语言建议"
 language_suggest_message: "此页面也有{{ .Language }}版本。"
 language_suggest_action: "阅读{{ .Language }}版"
 language_suggest_close: "关闭语言建议"
+ui_announcement_label: "公告"
+ui_announcement_close: "关闭公告"
 ui_language_switch: 切换语言
 ui_skip_to_content: 跳转到主要内容
 ui_page_actions: 操作

@@ -1,0 +1,92 @@
+{{- /* Resolve `params.ui.announcement` together with page/cascade override
+     `announcement`. Accepts:
+       - false / "": disabled
+       - string: inline Markdown announcement
+       - map: { text (required), id (optional), dismissible (bool, false),
+                tone (neutral | accent | warning, neutral),
+                icon (Font Awesome class pair, "") }
+     Diagnostics identify the site key or effective page, including inherited overrides. */ -}}
+{{- $page := . -}}
+{{- $isPage := isset $page.Params "announcement" -}}
+{{- $raw := partial "ui-param.html" (dict "page" $page "key" "announcement" "default" false) -}}
+{{- $keyName := cond $isPage "announcement" "params.ui.announcement" -}}
+{{- $where := cond $isPage (printf " at %s" $page.Path) " at site configuration" -}}
+{{- $disabled := dict "enabled" false "text" "" "id" "" "dismissible" false "tone" "neutral" "icon" "" -}}
+{{- if eq $raw nil -}}
+  {{- warnidf (printf "validate:announcement:null:%s" $keyName) "%s must be false, a string, or a map; got null%s -- omitting announcement" $keyName $where -}}
+  {{- return $disabled -}}
+{{- else if eq $raw false -}}
+  {{- return $disabled -}}
+{{- end -}}
+{{- $t := printf "%T" $raw -}}
+{{- if eq $t "bool" -}}
+  {{- warnidf (printf "validate:announcement:bool:%s" $keyName) "%s cannot be true without text%s -- omitting announcement" $keyName $where -}}
+  {{- return $disabled -}}
+{{- else if eq $t "string" -}}
+  {{- $text := strings.TrimSpace $raw -}}
+  {{- if eq $text "" }}{{ return $disabled }}{{ end -}}
+  {{- $id := substr (sha256 $text) 0 12 -}}
+  {{- return (dict "enabled" true "text" $text "id" $id "dismissible" false "tone" "neutral" "icon" "") -}}
+{{- else if reflect.IsMap $raw -}}
+  {{- $allowedKeys := slice "id" "text" "dismissible" "tone" "icon" -}}
+  {{- range $k, $_ := $raw -}}
+    {{- if not (in $allowedKeys $k) -}}
+      {{- warnidf (printf "validate:announcement:key:%s:%s" $keyName $k) "%s has unknown key %q%s; ignoring it" $keyName $k $where -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $rawText := index $raw "text" -}}
+  {{- if ne (printf "%T" $rawText) "string" -}}
+    {{- warnidf (printf "validate:announcement:text:%s:%v" $keyName $rawText) "%s.text must be a non-empty string%s -- omitting announcement" $keyName $where -}}
+    {{- return $disabled -}}
+  {{- end -}}
+  {{- $text := strings.TrimSpace $rawText -}}
+  {{- if eq $text "" -}}
+    {{- warnidf (printf "validate:announcement:text-empty:%s" $keyName) "%s.text must not be empty%s -- omitting announcement" $keyName $where -}}
+    {{- return $disabled -}}
+  {{- end -}}
+  {{- $id := substr (sha256 $text) 0 12 -}}
+  {{- if isset $raw "id" -}}
+    {{- $rawId := index $raw "id" -}}
+    {{- if and (eq (printf "%T" $rawId) "string") (ne (strings.TrimSpace $rawId) "") -}}
+      {{- $id = strings.TrimSpace $rawId -}}
+    {{- else -}}
+      {{- warnidf (printf "validate:announcement:id:%s:%v" $keyName $rawId) "%s.id must be a non-empty string%s -- using content hash" $keyName $where -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $dismissible := false -}}
+  {{- if isset $raw "dismissible" -}}
+    {{- $rawDismiss := index $raw "dismissible" -}}
+    {{- if eq (printf "%T" $rawDismiss) "bool" -}}
+      {{- $dismissible = $rawDismiss -}}
+    {{- else -}}
+      {{- warnidf (printf "validate:announcement:dismissible:%s:%v" $keyName $rawDismiss) "%s.dismissible must be true or false; got %q%s -- using false" $keyName (printf "%v" $rawDismiss) $where -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $tone := "neutral" -}}
+  {{- if isset $raw "tone" -}}
+    {{- $rawTone := index $raw "tone" -}}
+    {{- if and (eq (printf "%T" $rawTone) "string") (in (slice "neutral" "accent" "warning") $rawTone) -}}
+      {{- $tone = $rawTone -}}
+    {{- else -}}
+      {{- warnidf (printf "validate:enum:%s.tone:%v" $keyName $rawTone) "invalid %s.tone %q%s (allowed: neutral | accent | warning) -- using neutral" $keyName (printf "%v" $rawTone) $where -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $icon := "" -}}
+  {{- if isset $raw "icon" -}}
+    {{- $rawIcon := index $raw "icon" -}}
+    {{- if ne (printf "%T" $rawIcon) "string" -}}
+      {{- warnidf (printf "validate:announcement:icon:%s:%v" $keyName $rawIcon) "%s.icon must be one Font Awesome class pair%s; dropping icon" $keyName $where -}}
+    {{- else -}}
+      {{- $trimmedIcon := strings.TrimSpace $rawIcon -}}
+      {{- if and (ne $trimmedIcon "") (not (findRE `^fa-(solid|regular|brands) fa-[a-z0-9-]+$` $trimmedIcon)) -}}
+        {{- warnidf (printf "validate:announcement:icon-bad:%s:%s" $keyName $trimmedIcon) "%s.icon must be one Font Awesome class pair such as \"fa-solid fa-bullhorn\"; got %q%s; dropping icon" $keyName $trimmedIcon $where -}}
+      {{- else -}}
+        {{- $icon = $trimmedIcon -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- return (dict "enabled" true "text" $text "id" $id "dismissible" $dismissible "tone" $tone "icon" $icon) -}}
+{{- else -}}
+  {{- warnidf (printf "validate:announcement:type:%s:%v" $keyName $raw) "%s must be false, a string, or a map; got %T%s -- omitting announcement" $keyName $raw $where -}}
+  {{- return $disabled -}}
+{{- end -}}

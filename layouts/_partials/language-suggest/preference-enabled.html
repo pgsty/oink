@@ -1,0 +1,6 @@
+{{- /* Whether this page loads `language-preference.js` so clicking any language
+     selector records the reader's explicit choice for the site's suggestions. */ -}}
+{{- $siteMode := partial "language-suggest/site-mode.html" . -}}
+{{- $pageEnabled := partial "language-suggest/enabled.html" . -}}
+{{- $peers := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{- return (or $pageEnabled (and (ne $siteMode "false") (gt (len $peers) 1))) -}}

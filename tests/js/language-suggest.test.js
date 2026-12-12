@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const scripts = ['language-preference', 'language-suggest'].map(name =>
+const scripts = ['language-preference', 'ribbon-focus', 'language-suggest'].map(name =>
   fs.readFileSync(path.join(__dirname, '../../assets/js', name + '.js'), 'utf8'));
 const key = 'td-language-suggest';
 

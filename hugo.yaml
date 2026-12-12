@@ -174,8 +174,24 @@ params:
     # `translation_notice: false` opts out a page written natively in this
     # language.
     translation_notice: false
-    # Offer real page translations in the reader’s preferred language.
-    language_suggest: true
+    # Offer real page translations in the reader’s preferred language inside the
+    # top ribbon: false (off by default) | home (home page only) | true (every
+    # translated HTML page). Page front matter `language_suggest: true|false`
+    # overrides the site default.
+    language_suggest: false
+    # Top version notice ribbon for native multi-version manuals: false (off by
+    # default) | archived (pages marked `version_status: archived`) | all (every
+    # non-default native version and archived page; `true` is a shorthand for
+    # `all`). Page front matter or `cascade` `version_banner` overrides it.
+    # Standalone builds with legacy `params.archived_version: true` still render
+    # the archived notice unless a page sets `version_banner: false`.
+    version_banner: false
+    # Top announcement ribbon. Use false (off), a string, or a map with text,
+    # id, dismissible, tone and icon. One line can contain emphasis, code and
+    # Markdown links. Unsupported markup displays literally. Localizable under
+    # `languages.<lang>.params.ui.announcement` and overridable per page or
+    # `cascade` with `announcement`.
+    announcement: false
     # Reading time in the article header. Front matter `reading_time: false`
     # hides it for one page.
     reading_time: false

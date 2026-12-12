@@ -4,6 +4,106 @@
   "title": "OINK site configuration (hugo.yaml)",
   "type": "object",
   "additionalProperties": true,
+  "definitions": {
+    "versionBanner": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "enum": [
+            "archived",
+            "all"
+          ]
+        }
+      ]
+    },
+    "announcement": {
+      "anyOf": [
+        {
+          "const": false
+        },
+        {
+          "type": "string"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/announcementFields"
+            },
+            {
+              "required": [
+                "text"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "announcementFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Dismissal persistence key; defaults to a hash of text."
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "One line of text with optional emphasis, code and links."
+        },
+        "dismissible": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow readers to dismiss this announcement in localStorage."
+        },
+        "tone": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "accent",
+            "warning"
+          ],
+          "default": "neutral",
+          "description": "Visual accent tone drawn from the active preset."
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^\\s*(?:fa-(?:solid|regular|brands) fa-[a-z0-9-]+)?\\s*$",
+          "description": "Optional Font Awesome class pair (for example, fa-solid fa-bullhorn)."
+        }
+      }
+    },
+    "ribbonPageParams": {
+      "type": "object",
+      "properties": {
+        "announcement": {
+          "$ref": "#/definitions/announcement"
+        },
+        "version_banner": {
+          "$ref": "#/definitions/versionBanner"
+        },
+        "language_suggest": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ribbonCascadeEntry": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ribbonPageParams"
+        }
+      ],
+      "properties": {
+        "params": {
+          "$ref": "#/definitions/ribbonPageParams"
+        }
+      }
+    }
+  },
   "properties": {
     "params": {
       "type": "object",
@@ -505,9 +605,26 @@
               ]
             },
             "language_suggest": {
-              "description": "Offer real page translations in the reader’s preferred language.",
-              "type": "boolean",
-              "default": true
+              "description": "Offer real page translations in the reader’s preferred language inside the top ribbon: false (off by default) | home (home page only) | true (every translated HTML page). Page front matter `language_suggest: true|false` overrides the site default.",
+              "default": false,
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "const": "home"
+                }
+              ]
+            },
+            "version_banner": {
+              "description": "Top version notice ribbon for native multi-version manuals: false (off by default) | archived (pages marked `version_status: archived`) | all (every non-default native version and archived page; `true` is a shorthand for `all`). Page front matter or `cascade` `version_banner` overrides it. Standalone builds with legacy `params.archived_version: true` still render the archived notice unless a page sets `version_banner: false`.",
+              "default": false,
+              "$ref": "#/definitions/versionBanner"
+            },
+            "announcement": {
+              "description": "Top announcement ribbon. Use false (off), a string, or a map with text, id, dismissible, tone and icon. One line can contain emphasis, code and Markdown links. Unsupported markup displays literally. Localizable under `languages.<lang>.params.ui.announcement` and overridable per page or `cascade` with `announcement`.",
+              "default": false,
+              "$ref": "#/definitions/announcement"
             },
             "reading_time": {
               "description": "Reading time in the article header. Front matter `reading_time: false` hides it for one page.",
@@ -928,7 +1045,8 @@
           }
         },
         "archived_version": {
-          "description": "Read by the theme's templates; no declared default."
+          "description": "Read by the theme's templates; no declared default.",
+          "type": "boolean"
         },
         "author": {
           "description": "Read by the theme's templates; no declared default."
@@ -1066,6 +1184,121 @@
         }
       },
       "description": "OINK theme parameters."
+    },
+    "cascade": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/ribbonCascadeEntry"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ribbonCascadeEntry"
+          }
+        }
+      ]
+    },
+    "languages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "type": "object",
+            "properties": {
+              "ui": {
+                "type": "object",
+                "properties": {
+                  "language_suggest": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "const": "home"
+                      }
+                    ]
+                  },
+                  "version_banner": {
+                    "$ref": "#/definitions/versionBanner"
+                  },
+                  "announcement": {
+                    "anyOf": [
+                      {
+                        "const": false
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/announcementFields"
+                      }
+                    ]
+                  }
+                }
+              },
+              "archived_version": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "required": [
+      "params"
+    ],
+    "properties": {
+      "params": {
+        "required": [
+          "ui"
+        ],
+        "properties": {
+          "ui": {
+            "required": [
+              "announcement"
+            ],
+            "properties": {
+              "announcement": {
+                "type": "object",
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "languages": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "ui": {
+                  "type": "object",
+                  "properties": {
+                    "announcement": {
+                      "$ref": "#/definitions/announcement"
+                    }
+                  }
+                },
+                "archived_version": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -511,6 +511,17 @@ def check_link_boundaries(hugo: str) -> list[str]:
         - {title: HeaderOnly, meta: Compact, icon: fa-solid fa-bolt, url: /cards/}
         - {title: '[Inline](/inline/)', url: /fallback/}
         - {title: UnsafeCard, url: 'javascript:alert(1)'}
+  - type: cards
+    data:
+      items:
+        - {title: '  ', desc: '**安装文档**', url: /install/}
+        - {text: 发行说明, url: /release/}
+        - {url: /download/}
+  - type: metrics
+    data:
+      items:
+        - {label: 连接方法, value: 3, link_label: '  ', url: /guide/}
+        - {label: 统计, value: 5, link_label: 查看数据, url: /stats/}
 """
     with tempfile.TemporaryDirectory(prefix="oink-landing-links-") as temp:
         site = Path(temp)
@@ -533,6 +544,11 @@ def check_link_boundaries(hugo: str) -> list[str]:
             for target in ("#install", "/sub/zh/docs/", "?view=all", "/sub/zh/start/", "/sub/zh/data/", "/sub/zh/cards/"):
                 require(f'href="{target}"' in html, f"landing HTML changed link {target}", errors)
                 require(f"]({target})" in markdown, f"landing Markdown changed link {target}", errors)
+            for label in ("安装文档", "发行说明", "/sub/zh/download/", "连接方法"):
+                require(f'<span class="visually-hidden">{label}</span>' in html,
+                        f"landing link lost the accessible name {label}", errors)
+            require(">查看数据" in html, "metric lost its explicit action label", errors)
+            require(not re.search(r"<h3>\s*</h3>", html), "blank title produced an empty heading", errors)
             cards_html = html.partition('class="td-landing-card-grid"')[2].partition("</section>")[0]
             require("IgnoredButton" not in cards_html and "td-landing-card-link" not in cards_html,
                     "landing cards emitted a bottom button row despite whole-card links", errors)

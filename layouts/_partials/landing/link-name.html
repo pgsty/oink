@@ -1,0 +1,9 @@
+{{- /* Text alternative for a stretched link or an icon-only action. */ -}}
+{{- $item := .item -}}
+{{- range slice $item.title $item.name $item.label $item.question $item.desc $item.text -}}
+  {{- if not . }}{{ continue }}{{ end -}}
+  {{- with printf "%v" . | markdownify | plainify | htmlUnescape | strings.TrimSpace -}}
+    {{- return . -}}
+  {{- end -}}
+{{- end -}}
+{{- return .href -}}

@@ -52,6 +52,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
   independently clickable, and omit the redundant bottom action link
   (`link_label` / arrow row); unlinked cards stay static without hover lift.
 
+### Fixed
+
+- **Markmap keyboard notes.** Pressing Enter or Space while the page scrolls
+  to a focused note button now keeps the note open. Escape returns focus to
+  the button.
+
 ## [1.9.0] — 2026-12-05
 
 Sites can publish multiple editions and audience spaces in one Hugo build.

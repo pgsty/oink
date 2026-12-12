@@ -238,8 +238,12 @@
         noteTrigger = trigger;
         noteNodeId = id;
         try {
-          // Keyboard focus can start the page's smooth scroll. Finish that
-          // movement before opening: the vendor closes notes on page scroll.
+          // Focusing a trigger can start a smooth scroll. Once it is visible,
+          // scrollIntoView may do nothing while the animation continues and
+          // the next scroll event closes the newly opened note.
+          if (event.type === 'keydown') {
+            window.scrollTo({ left: window.scrollX, top: window.scrollY, behavior: 'instant' });
+          }
           trigger.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
           await new Promise(resolve => requestAnimationFrame(resolve));
           await map.openNotes(id);

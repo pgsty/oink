@@ -30,7 +30,7 @@
     "translation" .translation
     "code" $tag
     "direction" ($site.Language.Direction | default "ltr")
-    "label" ($site.Language.Label | default $site.Language.Lang)
+    "label" ($site.Language.Label | strings.TrimSpace | default $site.Language.Lang)
     "locale" (replace $tag "-" "_")
     "permalink" $page.Permalink
     "url" (cond $shared $page.RelPermalink $page.Permalink)

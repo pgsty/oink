@@ -83,7 +83,7 @@ ui_role: "Space"
 ui_version: Version
 ui_language_select: Choose language
 language_suggest_label: "Language suggestion"
-language_suggest_message: "This page is also available in {{ .Language }}."
+language_suggest_message: "Also available in {{ .Language }}."
 language_suggest_action: "Read in {{ .Language }}"
 language_suggest_close: "Close language suggestion"
 ui_announcement_label: "Announcement"

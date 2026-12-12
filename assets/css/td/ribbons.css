@@ -133,10 +133,6 @@
   font-family: ui-monospace, monospace;
 }
 
-.td-ribbon--language .td-ribbon__body > a {
-  margin-inline-start: 0.25rem;
-}
-
 .td-ribbon--archived,
 .td-ribbon--tone-warning {
   --td-ribbon-bg: color-mix(in srgb, var(--td-brand-copper) var(--td-callout-tint, 6%), var(--bs-secondary-bg));

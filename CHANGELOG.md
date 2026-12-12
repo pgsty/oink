@@ -37,6 +37,12 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Changed
 
+- **Inline language suggestions.** The language name links directly to the
+  translation within a single sentence in the reader's preferred language.
+  Put `{{ .Language }}` once in each custom `language_suggest_message` and
+  `language_suggest_action`. The first places the link and the second names
+  it for screen readers. A missing or repeated placeholder warns and falls
+  back to the language name for that string.
 - **Opt-in language and version notices.** To keep the v1.9.0 behavior, set
   `language_suggest: true` and `version_banner: all` under `params.ui`. Both
   now default to `false`. With `language_suggest: home`, the suggestion appears

@@ -1181,7 +1181,10 @@ def build_example(hugo: str) -> list[str]:
                     "docs root did not hide its breadcrumb while retaining actions", errors)
 
         boots = []
-        for prefix, tag, label, url in (("", "zh-CN", "语言建议", "/zh/"), ("zh/", "en-US", "Language suggestion", "/")):
+        for prefix, tag, label, url, name, action, message in (
+            ("", "zh-CN", "语言建议", "/zh/", "简体中文", "阅读简体中文版", "本页也有简体中文版。"),
+            ("zh/", "en-US", "Language suggestion", "/", "English", "Read in English", "Also available in English."),
+        ):
             html = (public / prefix / "index.html").read_text()
             template = re.search(r'<template data-td-language-suggest="([^"]+)">(.+?)</template><script>(.+?)</script>', html, re.S)
             require(bool(template and template[1] == tag and f'aria-label="{label}"' in template[2]
@@ -1192,6 +1195,13 @@ def build_example(hugo: str) -> list[str]:
                     and template.start() < html.index('<header class="td-site-header'),
                     f"{prefix}home did not render the language suggestion ribbon above the navbar", errors)
             if template:
+                body = re.search(r'<div class="td-ribbon__body" data-nosnippet>(.*?)</div>', template[2], re.S)
+                links = re.findall(r'<a\b([^>]*)>(.*?)</a>', body[1], re.S) if body else []
+                require(len(links) == 1 and links[0][1] == name
+                        and f'hreflang="{tag}"' in links[0][0] and 'data-td-language-action' in links[0][0]
+                        and f'aria-label="{action}"' in links[0][0]
+                        and re.sub(r'<[^>]+>', '', body[1]) == message,
+                        f"{prefix}home must link the native name once with the localized reading action", errors)
                 boots.append(template[3])
         require(len(boots) == 2 and boots[0] == boots[1], "localized pages need identical CSP script bytes", errors)
         if docs.is_file():
@@ -2579,6 +2589,8 @@ module:
         for rel, fm in (
             ("content/_index.md", "title: Home"),
             ("content/_index.zh.md", "title: 首页"),
+            ("content/_index.de.md", "title: Startseite"),
+            ("content/_index.fr.md", "title: Accueil"),
             ("content/docs/_index.md", "title: Docs\ncascade:\n  - target: {path: /docs/child}\n    params: {language_suggest: true, announcement: {text: Inherited notice}}"),
             ("content/docs/child.md", "title: Child"),
             ("content/docs/child.zh.md", "title: 子页"),
@@ -2603,6 +2615,15 @@ module:
         for name, literal in literals.items():
             (active / f"content/docs/{name}.md").write_text(
                 f"---\ntitle: Literal\nannouncement: {json.dumps(literal)}\n---\nBody.\n")
+        (active / "i18n").mkdir()
+        (active / "i18n/zh-cn.yaml").write_text(
+            'language_suggest_message: "{{ .Language }} <译文> & 原文"\n'
+            'language_suggest_action: \'阅读 "{{ .Language }}"\'\n')
+        (active / "i18n/en.yaml").write_text('language_suggest_message: "Missing placeholder"\n')
+        (active / "i18n/de.yaml").write_text(
+            'language_suggest_message: "{{ .Language }} und {{ .Language }}"\n'
+            'language_suggest_action: "{{ .Language }} oder {{ .Language }}"\n')
+        (active / "i18n/fr.yaml").write_text('language_suggest_action: "Lire la traduction"\n')
         (active / "hugo.yaml").write_text(
             f"""baseURL: https://example.org/
 title: Active ribbons
@@ -2620,8 +2641,16 @@ versions:
   v2: {{weight: 1}}
   v1: {{weight: 2}}
 languages:
-  en: {{weight: 1, locale: en-US}}
-  zh:\n    weight: 2\n    locale: zh-CN\n    params:\n      ui:\n        announcement: {{tone: warning}}
+  en: {{weight: 1, locale: en-US, label: English}}
+  de: {{weight: 3, locale: de-DE, label: Deutsch}}
+  fr: {{weight: 4, locale: fr-FR, label: "   "}}
+  zh:
+    weight: 2
+    locale: zh-CN
+    label: "中文 & <简体>"
+    params:
+      ui:
+        announcement: {{tone: warning}}
 params:
   ui:
     language_suggest: home
@@ -2669,6 +2698,19 @@ module:
                 "docs guide under language_suggest: home should keep announcement + preference tracker without suggestion template", errors)
 
         zh_home = (pub / "zh/index.html").read_text()
+        require('aria-label="阅读 &#34;中文 &amp; &lt;简体&gt;&#34;">中文 &amp; &lt;简体&gt;</a>'
+                '<span aria-hidden="true"> &lt;译文&gt; &amp; 原文</span>' in home,
+                "the suggestion must follow the site's word order and escape the name, action and copy", errors)
+        for key, tag in (("message", "en-US"), ("message", "de-DE"), ("action", "de-DE"), ("action", "fr-FR")):
+            require(f"language_suggest_{key} for {tag}" in res.stdout + res.stderr,
+                    f"{tag}: missing or repeated language placeholder in {key} must warn", errors)
+        require('Missing placeholder' not in zh_home and 'aria-label="Read in English">English</a></div>' in zh_home,
+                "an invalid message must preserve the link and valid action", errors)
+        require('data-nosnippet><a href="/de/" hreflang="de-DE" data-td-language-action>Deutsch</a></div>' in home,
+                "repeated placeholders should leave only the native name as the link and accessible name", errors)
+        require('Aussi disponible en </span><a href="/fr/" hreflang="fr-FR" data-td-language-action>fr</a>' in home
+                and 'hreflang="fr-FR" dir="ltr">fr</a>' in home,
+                "a blank label must fall back to the language key in the menu and suggestion, preserving valid copy", errors)
         require("td-ribbon--tone-warning" in zh_home and 'data-td-announcement="rel-19"' in zh_home
                 and "RibbonOnlyMarker" in zh_home, "localized announcement did not inherit global fields", errors)
         child = (pub / "docs/child/index.html").read_text()

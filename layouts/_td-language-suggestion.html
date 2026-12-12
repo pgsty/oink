@@ -1,12 +1,30 @@
 {{- /* .Render runs this view in the translation's language, including site i18n overrides. */ -}}
 {{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
 {{- with index (where $targets "active" true) 0 -}}
-  {{- $copy := dict "Language" .label -}}
+  {{- /* Let the translation place the link. Both the copy and the label stay plain text. */ -}}
+  {{- $marker := "\x1eLANGUAGE\x1e" -}}
+  {{- $copy := dict "Language" $marker -}}
+  {{- $parts := split (T "language_suggest_message" $copy) $marker -}}
+  {{- if ne (len $parts) 2 -}}
+    {{- warnidf (printf "language-suggest-message:%s" .code) "language_suggest_message for %s needs exactly one {{ .Language }} placeholder. Showing only the language link." .code -}}
+    {{- $parts = slice "" "" -}}
+  {{- end -}}
+  {{- /* An invalid aria-label would override the link's visible name. */ -}}
+  {{- $action := T "language_suggest_action" $copy -}}
+  {{- if ne (strings.Count $marker $action) 1 -}}
+    {{- warnidf (printf "language-suggest-action:%s" .code) "language_suggest_action for %s needs exactly one {{ .Language }} placeholder. Using the visible language name." .code -}}
+    {{- $action = "" -}}
+  {{- else -}}
+    {{- $action = replace $action $marker .label -}}
+  {{- end -}}
 <aside class="td-ribbon td-ribbon--language td-language-suggest" lang="{{ .code }}" dir="{{ .direction }}" aria-label="{{ T "language_suggest_label" | plainify }}">
   <div class="td-ribbon__inner">
     <i class="fa-solid fa-language td-ribbon__icon" aria-hidden="true"></i>
-    <div class="td-ribbon__body" data-nosnippet><span>{{ printf "%s" (T "language_suggest_message" $copy) }}</span>
-      <a href="{{ .url }}" hreflang="{{ .code }}" data-td-language-action>{{ printf "%s" (T "language_suggest_action" $copy) }}</a></div>
+    <div class="td-ribbon__body" data-nosnippet>
+      {{- with index $parts 0 }}<span aria-hidden="true">{{ . }}</span>{{ end -}}
+      <a href="{{ .url }}" hreflang="{{ .code }}" data-td-language-action{{ with $action }} aria-label="{{ . }}"{{ end }}>{{ .label }}</a>
+      {{- with index $parts 1 }}<span aria-hidden="true">{{ . }}</span>{{ end -}}
+    </div>
     <button type="button" class="td-ribbon__close" data-td-language-close aria-label="{{ T "language_suggest_close" | plainify }}"><span aria-hidden="true">×</span></button>
   </div>
 </aside>

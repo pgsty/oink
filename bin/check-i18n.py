@@ -330,7 +330,7 @@ def check_hugo_runtime(
             '"Authors" "Author" "Section" "Section" "Version" "1.0" '
             '"Link" "latest" "work" "Work" "copyright" "Copyright" '
             '"license" "License" "notice" "Notice" "history" "History" '
-            '"original" "Original"'
+            '"original" "Original" "Language" "Native name"'
         )
         scalar_keys = [
             key for key in keys if isinstance(catalogs["en"].get(key), str)
@@ -399,7 +399,12 @@ def check_hugo_runtime(
                         if not rendered or (not lexical_dual and str(count) not in rendered):
                             wrong_values.append(f"{locale}.{key}@{count}")
                     continue
-                if any(placeholders(expected)):
+                if key in ("language_suggest_message", "language_suggest_action"):
+                    if expected.count("{{ .Language }}") != 1:
+                        wrong_values.append(f"{locale}.{key} (expected one language placeholder)")
+                        continue
+                    expected = expected.replace("{{ .Language }}", "Native name")
+                elif any(placeholders(expected)):
                     continue
                 if parser.values.get(key) != expected:
                     wrong_values.append(f"{locale}.{key}")

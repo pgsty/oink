@@ -8,8 +8,8 @@ accepted decisions, dated research, and active proposals.
 
 ## Current baseline
 
-The v1.9.0 release is dated 2026-12-05 in `CHANGELOG.md`. The sibling site's
-v1.9.0 Design contracts describe this release. Accumulate subsequent changes
+The v1.9.1 release is dated 2026-12-12 in `CHANGELOG.md`. The sibling site's
+v1.9.1 Design contracts describe this release. Accumulate subsequent changes
 under `## Unreleased` in `CHANGELOG.md` until the next tag is cut. Check public
 tags, Go proxy resolution and consumer pins independently.
 

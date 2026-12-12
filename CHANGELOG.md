@@ -1,12 +1,27 @@
 # Changelog
 
-OINK uses [Semantic Versioning](https://semver.org/) for published tags, with
-one exception: a minor release may retire a public interface, so existing
+OINK follows [Semantic Versioning](https://semver.org/) with documented
+exceptions. A minor release may retire a public interface, so existing
 sites keep the `github.com/pgsty/oink` module path instead of moving to a
 `/v2` path. Version 1.6.0 retired several in this way, and 1.8.0 replaces
-the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
+the `social` shortcode of 1.7.0 with a callout. Patch releases normally contain
+only fixes. Version 1.9.1 is an exception.
 
-## [Unreleased]
+## [1.9.1] — 2026-12-12
+
+**Upgrade note.** This patch includes new features and changes two defaults.
+To keep language suggestions and native version notices on the same pages
+as in 1.9.0, merge these keys into the site's existing configuration.
+
+```yaml
+params:
+  ui:
+    language_suggest: true
+    version_banner: all
+```
+
+Sites using Landing cards should move any essential `link_label` text into the
+title or description. Review custom notices and script hashes before deploying.
 
 ### Added
 
@@ -3533,6 +3548,7 @@ fail the build with the new name rather than being silently ignored.
   responsive shell rails, improved footer/hero/blog layouts, and accessibility
   repairs.
 
+[1.9.1]: https://github.com/pgsty/oink/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/pgsty/oink/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/pgsty/oink/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/pgsty/oink/compare/v1.6.0...v1.7.0

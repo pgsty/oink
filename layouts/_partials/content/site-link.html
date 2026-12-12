@@ -9,6 +9,7 @@
 {{- $suffix := "" -}}
 {{- $named := false -}}
 {{- $unpublished := false -}}
+{{- $dotDirectory := false -}}
 {{- /* A plain destination missed by the HTML hook has already passed URL,
        archive and source-page lookup. Continue directly to published routes. */ -}}
 {{- if not .lookupMiss -}}
@@ -67,7 +68,10 @@
   {{- /* A leading version, language or role names that dimension. A source page
          at the same logical path answers only at the address written. */ -}}
   {{- $dimensional := and (hasPrefix $path "/") (partial "content/dimension-path.html" (dict "site" $page.Site "path" $path "withBase" true)) -}}
-  {{- with $page.GetPage $path -}}
+  {{- /* A bare ./ or ../ navigates the published URL. GetPage would
+         start in the source file's directory, one level too high. */ -}}
+  {{- $dotDirectory = and (hasPrefix $path ".") (gt (len (findRE `^\.\.?(?:/\.\.?)*/*$` $path 1)) 0) -}}
+  {{- with and (not $dotDirectory) ($page.GetPage $path) -}}
     {{- $foreign := false -}}
     {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
       {{- $target := . -}}
@@ -94,7 +98,7 @@
   {{- return (dict "href" $raw "state" "page") -}}
 {{- end -}}
 {{- $site := $page.Site -}}
-{{- $query := dict "site" $site "page" $page "path" $path "named" $named -}}
+{{- $query := dict "site" $site "page" $page "path" $path "named" $named "dotDirectory" $dotDirectory -}}
 {{- $result := false -}}
 {{- if hasPrefix $path "/" -}}
   {{- $result = partialCached "content/site-destination.html" $query $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name $path $named -}}
@@ -103,7 +107,8 @@
 {{- end -}}
 {{- $path = $result.path -}}
 {{- if and (or (not $result.target) (eq $result.state "role")) (not (hasSuffix $path "/")) -}}
-  {{- with or ($page.Resources.Get $path) (resources.Get $path) -}}
+  {{- /* A URL component can exceed the filesystem's filename limit. */ -}}
+  {{- with or ($page.Resources.Get $path) (try (resources.Get $path)).Value -}}
     {{- return (dict "href" (print .RelPermalink $suffix) "state" "resource") -}}
   {{- end -}}
 {{- end -}}

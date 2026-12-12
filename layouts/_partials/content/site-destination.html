@@ -160,7 +160,7 @@
 {{- if and (not $explicitVersion) (ne $version $index.default) -}}
   {{- $latest = index $index.sites (printf "%s|%s" $index.default $lang) -}}
 {{- end -}}
-{{- if and (not $target) $latest -}}
+{{- if and (not $target) $latest (not .dotDirectory) -}}
   {{- $found := false -}}
   {{- if $absolute -}}
     {{- $found = $latest.GetPage $path -}}

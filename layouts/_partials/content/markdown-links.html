@@ -12,13 +12,16 @@
   {{- end -}}
 {{- end -}}
 {{- $destination := print `(?:<((?:\\.|[^<>\n\\])+)>|(` $bare `))` -}}
+{{- /* Use the same reference label in both passes. A footnote's first
+       word is prose, not a candidate asset or page path. */ -}}
+{{- $label := `(?:\\[[:punct:]]|[^\[\]\\^\n])(?:\\[[:punct:]]|[^\[\]\\\n])*` -}}
 {{- $urls := newScratch -}}
 {{- $changed := false -}}
 {{- $missing := false -}}
 {{- $pageSite := .page.Site -}}
 {{- $siteIdx := partialCached "content/site-index.html" $pageSite $pageSite.BaseURL $pageSite.Language.Lang $pageSite.Version.Name $pageSite.Role.Name -}}
 {{- $fastExternal := and $pageSite.Version.IsDefault $siteIdx.singleRole -}}
-{{- range findRESubmatch (print `(?:\]\(|\]:)` $optWs $destination) $body -}}
+{{- range findRESubmatch (print `(?:\]\(|\[` $label `\]:)` $optWs $destination) $body -}}
   {{- $raw := or (index . 1) (index . 2) -}}
   {{- if isset $urls.Values $raw }}{{ continue }}{{ end -}}
   {{- $value := $raw -}}
@@ -61,7 +64,6 @@
 {{- $definition := "" -}}
 {{- if strings.Contains $body "]:" -}}
   {{- $prefix := `(?:[ \t>]|(?:[-*+:]|[0-9]{1,9}[.)])[ \t]+)*` -}}
-  {{- $label := `(?:\\[[:punct:]]|[^\[\]\\^\n])(?:\\[[:punct:]]|[^\[\]\\\n])*` -}}
   {{- $definition = printf `(?m)^(%s\[(%s)\]:%s)%s((?:%s%s)?[ \t]*\r?(?:\n|$))` $prefix $label $optWs $destination $ws $title -}}
 {{- end -}}
 {{- $references := newScratch -}}

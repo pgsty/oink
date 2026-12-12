@@ -1106,6 +1106,46 @@ def build_site(site: Path, temp: Path, hugo: str, *, expect_error=False, environ
     return log
 
 
+def check_directory_links_and_notes(temp: Path, hugo: str) -> None:
+    """Resolve dot directories from the published page, even in an old manual."""
+    site = temp / "chapter-links"
+    chapter = site / "shared/chapter"
+    chapter.mkdir(parents=True)
+    (site / "hugo.yaml").write_text("""baseURL: https://reader.example.org/manual/
+theme: oink
+defaultContentVersion: v2
+versions: {v2: {weight: 1}, v1: {weight: 2}}
+disableKinds: [taxonomy, term, RSS, sitemap, '404']
+outputs: {home: [HTML], section: [HTML, markdown, LLMSFULL], page: [HTML, markdown]}
+module:
+  mounts:
+    - {source: shared, target: content, sites: {matrix: {versions: [v1, v2]}}}
+""")
+    (chapter.parent / "_index.md").write_text("---\ntitle: Home\n---\n")
+    (chapter / "_index.md").write_text("---\ntitle: Chapter\n---\n## Intro\n")
+    note = "无空格的长脚注" * 128
+    (chapter / "lesson.md").write_text(
+        "---\ntitle: Lesson\n---\n[up](../) [here](./) [query](../?mode=1#intro) "
+        "[root](../_index.md) [back][ref] [^note]\n\n"
+        f"[^note]: {note} [inside](../)\n\n[ref]: ../#intro\n")
+    log = build_site(site, temp, hugo)
+    if "unresolved site link" in log:
+        raise ValueError(f"directory or footnote produced a diagnostic: {log}")
+    for prefix in ("", "v1/"):
+        public = site / "public" / prefix / "chapter"
+        html = (public / "lesson/index.html").read_text()
+        md = (public / "lesson/index.md").read_text()
+        bundle = (public / "llms-full.txt").read_text()
+        base = f"/manual/{prefix}"
+        for text, path in (("up", "chapter/"), ("here", "chapter/lesson/"),
+                           ("query", "chapter/?mode=1#intro"), ("root", "")):
+            if f'href="{base}{path}">{text}</a>' not in html or f"[{text}]({base}{path})" not in md:
+                raise ValueError(f"{prefix}lesson: {text} must target {base}{path} in HTML and Markdown")
+        if (f"[^note]: {note} [inside]({base}chapter/)" not in md
+                or f"[ref]: {base}chapter/#intro" not in md or md.strip() not in bundle):
+            raise ValueError(f"{prefix}lesson: keep footnote text and rewrite its links in Markdown and LLMS")
+
+
 def check_markdown_only_links(temp: Path, hugo: str) -> None:
     """An authored Markdown page owns missing links when it has no HTML output."""
     site = temp / "markdown-only"
@@ -3627,6 +3667,7 @@ def main() -> int:
                 count += checked
                 errors.extend(leaks)
 
+            check_directory_links_and_notes(temp, args.hugo)
             check_markdown_only_links(temp, args.hugo)
             check_plain(temp, args.hugo)
             check_reader_home(temp, args.hugo)

@@ -864,9 +864,9 @@ markup:
                     sibling_url = f"{base_path}{language}{kind}/part/two/"
                     expected = {
                         "sibling": sibling_url + "?mode=print&amp;view=full#topic",
-                        # Hugo's embedded hook resolves this source reference
-                        # before Print sees it. Preserve that canonical route.
-                        "parent": f"{base_path}{language}{kind}/",
+                        # Markdown and raw HTML both resolve ../ from the
+                        # published reading URL, even in the combined print view.
+                        "parent": f"{base_path}{language}{kind}/part/",
                         "raw-parent": f"{base_path}{language}{kind}/part/",
                         "asset": page_url + "files/report%20one.txt",
                         "current-query": page_url + "?mode=print&amp;view=full#topic",

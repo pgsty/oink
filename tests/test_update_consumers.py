@@ -146,6 +146,18 @@ class ConsumerUpdates(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no rendered entry pages"):
             updater.check_appearance(self.root, {})
 
+    def test_appearance_checks_default_edition_behind_root_redirect(self):
+        config = {"defaultcontentversion": "v4.7", "defaultcontentversioninsubdir": True,
+                  "versions": {"v4.6": {}, "v4.7": {}}, "languages": {"en": {}, "zh": {}}}
+        (self.root / "index.html").write_text('<meta http-equiv="refresh" content="0;url=/v4.7/">')
+        self.appearance_page(self.root / "v4.7/index.html")
+        self.appearance_page(self.root / "v4.7/zh/index.html")
+        self.assertEqual(updater.check_appearance(self.root, config, "v1.9.1"),
+                         "Appearance passed: v4.7/index.html, v4.7/zh/index.html")
+        (self.root / "v4.7/zh/index.html").write_text('<html data-td-preset="paper"></html>')
+        with self.assertRaisesRegex(RuntimeError, "v4.7/zh/index.html"):
+            updater.check_appearance(self.root, config, "v1.9.1")
+
     def test_retained_vendor_uses_the_resolved_graph(self):
         site = self.site()
         (site / "_vendor").mkdir()

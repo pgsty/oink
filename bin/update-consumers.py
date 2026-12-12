@@ -281,7 +281,12 @@ def check_appearance(public, config, version=None):
     # Sites may intentionally disable Home. Check their documentation entry
     # instead, and omit Hugo's redirect aliases rather than treating them as UI.
     entry = "docs/index.html" if "home" in config.get("disablekinds", []) else "index.html"
-    candidates = [public / entry] + [public / lang / entry for lang in config.get("languages", {})]
+    # In a version-prefixed manual the site root may be just a refresh alias.
+    root = public
+    edition = config.get("defaultcontentversion")
+    if config.get("defaultcontentversioninsubdir") and edition in (config.get("versions") or {}):
+        root = public / edition
+    candidates = [root / entry] + [root / lang / entry for lang in config.get("languages", {})]
     checked = []
     for path in candidates:
         if not path.exists():

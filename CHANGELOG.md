@@ -91,6 +91,9 @@ title or description. Review custom notices and script hashes before deploying.
 - **Landing link names.** Blank titles no longer produce empty card headings.
   Cards and icon-only actions use the item's text or destination when their
   usual label is blank.
+- **Site upgrade checks.** When Hugo publishes the default edition in a
+  subdirectory, `--check-appearance` checks that edition's localized entry
+  pages even if the site root only redirects there.
 
 ## [1.9.0] — 2026-12-05
 

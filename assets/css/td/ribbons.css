@@ -9,6 +9,9 @@
 }
 
 .td-ribbon {
+  /* Keep the stack height stable before and after web fonts load. */
+  --td-ribbon-font-family: system-ui, sans-serif;
+  --td-ribbon-code-font-family: ui-monospace, monospace;
   --td-ribbon-bg: var(--bs-secondary-bg);
   --td-ribbon-fg: var(--bs-secondary-color);
   --td-ribbon-border: var(--bs-border-color);
@@ -21,7 +24,7 @@
   border-block-end: 1px solid var(--td-ribbon-border);
   background: var(--td-ribbon-bg);
   color: var(--td-ribbon-fg);
-  font-family: system-ui, sans-serif;
+  font-family: var(--td-ribbon-font-family);
   font-size: 0.8125rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -130,7 +133,7 @@
 }
 
 .td-ribbon code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--td-ribbon-code-font-family);
 }
 
 .td-ribbon--archived,

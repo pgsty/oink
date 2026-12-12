@@ -67,6 +67,15 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 - **Markmap keyboard notes.** Pressing Enter or Space while the page scrolls
   to a focused note button now keeps the note open. Escape returns focus to
   the button.
+- **Chapter links.** On `/chapter/lesson/`, `../` leads to `/chapter/` in HTML,
+  Print and Markdown. Explicit source links such as `../_index.md` still
+  resolve from the source file.
+- **Footnote exports.** A long word in a footnote no longer causes a file
+  lookup that can stop Markdown and LLMS exports. Links inside the footnote
+  still resolve.
+- **Landing link names.** Blank titles no longer produce empty card headings.
+  Cards and icon-only actions use the item's text or destination when their
+  usual label is blank.
 
 ## [1.9.0] — 2026-12-05
 

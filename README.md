@@ -195,44 +195,47 @@ See [From scratch](https://oink.pgsty.com/docs/start/from-scratch/), [Add docs t
 
 ## Built with OINK
 
-OINK runs production sites ranging from two-page utilities to a 5,000-page eight-language hub. Each card opens the live site.
+OINK runs production sites ranging from two-page utilities to an eight-language documentation hub. Each card opens the live site.
 
 <!-- readme-cards:cases -->
 ### Community
 
 <p align="center">
 <a href="https://hugegraph.apache.org/"><img alt="Apache HugeGraph" src="https://oink.pgsty.com/readme/case-apache-hugegraph.svg" width="32%"></a>
-<a href="https://rh-aiservices-bu.github.io/cai/"><img alt="Red Hat CAI" src="https://oink.pgsty.com/readme/case-redhat-cai.svg" width="32%"></a>
 <a href="https://cortrix.ai/docs/"><img alt="Cortrix" src="https://oink.pgsty.com/readme/case-cortrix.svg" width="32%"></a>
-<a href="https://stashix.net/"><img alt="Stashix" src="https://oink.pgsty.com/readme/case-stashix.svg" width="32%"></a>
 <a href="https://gpuworks.readthedocs.io/release-26.12/"><img alt="GPUWorks" src="https://oink.pgsty.com/readme/case-gpuworks.svg" width="32%"></a>
-<a href="https://polla.dev/ssg-book/"><img alt="SSG Book" src="https://oink.pgsty.com/readme/case-ssg-book.svg" width="32%"></a>
-<a href="https://cassa.au/"><img alt="CASSA" src="https://oink.pgsty.com/readme/case-cassa.svg" width="32%"></a>
+<a href="https://rh-aiservices-bu.github.io/cai/"><img alt="Red Hat CAI" src="https://oink.pgsty.com/readme/case-redhat-cai.svg" width="32%"></a>
+<a href="https://docs.cheesesec.com/"><img alt="CheeseSec Docs" src="https://oink.pgsty.com/readme/case-cheesesec-docs.svg" width="32%"></a>
+<a href="https://xue.ringsaturn.me/docs/"><img alt="Xue" src="https://oink.pgsty.com/readme/case-xue.svg" width="32%"></a>
+<a href="https://stashix.net/"><img alt="Stashix" src="https://oink.pgsty.com/readme/case-stashix.svg" width="32%"></a>
+<a href="https://mapseekai.github.io/tasklane-web/"><img alt="Tasklane" src="https://oink.pgsty.com/readme/case-tasklane.svg" width="32%"></a>
 <a href="https://agw-ai.dev/"><img alt="AGW" src="https://oink.pgsty.com/readme/case-agw.svg" width="32%"></a>
-<a href="https://ayusne.github.io/zhangmuchuan/"><img alt="Zhang Muchuan" src="https://oink.pgsty.com/readme/case-zhangmuchuan.svg" width="32%"></a>
-<a href="https://nekonull.me/"><img alt="Nekonull&#x27;s Garden" src="https://oink.pgsty.com/readme/case-nekonull.svg" width="32%"></a>
-<a href="https://sanbei101.github.io/blog/"><img alt="Sanbei&#x27;s Blog" src="https://oink.pgsty.com/readme/case-sanbei-blog.svg" width="32%"></a>
-<a href="https://blue126.github.io/IaC/"><img alt="Homelab IaC" src="https://oink.pgsty.com/readme/case-homelab-iac.svg" width="32%"></a>
+<a href="https://cassa.au/"><img alt="CASSA" src="https://oink.pgsty.com/readme/case-cassa.svg" width="32%"></a>
+<a href="https://polla.dev/ssg-book/"><img alt="SSG Book" src="https://oink.pgsty.com/readme/case-ssg-book.svg" width="32%"></a>
+<a href="https://www.vgbaike.com/dvw/"><img alt="Designing Virtual Worlds" src="https://oink.pgsty.com/readme/case-vgbaike-dvw.svg" width="32%"></a>
 </p>
 
 ### PGSTY Ecosystem
 
 <p align="center">
-<a href="https://doc.pg.center/"><img alt="PG.CENTER" src="https://oink.pgsty.com/readme/case-doc-pg-center.svg" width="32%"></a>
-<a href="https://cloudexit.org/"><img alt="Cloud Exit" src="https://oink.pgsty.com/readme/case-cloudexit.svg" width="32%"></a>
 <a href="https://pigsty.io/"><img alt="pigsty.io" src="https://oink.pgsty.com/readme/case-pigsty-io.svg" width="32%"></a>
-<a href="https://vonng.com/"><img alt="VONNG" src="https://oink.pgsty.com/readme/case-vonng-com.svg" width="32%"></a>
+<a href="https://doc.pigsty.io/"><img alt="Pigsty Docs Archive" src="https://oink.pgsty.com/readme/case-doc-pigsty-io.svg" width="32%"></a>
+<a href="https://doc.pg.center/"><img alt="PG.CENTER" src="https://oink.pgsty.com/readme/case-doc-pg-center.svg" width="32%"></a>
+<a href="https://ext.pgsty.com/"><img alt="ext.pgsty.com" src="https://oink.pgsty.com/readme/case-pgext-cloud.svg" width="32%"></a>
 <a href="https://piglet.run/"><img alt="Piglet" src="https://oink.pgsty.com/readme/case-piglet.svg" width="32%"></a>
 <a href="https://barn.pgsty.com/"><img alt="Barn" src="https://oink.pgsty.com/readme/case-barn.svg" width="32%"></a>
+<a href="https://sow.pgsty.com/"><img alt="sow.pgsty.com" src="https://oink.pgsty.com/readme/case-sow.svg" width="32%"></a>
+<a href="https://silo.pgsty.com/"><img alt="silo.pgsty.com" src="https://oink.pgsty.com/readme/case-silo.svg" width="32%"></a>
 <a href="https://vchord.pgsty.com/"><img alt="Vchord" src="https://oink.pgsty.com/readme/case-vchord.svg" width="32%"></a>
 <a href="https://mooncake.pgsty.com/"><img alt="Mooncake" src="https://oink.pgsty.com/readme/case-mooncake.svg" width="32%"></a>
-<a href="https://crib.pgsty.com/"><img alt="Crib" src="https://oink.pgsty.com/readme/case-crib.svg" width="32%"></a>
-<a href="https://fzb.vonng.com/"><img alt="Feng Zhenbiao Archive" src="https://oink.pgsty.com/readme/case-fzb.svg" width="32%"></a>
+<a href="https://cloudexit.org/"><img alt="Cloud Exit" src="https://oink.pgsty.com/readme/case-cloudexit.svg" width="32%"></a>
+<a href="https://vonng.com/"><img alt="VONNG" src="https://oink.pgsty.com/readme/case-vonng-com.svg" width="32%"></a>
 <a href="https://ddia.vonng.com/"><img alt="DDIA" src="https://oink.pgsty.com/readme/case-ddia.svg" width="32%"></a>
-<a href="https://ext.pgsty.com/"><img alt="ext.pgsty.com" src="https://oink.pgsty.com/readme/case-pgext-cloud.svg" width="32%"></a>
+<a href="https://feat.pgsql.cc/en/"><img alt="PG Feature Books" src="https://oink.pgsty.com/readme/case-feat-pgsql.svg" width="32%"></a>
+<a href="https://fzb.vonng.com/"><img alt="Feng Zhenbiao Archive" src="https://oink.pgsty.com/readme/case-fzb.svg" width="32%"></a>
 </p>
 
-[Browse all 79 case studies](https://oink.pgsty.com/case/) · [Find a reference site by shape](https://oink.pgsty.com/docs/about/showcase/)
+[Browse all 72 case studies](https://oink.pgsty.com/case/) · [Find a reference site by shape](https://oink.pgsty.com/docs/about/showcase/)
 <!-- /readme-cards:cases -->
 
 ## OINK and Docsy

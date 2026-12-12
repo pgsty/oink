@@ -9,7 +9,7 @@
     "key" "params.ui.version_link" "where" (cond (isset $p.Params "version_link") $p.Path "")) -}}
 {{- $result := "" -}}
 {{- if and $enabled (in (slice "page" "section" "home") $p.Kind) -}}
-  {{- $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
+  {{- $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
   {{- $roleDesc := index $roleIdx.byName $p.Site.Role.Name -}}
   {{- if and $roleDesc.versioned (not (partial "content/version-shared.html" $p)) -}}
     {{- with partial "content/published-html.html" $p -}}

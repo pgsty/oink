@@ -25,7 +25,8 @@
 {{ end -}}
 {{ $sidebarRootURL := printf "/%s" (strings.TrimPrefix .Site.Home.RelPermalink $sidebarRootID) -}}
 
-{{ $rootEnabled := partial "validate.html" (dict "value" .Site.Params.ui.sidebar_root_enabled "kind" "bool" "fallback" true "key" "params.ui.sidebar_root_enabled") -}}
+{{ $rootEnabled := $.rootEnabled -}}
+{{ if eq $rootEnabled nil }}{{ $rootEnabled = (partialCached "shell/sidebar-defaults.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).rootEnabled }}{{ end -}}
 <div id="td-sidebar-menu" class="td-shell-tree-wrap"{{ if $shouldDelayActive }} data-td-sidebar-hydrate-active{{ end }}>
   <nav class="td-shell-tree" id="td-section-nav" aria-label="{{ T "ui_sidebar_nav" }}"
       data-td-sidebar-icon-policy="{{ $iconPolicy }}"

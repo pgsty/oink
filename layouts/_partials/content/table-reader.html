@@ -1,3 +1,6 @@
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "content/table-reader.html" (dict "cached" true) .Site.Language.Lang -}}
+{{- else -}}
 {{- /* The original table stays inline until the capability runtime succeeds. */ -}}
 <dialog id="td-table-reader" class="td-table-reader d-print-none" data-td-table-reader aria-labelledby="td-table-reader-title">
   <script type="application/json" data-td-table-labels>{{ dict "title" (T "ui_table_reader") "viewport" (T "ui_table_reader_scroll") | jsonify | safeJS }}</script>
@@ -16,3 +19,4 @@
   </div>
   <div class="td-content td-table-reader__body" data-td-table-body></div>
 </dialog>
+{{ end -}}

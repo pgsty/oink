@@ -11,8 +11,9 @@
   {{- $content = .page.Content | string -}}
 {{- end -}}
 {{- $lower := lower $content -}}
-{{- if or (strings.Contains $lower "<script") (strings.Contains $lower "<style") -}}
-  {{- $content = replaceRE `(?is)<(script|style)\b[^>]*>.*?</(script|style)>` "" $content -}}
+{{- if or (strings.Contains $content "<!--") (strings.Contains $lower "<script") (strings.Contains $lower "<style") (strings.Contains $lower "<textarea")
+      (findRE `(?is)<[a-z][a-z0-9:._-]*\s(?:[^<>"']|"[^"<]*"|'[^'<]*')*(?:"[^"<]*<|'[^'<]*<)` $content 1) -}}
+  {{- $content = string (partial "search/sections-input.html" $content) -}}
   {{- $lower = lower $content -}}
 {{- end -}}
 {{- $isContent := eq .scope "content" -}}

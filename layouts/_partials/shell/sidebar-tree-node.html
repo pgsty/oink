@@ -31,18 +31,7 @@
       )
       true false
 -}}
-{{- $children := where (union $s.Pages $s.Sections) "Site.Home" $s.Site.Home -}}
-{{- $orderedChildren := $children.ByWeight -}}
-{{- if eq $s.Type "blog" -}}
-  {{- $orderedChildren = partial "shell/blog-pages.html" $children -}}
-{{- end -}}
-{{- $pages_tmp := where $orderedChildren ".Params.toc_hide" "!=" true -}}
-{{- $pages := $pages_tmp | first $sidebarMenuTruncate -}}
-{{- if gt (len $pages_tmp) $sidebarMenuTruncate -}}
-  {{- $truncatedEntryCount := sub (len $pages_tmp) $sidebarMenuTruncate -}}
-  {{- warnf "sidebar: %d entries were truncated in section %[4]s; raise params.ui.sidebar_menu_truncate to at least %[2]d (from %[3]d)"
-      $truncatedEntryCount (len $pages_tmp) $sidebarMenuTruncate  $s.Path -}}
-{{- end -}}
+{{- $pages := partialCached "shell/sidebar-children.html" (dict "section" $s "truncate" $sidebarMenuTruncate "warn" true) $s.Site.BaseURL $s.Language.Lang $s.Site.Version.Name $s.Site.Role.Name $s.Path $sidebarMenuTruncate true -}}
 
 {{- $withChild := gt (len $pages) 0 -}}
 {{- $foldable := and $foldableEnabled (ge $ulNr 1) $withChild -}}
@@ -50,12 +39,12 @@
 {{- $childMarkup := "" -}}
 {{- if $withChild -}}
   {{- $childUlNr := add $ulNr 1 -}}
-  {{- $rows := "" -}}
+  {{- $rows := slice -}}
   {{- range $pages -}}
     {{- if (not (and (eq $s $p.Site.Home) (eq .Params.toc_root true))) -}}
       {{- $child := dict "page" $p "section" . "shouldDelayActive" $shouldDelayActive "sidebarMenuTruncate" $sidebarMenuTruncate "ulNr" $childUlNr "ulShow" $ulShow "iconPolicy" $iconPolicy "compact" $compact "foldable" $foldableEnabled "overflow" $overflow -}}
       {{- if or $shouldDelayActive (eq $p .) ($p.IsDescendant .) -}}
-        {{- $rows = printf "%s%s" $rows (partial "shell/sidebar-tree-node.html" $child) -}}
+        {{- $rows = $rows | append (partial "shell/sidebar-tree-node.html" $child) -}}
       {{- else -}}
         {{- /* A branch the current page is not in renders the same on every
              page that sees it from the same depth with the same settings: no
@@ -72,13 +61,13 @@
               (not $compact)
               ($p.IsDescendant .Parent)
               $foldableEnabled) -}}
-        {{- $rows = printf "%s%s" $rows (partialCached "shell/sidebar-tree-node.html" $child
-              $p.Site.BaseURL $p.Language.Lang .Path $childUlNr $ulShow $hidden
+        {{- $rows = $rows | append (partialCached "shell/sidebar-tree-node.html" $child
+              $p.Site.BaseURL $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name .Path $childUlNr $ulShow $hidden
               $iconPolicy $compact $foldableEnabled $overflow $sidebarMenuTruncate) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- $childMarkup = printf "<ul class=\"td-shell-tree__list td-shell-tree__list--%d\">%s</ul>" $childUlNr $rows | safeHTML -}}
+  {{- $childMarkup = printf "<ul class=\"td-shell-tree__list td-shell-tree__list--%d\">%s</ul>" $childUlNr (delimit $rows "") | safeHTML -}}
 {{- end -}}
 
 {{/* In a foldable tree the parent disclosure owns child visibility. Leaves

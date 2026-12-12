@@ -1041,7 +1041,7 @@ html[data-td-kbd-zen] .td-navbar-autohide {
   display: none;
 }
 
-html[data-td-kbd-zen]:has(body.td-shell-chrome--navbar) {
+html[data-td-kbd-zen]:has(> body.td-shell-chrome--navbar) {
   --td-shell-nav-h: 0px;
   scroll-padding-top: 1.5rem;
 }
@@ -1055,7 +1055,7 @@ html[data-td-kbd-zen]:has(body.td-shell-chrome--navbar) {
   html[data-td-kbd-zen] .td-site-header {
     display: block;
   }
-  html[data-td-kbd-zen]:has(body.td-shell-chrome--navbar) {
+  html[data-td-kbd-zen]:has(> body.td-shell-chrome--navbar) {
     --td-shell-nav-h: 50px;
     scroll-padding-top: calc(var(--td-shell-nav-h) + 1.5rem);
   }

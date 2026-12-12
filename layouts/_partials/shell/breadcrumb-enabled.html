@@ -4,10 +4,16 @@
      topline, so page actions keep the same position. */ -}}
 {{- /* Blog defaults off; a page or cascade can opt back in. */ -}}
 {{- $fallback := ne .Type "blog" -}}
-{{- $enabled := (partial "ui-param.html" (dict "page" . "key" "breadcrumb")) -}}
-{{- $enabled = partial "validate.html" (dict
-    "value" $enabled "kind" "bool" "fallback" $fallback
-    "key" "params.ui.breadcrumb" "where" (cond (isset .Params "breadcrumb") .Path "")) -}}
+{{- $enabled := $fallback -}}
+{{- if not (isset .Params "breadcrumb") -}}
+  {{- $enabled = partialCached "validate.html" (dict
+      "value" .Site.Params.ui.breadcrumb "kind" "bool" "fallback" $fallback
+      "key" "params.ui.breadcrumb" "where" "") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "breadcrumb" $fallback -}}
+{{- else -}}
+  {{- $enabled = partial "validate.html" (dict
+      "value" .Params.breadcrumb "kind" "bool" "fallback" $fallback
+      "key" "params.ui.breadcrumb" "where" .Path) -}}
+{{- end -}}
 {{- with .Parent -}}
   {{- if and (not $.IsPage) .IsHome -}}
     {{- $enabled = false -}}

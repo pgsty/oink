@@ -3,117 +3,13 @@
 {{ partial "compare/bootstrap.html" . -}}
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 
-{{ $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.Language.Lang -}}
-{{ $preset := partialCached "preset-config.html" "preset-global" .Site.Language.Lang -}}
-{{- $canvases := partialCached "_funcs/preset-canvases.html" "preset-canvases" -}}
-{{- $site := index $canvases $preset.preset -}}
-{{/* Browser hints before CSS loads */ -}}
-{{ if $darkMode.enable -}}
-<meta name="color-scheme" content="light dark">
-{{ end -}}
-<meta name="theme-color" content="{{ $site.light }}" data-td-canvas-light="{{ $site.light }}" data-td-canvas-dark="{{ $site.dark }}">
-
-{{/* Canvas colors before the stylesheet arrives, keyed on the same
-     attributes the stylesheet uses, so the first frame already shows the
-     preset and mode the head scripts below select. */ -}}
-<style>
-  html { background: {{ $site.light }}; color: {{ $site.lightInk }}; }
-  {{- if $darkMode.enable }}
-  html[data-bs-theme='dark'] { background: {{ $site.dark }}; color: {{ $site.darkInk }}; }
-  {{- end }}
-  {{- range $preset.offered }}{{ if ne . $preset.preset }}{{ $c := index $canvases . }}
-  html[data-td-preset='{{ . }}'] { background: {{ $c.light }}; color: {{ $c.lightInk }}; }
-  {{- if $darkMode.enable }}
-  html[data-td-preset='{{ . }}'][data-bs-theme='dark'] { background: {{ $c.dark }}; color: {{ $c.darkInk }}; }
-  {{- end }}{{ end }}{{ end }}
-  {{- if $darkMode.enable }}
-  {{/* Avoid transitions until theme CSS is loaded */ -}}
-  html[data-td-theme-init] * { transition: none !important; }
-  [data-td-theme-toggle] > .td-shell-icon--moon { display: none !important; }
-  [data-td-theme-toggle] > [hidden] { display: none !important; }
-  html[data-bs-theme='dark'] [data-td-theme-toggle] > .td-shell-icon--sun { display: none !important; }
-  html[data-bs-theme='dark'] [data-td-theme-toggle] > .td-shell-icon--moon { display: inline-block !important; }
-  [data-td-theme-icon] > .td-shell-icon { display: none !important; }
-  html:not([data-td-color-mode='light'], [data-td-color-mode='dark']) [data-td-theme-icon] > .td-shell-icon--contrast,
-  html[data-td-color-mode='light'] [data-td-theme-icon] > .td-shell-icon--sun,
-  html[data-td-color-mode='dark'] [data-td-theme-icon] > .td-shell-icon--moon { display: inline-block !important; }
-  {{- end }}
-</style>
-
-{{ if $preset.menu -}}
-{{/* Apply a stored preset offered by this site before the stylesheet paints.
-     A known preset left by another language stays available on return. */ -}}
-<script>
-  (function() {
-    {{ if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
-    if (window.OinkComparePane) return;
-    {{ end -}}
-    var root = document.documentElement;
-    var allowed = {{ $preset.offered | jsonify | safeJS }};
-    var canvases = {{ $canvases | jsonify | safeJS }};
-    var preset = null;
-    try {
-      preset = localStorage.getItem('td-preset');
-      if (preset !== null && allowed.indexOf(preset) < 0) {
-        if (!Object.hasOwn(canvases, preset)) localStorage.removeItem('td-preset');
-        preset = null;
-      }
-    } catch (_) {
-      // Storage blocked: the server-rendered site default stays.
-    }
-    if (preset) root.setAttribute('data-td-preset', preset);
-    var c = canvases[root.getAttribute('data-td-preset')];
-    if (!c) return;
-    document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-      meta.setAttribute('data-td-canvas-light', c.light);
-      meta.setAttribute('data-td-canvas-dark', c.dark);
-      meta.setAttribute('content', c.light);
-    });
-  })();
-</script>
-{{ end -}}
-
-{{ if $darkMode.enable -}}
-{{/* Set theme attribute before CSS loads to prevent flash */ -}}
-<script>
-  (function() {
-    const themeKey = 'td-color-theme';
-    let storedTheme = null;
-    try {
-      storedTheme = localStorage.getItem(themeKey);
-      if (storedTheme !== null && !['light', 'dark', 'auto'].includes(storedTheme)) {
-        storedTheme = null;
-        localStorage.removeItem(themeKey);
-      }
-    } catch (_) {
-      // Storage can be blocked by browser or embedding policy. System color
-      // preference remains a safe first-paint fallback.
-    }
-    let theme = storedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-
-    if (theme === 'auto') {
-      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-
-    document.documentElement.setAttribute('data-bs-theme', theme);
-    {{/* The reader's choice, which the Appearance trigger shows. */ -}}
-    document.documentElement.setAttribute('data-td-color-mode', storedTheme || 'auto');
-    document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-      meta.setAttribute('content', meta.getAttribute('data-td-canvas-' + theme));
-    });
-    {{/* Swagger UI and Algolia DocSearch carry their own dark palettes keyed
-         on their own switch; mirror the resolved theme before first paint so
-         neither flashes its light palette. dark-mode.js keeps them in sync. */ -}}
-    document.documentElement.classList.toggle('dark-mode', theme === 'dark');
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
-{{ end -}}
+{{ $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if .OutputFormats.Get "print" }}{{ $outputFormat = string (.Render "_td-css-format") }}{{ end -}}
+{{ partialCached "head-appearance.html" (dict "page" . "format" $outputFormat) .Site.BaseURL .Site.Language.Lang .Site.Language.Direction .Site.Version.Name .Site.Role.Name $outputFormat -}}
 
 {{ range where .AlternativeOutputFormats "Rel" "ne" "canonical" -}}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
 {{ end -}}
-{{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
 {{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" .Site .Site.Role.Name }}{{ end -}}
 {{- if and (eq $outputFormat "html") (eq (.Store.Get "tdStyleLayout/html") "blog") .IsSection -}}
   {{- $index := partial "shell/blog-index-state.html" . -}}
@@ -122,7 +18,7 @@
     {{- with .Next }}<link rel="next" href="{{ .URL }}">{{ end -}}
   {{- end -}}
 {{- else -}}
-{{- $pager := partialCached "pager-state.html" . .Site.BaseURL .Site.Language.Lang .RelPermalink $outputFormat -}}
+{{- $pager := partialCached "pager-state.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink $outputFormat -}}
 {{- with $pager.prev }}
 <link rel="prev" href="{{ .RelPermalink }}">
 {{- end -}}
@@ -151,7 +47,8 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
 {{ partial "schema.html" . -}}
 {{ partial "twitter_cards.html" . -}}
 {{ partial "head-css.html" . -}}
-{{ partialCached "font-roles.html" . (printf "font-roles-%s-%s" .Site.BaseURL .Site.Language.Lang) -}}
+{{ if eq $outputFormat "html" }}{{ with .Store.Get "tdHeroPreload/html" }}{{ . }}{{ end }}{{ end -}}
+{{ partialCached "font-roles.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ partial "theme-color.html" . -}}
 {{ partial "shell/prepaint.html" . -}}
 
@@ -161,7 +58,7 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
 
 {{/* To comply with GDPR, cookie consent scripts places in head-end must execute before Google Analytics is enabled */ -}}
 {{ if and hugo.IsProduction (eq $outputFormat "html") -}}
-  {{ if partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+  {{ if partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
     {{ partial "compare/analytics.html" . -}}
   {{ else -}}
     {{ partial "google_analytics.html" . -}}
@@ -170,7 +67,7 @@ rendered, so read that instead of re-deriving it from the output-format lists. *
 
 {{ define "algolia/head" -}}
 
-{{ if partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{ if partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ $docsearchCSS := resources.Get "third_party/docsearch/docsearch.css" -}}
 {{ if hugo.IsProduction }}{{ $docsearchCSS = $docsearchCSS | fingerprint }}{{ end -}}
 <link rel="stylesheet" href="{{ $docsearchCSS.RelPermalink }}"

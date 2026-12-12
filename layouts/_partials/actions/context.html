@@ -1,44 +1,37 @@
 {{- /* Build page-local descriptors for stable action IDs. Keep URL
      construction in Hugo so the page rail and Command Palette share it. */ -}}
 {{- $p := . -}}
-{{- $pagePlacement := true -}}
-{{- $assistantLinks := false -}}
+{{- $sd := partialCached "actions/site-defaults.html" $p.Site.Home $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
+{{- $pagePlacement := $sd.pagePlacement -}}
+{{- $assistantLinks := $sd.assistantLinks -}}
 {{- /* params.ui.page_context_menu and its front matter override share one
        shape: a bare boolean, or a map with enable and assistant_links (the
        site map also carries links). A page may narrow the site's assistant
        policy for sensitive URLs but cannot opt a site into a third-party
        handoff on its own. */ -}}
-{{- range $level := slice "site" "page" -}}
-  {{- $set := false -}}
-  {{- $raw := false -}}
-  {{- $where := "params.ui.page_context_menu" -}}
-  {{- if eq $level "site" -}}
-    {{- if isset $p.Site.Params.ui "page_context_menu" }}{{ $set = true }}{{ $raw = index $p.Site.Params.ui "page_context_menu" }}{{ end -}}
-  {{- else -}}
-    {{- $where = printf "front matter page_context_menu at %s" $p.Path -}}
-    {{- if isset $p.Params "page_context_menu" }}{{ $set = true }}{{ $raw = index $p.Params "page_context_menu" }}{{ end -}}
-  {{- end -}}
-  {{- if $set -}}
-    {{- if reflect.IsMap $raw -}}
-      {{- if isset $raw "enable" -}}
-        {{- $enable := index $raw "enable" -}}
-        {{- if ne (printf "%T" $enable) "bool" }}{{ warnf "%s.enable must be a boolean; got %v; using the default" $where $enable }}{{ $enable = true }}{{ end -}}
-        {{- $pagePlacement = $enable -}}
-      {{- end -}}
-      {{- if isset $raw "assistant_links" -}}
-        {{- $assistant := index $raw "assistant_links" -}}
-        {{- if ne (printf "%T" $assistant) "bool" }}{{ warnf "%s.assistant_links must be a boolean; got %v; leaving the assistant links off" $where $assistant }}{{ $assistant = false }}{{ end -}}
-        {{- if eq $level "site" }}{{ $assistantLinks = $assistant }}{{ else }}{{ $assistantLinks = and $assistantLinks $assistant }}{{ end -}}
-      {{- end -}}
-    {{- else if eq (printf "%T" $raw) "bool" -}}
-      {{- $pagePlacement = $raw -}}
-    {{- else -}}
-      {{- warnf "%s must be a boolean or a map with enable and assistant_links; got %v; using the default" $where $raw -}}
+{{- if isset $p.Params "page_context_menu" -}}
+  {{- $raw := index $p.Params "page_context_menu" -}}
+  {{- $where := printf "front matter page_context_menu at %s" $p.Path -}}
+  {{- if reflect.IsMap $raw -}}
+    {{- if isset $raw "enable" -}}
+      {{- $enable := index $raw "enable" -}}
+      {{- if ne (printf "%T" $enable) "bool" }}{{ warnf "%s.enable must be a boolean; got %v; using the default" $where $enable }}{{ $enable = true }}{{ end -}}
+      {{- $pagePlacement = $enable -}}
     {{- end -}}
+    {{- if isset $raw "assistant_links" -}}
+      {{- $assistant := index $raw "assistant_links" -}}
+      {{- if ne (printf "%T" $assistant) "bool" }}{{ warnf "%s.assistant_links must be a boolean; got %v; leaving the assistant links off" $where $assistant }}{{ $assistant = false }}{{ end -}}
+      {{- $assistantLinks = and $assistantLinks $assistant -}}
+    {{- end -}}
+  {{- else if eq (printf "%T" $raw) "bool" -}}
+    {{- $pagePlacement = $raw -}}
+  {{- else -}}
+    {{- warnf "%s must be a boolean or a map with enable and assistant_links; got %v; using the default" $where $raw -}}
   {{- end -}}
 {{- end -}}
 
-{{- $urls := partialCached "actions/page-urls.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink ($p.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $outputFormat := lower ($p.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $urls := partialCached "actions/page-urls.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink $outputFormat -}}
 {{- $markdownURL := $urls.markdown -}}
 {{- $editURL := $urls.edit -}}
 {{- $historyURL := $urls.history -}}
@@ -46,47 +39,57 @@
 {{- $childURL := $urls.createChild -}}
 {{- $projectIssueURL := $urls.createProjectIssue -}}
 {{- $printSectionURL := $urls.printSection -}}
-{{- $unavailable := T "ui_action_unavailable" -}}
+{{- $unavailable := $sd.unavailable -}}
 
 {{- /* Hand the page's canonical URL to an assistant. The runtime rewrites the
      query at activation time so the deployed host, query string, and current
      hash survive; these values are the no-JavaScript fallback. */ -}}
-{{- $llmPrompt := printf (T "ui_open_in_prompt") $p.Permalink -}}
-{{- $chatgptURL := printf "https://chatgpt.com/?%s" (querify "hints" "search" "prompt" $llmPrompt) -}}
-{{- $claudeURL := printf "https://claude.ai/new?%s" (querify "q" $llmPrompt) -}}
+{{- $chatgptURL := "" -}}
+{{- $claudeURL := "" -}}
+{{- if $assistantLinks -}}
+  {{- $llmPrompt := printf $sd.openInPrompt $p.Permalink -}}
+  {{- $chatgptURL = printf "https://chatgpt.com/?%s" (querify "hints" "search" "prompt" $llmPrompt) -}}
+  {{- $claudeURL = printf "https://claude.ai/new?%s" (querify "q" $llmPrompt) -}}
+{{- end -}}
 
-{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $p.Site.Language.Lang -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" $p.Site.Language.Lang -}}
-{{- $presetOptions := slice -}}
-{{- $presetKeywords := slice "preset" "style" -}}
-{{- range $preset.offered -}}
-  {{- $presetOptions = $presetOptions | append (dict "id" . "title" (T (printf "ui_preset_%s" .)) "value" . "available" true "disabledReason" "") -}}
-  {{- $presetKeywords = $presetKeywords | append (T (printf "ui_preset_%s" .)) -}}
-{{- end -}}
+{{- $darkMode := $sd.darkMode -}}
+{{- $preset := $sd.preset -}}
 {{- $languageOptions := slice -}}
-{{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink $p.Site.Language.Lang -}}
-  {{- $languageOptions = $languageOptions | append (dict
-    "id" .code "title" .label "url" .url "active" .active
-    "available" true "disabledReason" ""
-  ) -}}
+{{- if $sd.multiLang -}}
+  {{- range partialCached "language-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
+    {{- $languageOptions = $languageOptions | append (dict
+      "id" .code "title" .label "url" .url "active" .active
+      "available" true "disabledReason" ""
+    ) -}}
+  {{- end -}}
+{{- else -}}
+  {{- $selfHTML := partial "content/published-html.html" $p -}}
+  {{- if eq $p.Kind "404" }}{{ $selfHTML = $p.OutputFormats.Get "404" }}{{ end -}}
+  {{- if not $selfHTML }}{{ $selfHTML = partial "content/published-html.html" $p.Site.Home }}{{ end -}}
+  {{- with $selfHTML -}}
+    {{- $languageOptions = slice (dict "id" $sd.langCode "title" $sd.langLabel "url" .RelPermalink "active" true "available" true "disabledReason" "") -}}
+  {{- end -}}
 {{- end -}}
-{{- $roleIdx := partialCached "content/role-index.html" $p.Site $p.Site.BaseURL $p.Site.Language.Lang -}}
 {{- $roleOptions := slice -}}
-{{- range partialCached "content/role-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
-  {{- $roleOptions = $roleOptions | append (dict
-    "id" .role "title" .label "url" .href "active" .active
-    "available" (ne .href "")
-    "disabledReason" (cond (ne .href "") "" (printf "URL %s" (T "ui_field_required")))
-  ) -}}
+{{- if $sd.multiRole -}}
+  {{- range partialCached "content/role-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
+    {{- $roleOptions = $roleOptions | append (dict
+      "id" .role "title" .label "url" .href "active" .active
+      "available" (ne .href "")
+      "disabledReason" (cond (ne .href "") "" $sd.urlRequired)
+    ) -}}
+  {{- end -}}
 {{- end -}}
 {{- $versionOptions := slice -}}
-{{- range partialCached "content/version-targets.html" $p $p.Site.BaseURL $p.Site.Version.Name $p.Site.Role.Name $p.RelPermalink -}}
-  {{- if not .separator -}}
-    {{- $versionOptions = $versionOptions | append (dict
-      "id" (.version | default (.name | urlize)) "title" (.name | plainify)
-      "url" .href "active" .active "available" (ne .href "")
-      "disabledReason" (cond (ne .href "") "" (printf "URL %s" (T "ui_field_required")))
-    ) -}}
+{{- if $sd.hasVersions -}}
+  {{- range partialCached "content/version-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name $p.Path $p.RelPermalink -}}
+    {{- if not .separator -}}
+      {{- $versionOptions = $versionOptions | append (dict
+        "id" (.version | default (.name | urlize)) "title" (.name | plainify)
+        "url" .href "active" .active "available" (ne .href "")
+        "disabledReason" (cond (ne .href "") "" $sd.urlRequired)
+      ) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $display := $urls.display -}}
@@ -109,27 +112,25 @@
 {{- $paletteOnly := dict "page" false "palette" true -}}
 {{- /* The print output invokes this executor directly; it needs no registry row. */ -}}
 {{- $noPlacement := dict "page" false "palette" false -}}
-{{- $copyTitle := T "ui_copy_markdown" -}}
-{{- $copyLinkTitle := T "ui_copy_link" -}}
-{{- $viewTitle := T "post_view_markdown" -}}
-{{- $chatgptTitle := T "ui_open_in_chatgpt" -}}
-{{- $claudeTitle := T "ui_open_in_claude" -}}
-{{- $browseTitle := T "ui_shortcut_history" -}}
+{{- $copyTitle := $sd.copyTitle -}}
+{{- $copyLinkTitle := $sd.copyLinkTitle -}}
+{{- $viewTitle := $sd.viewTitle -}}
+{{- $chatgptTitle := $sd.chatgptTitle -}}
+{{- $claudeTitle := $sd.claudeTitle -}}
+{{- $browseTitle := $sd.browseTitle -}}
 {{- /* The browsing-history overlay ships with the keyboard runtime. */ -}}
-{{- $keyboardNav := and
-  (partial "shell/keyboard-enabled.html" $p)
-  (eq (lower ($p.Store.Get "tdOutputFormat" | default "html")) "html") -}}
-{{- $historyTitle := T "ui_view_history" -}}
-{{- $askKeyword := T "ui_open_in_prompt_label" -}}
-{{- $editTitle := T "post_edit_this" -}}
-{{- $issueTitle := T "post_create_issue" -}}
-{{- $childTitle := T "post_create_child_page" -}}
-{{- $projectIssueTitle := T "post_create_project_issue" -}}
-{{- $printSectionTitle := T "print_entire_section" -}}
-{{- $themeTitle := T "ui_theme_toggle" -}}
-{{- $languageTitle := T "ui_language_switch" -}}
-{{- $roleTitle := $roleIdx.menuName | plainify -}}
-{{- $versionTitle := $p.Site.Params.version_menu | default (T "ui_version") -}}
+{{- $keyboardNav := and (partial "shell/keyboard-enabled.html" $p) (eq $outputFormat "html") -}}
+{{- $historyTitle := $sd.historyTitle -}}
+{{- $askKeyword := $sd.askKeyword -}}
+{{- $editTitle := $sd.editTitle -}}
+{{- $issueTitle := $sd.issueTitle -}}
+{{- $childTitle := $sd.childTitle -}}
+{{- $projectIssueTitle := $sd.projectIssueTitle -}}
+{{- $printSectionTitle := $sd.printSectionTitle -}}
+{{- $themeTitle := $sd.themeTitle -}}
+{{- $languageTitle := $sd.languageTitle -}}
+{{- $roleTitle := $sd.roleTitle -}}
+{{- $versionTitle := $sd.versionTitle -}}
 {{- /* Keep choice actions in navbar order: role, language, version, preset, theme.
        `copy_link` is Palette-only: the share bar renders its own button,
        so a page menu row would duplicate it on the one surface that
@@ -140,18 +141,18 @@
     "kind" "copy" "available" (ne $markdownURL "") "disabledReason" (cond (ne $markdownURL "") "" (printf "%s: %s" $copyTitle $unavailable)) "url" $markdownURL
     "target" "self" "placements" $pageOnly "options" (slice))
   (dict "id" "copy_link" "title" $copyLinkTitle "description" $copyLinkTitle
-    "icon" "fa-solid fa-link" "keywords" (slice $copyLinkTitle (T "ui_share") "link" "url" "permalink")
+    "icon" "fa-solid fa-link" "keywords" (slice $copyLinkTitle $sd.shareKeyword "link" "url" "permalink")
     "kind" "copy" "available" true "disabledReason" "" "url" $p.Permalink
     "target" "self" "placements" $paletteOnly "options" (slice))
   (dict "id" "open_chatgpt" "title" $chatgptTitle "description" $chatgptTitle
     "icon" "fa-brands fa-openai" "keywords" (slice $chatgptTitle $askKeyword "chatgpt" "gpt" "ai" "llm")
     "kind" "url" "available" $assistantLinks "disabledReason" (cond $assistantLinks "" (printf "%s: %s" $chatgptTitle $unavailable))
-    "url" (cond $assistantLinks $chatgptURL "") "promptTemplate" (T "ui_open_in_prompt")
+    "url" $chatgptURL "promptTemplate" $sd.openInPrompt
     "target" "blank" "placements" $assistantPlacements "options" (slice))
   (dict "id" "open_claude" "title" $claudeTitle "description" $claudeTitle
     "icon" "fa-brands fa-claude" "keywords" (slice $claudeTitle $askKeyword "claude" "anthropic" "ai" "llm")
     "kind" "url" "available" $assistantLinks "disabledReason" (cond $assistantLinks "" (printf "%s: %s" $claudeTitle $unavailable))
-    "url" (cond $assistantLinks $claudeURL "") "promptTemplate" (T "ui_open_in_prompt")
+    "url" $claudeURL "promptTemplate" $sd.openInPrompt
     "target" "blank" "placements" $assistantPlacements "options" (slice))
   (dict "id" "view_markdown" "title" $viewTitle "description" $viewTitle
     "icon" "fa-brands fa-markdown" "keywords" (slice $viewTitle "markdown" "source")
@@ -181,8 +182,8 @@
     "icon" "fa-solid fa-print" "keywords" (slice $printSectionTitle "print" "section")
     "kind" "url" "available" (ne $printSectionURL "") "disabledReason" (cond (ne $printSectionURL "") "" (printf "%s: %s" $printSectionTitle $unavailable)) "url" $printSectionURL
     "target" "self" "placements" $pageOnly "options" (slice))
-  (dict "id" "print" "title" (T "ui_print_page") "description" (T "ui_print_page")
-    "icon" "fa-solid fa-print" "keywords" (slice (T "ui_print_page") "print")
+  (dict "id" "print" "title" $sd.printPageTitle "description" $sd.printPageTitle
+    "icon" "fa-solid fa-print" "keywords" (slice $sd.printPageTitle "print")
     "kind" "invoke" "available" true "disabledReason" "" "url" ""
     "target" "self" "placements" $noPlacement "options" (slice))
   (dict "id" "switch_role" "title" $roleTitle
@@ -199,17 +200,14 @@
     "keywords" (slice $versionTitle "version") "kind" "choice"
     "available" (gt (len $versionOptions) 0) "disabledReason" (cond (gt (len $versionOptions) 0) "" (printf "%s: %s" $versionTitle $unavailable)) "url" ""
     "target" "self" "placements" $paletteOnly "options" $versionOptions)
-  (dict "id" "switch_preset" "title" (T "ui_appearance_style") "description" (T "ui_appearance")
-    "icon" "fa-solid fa-palette" "keywords" ($presetKeywords | append (T "ui_appearance_style"))
+  (dict "id" "switch_preset" "title" $sd.appearanceStyleTitle "description" $sd.appearanceTitle
+    "icon" "fa-solid fa-palette" "keywords" $sd.presetKeywords
     "kind" "choice" "available" $preset.menu "disabledReason" (cond $preset.menu "" $unavailable) "url" ""
-    "target" "self" "placements" $paletteOnly "options" $presetOptions)
+    "target" "self" "placements" $paletteOnly "options" $sd.presetOptions)
   (dict "id" "switch_theme" "title" $themeTitle "description" $themeTitle
-    "icon" "fa-solid fa-circle-half-stroke" "keywords" (slice $themeTitle (T "ui_theme_light") (T "ui_theme_dark"))
+    "icon" "fa-solid fa-circle-half-stroke" "keywords" $sd.themeKeywords
     "kind" "choice" "available" $darkMode.enable "disabledReason" (cond $darkMode.enable "" (printf "%s: %s" $themeTitle $unavailable)) "url" ""
-    "target" "self" "placements" $paletteOnly "options" (slice
-      (dict "id" "auto" "title" (T "ui_theme_auto") "value" "auto" "available" true "disabledReason" "")
-      (dict "id" "light" "title" (T "ui_theme_light") "value" "light" "available" true "disabledReason" "")
-      (dict "id" "dark" "title" (T "ui_theme_dark") "value" "dark" "available" true "disabledReason" "")))
+    "target" "self" "placements" $paletteOnly "options" $sd.themeOptions)
   (dict "id" "open_github" "title" $repoTitle "description" $repoTitle
     "icon" $repoIcon "keywords" $repoKeywords
     "kind" "url" "available" (ne $projectRepo "") "disabledReason" (cond (ne $projectRepo "") "" (printf "%s: %s" $repoTitle $unavailable)) "url" $projectRepo
@@ -219,31 +217,35 @@
     "kind" "invoke" "available" $keyboardNav "disabledReason" (cond $keyboardNav "" (printf "%s: %s" $browseTitle $unavailable)) "url" ""
     "target" "self" "placements" (cond $keyboardNav $paletteOnly $noPlacement) "options" (slice))
 -}}
-{{- $compareTargets := partialCached "compare/page-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) ($p.Store.Get "tdOutputFormat" | default "html") -}}
-{{- if gt (len (where $compareTargets "version" $p.Site.Version.Name)) 0 -}}
-  {{- $actions = $actions | append (dict "id" "compare_translations" "title" (T "ui_compare_view") "description" (T "ui_shortcut_compare")
-    "icon" "fa-solid fa-code-compare" "keywords" (slice (T "ui_compare_view") (T "ui_shortcut_compare") "duo" "bilingual" "compare" "side by side" "translation" "language")
-    "kind" "invoke" "available" true "disabledReason" "" "url" ""
-    "target" "self" "placements" $paletteOnly "options" (slice)) -}}
+{{- if $sd.compareEnabled -}}
+  {{- $compareTargets := partialCached "compare/page-targets.html" $p $p.Site.BaseURL $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name (partial "compare/page-key.html" $p) $outputFormat -}}
+  {{- if gt (len (where $compareTargets "version" $p.Site.Version.Name)) 0 -}}
+    {{- $actions = $actions | append (dict "id" "compare_translations" "title" $sd.compareViewTitle "description" $sd.compareShortcutTitle
+      "icon" "fa-solid fa-code-compare" "keywords" (slice $sd.compareViewTitle $sd.compareShortcutTitle "duo" "bilingual" "compare" "side by side" "translation" "language")
+      "kind" "invoke" "available" true "disabledReason" "" "url" ""
+      "target" "self" "placements" $paletteOnly "options" (slice)) -}}
+  {{- end -}}
+  {{- if gt (len (where $compareTargets "version" "ne" $p.Site.Version.Name)) 0 -}}
+    {{- $actions = $actions | append (dict "id" "compare_versions" "title" $sd.compareVersionsTitle "description" $sd.compareVersionsTitle
+      "icon" "fa-solid fa-code-compare" "keywords" (slice $sd.compareVersionsTitle $sd.compareViewTitle "duo" "version" "compare" "side by side" "diff")
+      "kind" "invoke" "available" true "disabledReason" "" "url" ""
+      "target" "self" "placements" $paletteOnly "options" (slice)) -}}
+  {{- end -}}
 {{- end -}}
-{{- if gt (len (where $compareTargets "version" "ne" $p.Site.Version.Name)) 0 -}}
-  {{- $actions = $actions | append (dict "id" "compare_versions" "title" (T "ui_shortcut_compare_versions") "description" (T "ui_shortcut_compare_versions")
-    "icon" "fa-solid fa-code-compare" "keywords" (slice (T "ui_shortcut_compare_versions") (T "ui_compare_view") "duo" "version" "compare" "side by side" "diff")
-    "kind" "invoke" "available" true "disabledReason" "" "url" ""
-    "target" "self" "placements" $paletteOnly "options" (slice)) -}}
+{{- if or $sd.hasVersions $sd.versionLink (isset $p.Params "version_link") -}}
+  {{- with partial "content/version-permalink.html" $p -}}
+    {{- $copyVerTitle := T "ui_copy_version_link" (dict "Version" $p.Site.Version.Name) -}}
+    {{- $actions = $actions | append (dict "id" "copy_version_link" "title" $copyVerTitle "description" $copyVerTitle
+      "icon" "fa-solid fa-link" "keywords" (slice $copyVerTitle $sd.copyLinkTitle $p.Site.Version.Name "version" "link" "url" "permalink")
+      "kind" "copy" "available" true "disabledReason" "" "url" .
+      "target" "self" "placements" $pageOnly "options" (slice)) -}}
+  {{- end -}}
 {{- end -}}
-{{- with partial "content/version-permalink.html" $p -}}
-  {{- $copyVerTitle := T "ui_copy_version_link" (dict "Version" $p.Site.Version.Name) -}}
-  {{- $actions = $actions | append (dict "id" "copy_version_link" "title" $copyVerTitle "description" $copyVerTitle
-    "icon" "fa-solid fa-link" "keywords" (slice $copyVerTitle (T "ui_copy_link") $p.Site.Version.Name "version" "link" "url" "permalink")
-    "kind" "copy" "available" true "disabledReason" "" "url" .
-    "target" "self" "placements" $pageOnly "options" (slice)) -}}
-{{- end -}}
-{{- $byID := dict -}}
-{{- range $actions }}{{ $byID = merge $byID (dict .id .) }}{{ end -}}
+{{- $byID := newScratch -}}
+{{- range $actions }}{{ $byID.Set .id . }}{{ end -}}
 {{- return (dict
   "actions" $actions
-  "byId" $byID
+  "byId" $byID.Values
   "pagePlacement" $pagePlacement
   "assistantLinks" $assistantLinks
   "urls" $urls

@@ -1,9 +1,11 @@
 {{- /* Resolve the footer presentation for one page: fat, slim, or none.
      Site `params.ui.footer_style`, overridden by front matter `footer_style`.
      An invalid value warns and falls back to fat. */ -}}
-{{- $style := partial "ui-param.html" (dict "page" . "key" "footer_style" "default" "fat") -}}
+{{- if not (isset .Params "footer_style") -}}
+  {{- return partialCached "footer-style-site.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- end -}}
 {{- return partial "validate.html" (dict
-    "value" $style "kind" "enum"
+    "value" .Params.footer_style "kind" "enum"
     "allowed" (slice "fat" "slim" "none")
     "fallback" "fat"
-    "key" "params.ui.footer_style" "where" (cond (isset .Params "footer_style") .Path "")) -}}
+    "key" "params.ui.footer_style" "where" .Path) -}}

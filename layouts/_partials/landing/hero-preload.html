@@ -1,0 +1,22 @@
+{{- $image := .image -}}
+{{- $page := .page -}}
+{{- $media := "" -}}
+{{- with index (dict "sm" 576 "md" 768 "lg" 992 "xl" 1200) .breakpoint -}}
+  {{- $media = printf "(min-width: %dpx)" . -}}
+{{- end -}}
+{{- $mode := partialCached "dark-mode-config.html" "dark-mode-global" $page.Site.BaseURL $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- if or (eq $image.light $image.dark) (not $mode.enable) -}}
+<link rel="preload" as="image" href="{{ $image.light }}" fetchpriority="high"{{ with $media }} media="{{ . }}"{{ end }}>
+{{- else -}}
+<script>
+  (function () {
+    var hint = document.createElement('link');
+    hint.rel = 'preload';
+    hint.as = 'image';
+    hint.fetchPriority = 'high';
+    hint.media = {{ $media }};
+    hint.href = document.documentElement.dataset.bsTheme === 'dark' ? {{ $image.dark }} : {{ $image.light }};
+    document.head.appendChild(hint);
+  })();
+</script>
+{{- end -}}

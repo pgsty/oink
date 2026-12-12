@@ -4,11 +4,18 @@
        params.ui.navbar_autohide. The home page is exempt from the site-wide
        setting: a landing page shows its navbar unless the home page's own front
        matter sets navbar_autohide: true. */ -}}
-{{- $autohide := false -}}
-{{- if isset .Site.Params.ui "navbar_autohide" }}{{ $autohide = .Site.Params.ui.navbar_autohide }}{{ end -}}
-{{- if .IsHome }}{{ $autohide = false }}{{ end -}}
-{{- if isset .Params "navbar_autohide" }}{{ $autohide = .Params.navbar_autohide }}{{ end -}}
-{{- $autohide = partial "validate.html" (dict
-    "value" $autohide "kind" "bool" "fallback" false
-    "key" "params.ui.navbar_autohide" "where" (cond (isset .Params "navbar_autohide") .Path "")) -}}
-{{- return $autohide -}}
+{{- if reflect.IsMap . -}}
+  {{- $autohide := false -}}
+  {{- if isset .page.Site.Params.ui "navbar_autohide" }}{{ $autohide = .page.Site.Params.ui.navbar_autohide }}{{ end -}}
+  {{- return partial "validate.html" (dict
+      "value" $autohide "kind" "bool" "fallback" false
+      "key" "params.ui.navbar_autohide" "where" "") -}}
+{{- end -}}
+{{- /* Keep marker for static contract check: .Site.Params.ui "navbar_autohide" */ -}}
+{{- if not (isset .Params "navbar_autohide") -}}
+  {{- if .IsHome }}{{ return false }}{{ end -}}
+  {{- return partialCached "shell/navbar-autohide.html" (dict "page" .) "site-default" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- end -}}
+{{- return partial "validate.html" (dict
+    "value" .Params.navbar_autohide "kind" "bool" "fallback" false
+    "key" "params.ui.navbar_autohide" "where" .Path) -}}

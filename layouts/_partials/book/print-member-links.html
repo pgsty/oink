@@ -1,0 +1,17 @@
+{{- /* A chapter is cached once, but its links can belong to several Print
+       documents. Resolve only the Book links emitted by the theme, using the
+       pages actually included in this document. Preserve all other markup. */ -}}
+{{- $prefix := `(?s)^<a((?:\s+[\w:.-]+="[^"]*")*) data-td-book-member="([^"]*)" data-td-book-reader-url="([^"]*)" href="([^"]*)"` -}}
+{{- range partial "print/html-tokens.html" .content -}}
+  {{- $tag := index . 1 -}}
+  {{- if and $tag (hasPrefix $tag "<a ") (strings.Contains $tag " data-td-book-member=") -}}
+    {{- range findRESubmatch $prefix $tag 1 -}}
+      {{- $href := index . 3 -}}
+      {{- if $.members.Get (htmlUnescape (index . 2)) }}{{ $href = index . 4 }}{{ end -}}
+      {{- $attribute := "" -}}
+      {{- if $href }}{{ $attribute = printf ` href="%s"` $href }}{{ end -}}
+      {{- $tag = print "<a" (index . 1) $attribute (strings.TrimPrefix (index . 0) $tag) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- or $tag (index . 0) | safeHTML -}}
+{{- end -}}

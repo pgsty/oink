@@ -437,6 +437,13 @@
   border-top: 1px solid var(--td-line);
 }
 
+@media screen {
+  .td-landing-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+}
+
 .td-landing-section__head {
   width: 100%;
   max-width: none;

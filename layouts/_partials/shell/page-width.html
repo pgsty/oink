@@ -1,7 +1,16 @@
+{{- if not (isset .Params "page_width") -}}
+  {{- return partialCached "validate.html" (dict
+      "value" .Site.Params.page_width
+      "kind" "enum"
+      "allowed" (slice "normal" "wide" "full")
+      "fallback" "normal"
+      "key" "params.page_width"
+      "where" "") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "page_width" -}}
+{{- end -}}
 {{- return partial "validate.html" (dict
-    "value" (cond (isset .Params "page_width") .Params.page_width (.Param "page_width"))
+    "value" .Params.page_width
     "kind" "enum"
     "allowed" (slice "normal" "wide" "full")
     "fallback" "normal"
     "key" "params.page_width"
-    "where" (cond (isset .Params "page_width") .Path "")) -}}
+    "where" .Path) -}}

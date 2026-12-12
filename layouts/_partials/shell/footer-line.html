@@ -10,10 +10,7 @@
   {{- $collapsible = .collapsible | default false -}}
 {{- end -}}
 {{- with $p -}}
-{{- $center := "Powered by [Oink](https://oink.pgsty.com)" -}}
-{{- if isset .Site.Params "footer_center_info" -}}
-  {{- $center = strings.TrimSpace (printf "%v" .Site.Params.footer_center_info) -}}
-{{- end -}}
+{{- $centerHTML := partial "shell/footer-line-center.html" . -}}
 {{- /* Composed rather than branched: splitting an element across the arms of a
        conditional leaves Go's HTML template parser with unbalanced tags.
        `data-td-shell-footer` marks the page's one footer block for the
@@ -21,26 +18,29 @@
        <footer> in footer.html carries it instead. */ -}}
 {{- $tag := cond $nested "div" "footer" -}}
 {{- $attr := cond $nested "" " data-td-shell-footer" -}}
+{{- $langPeers := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{- $multiLang := gt (len $langPeers) 1 -}}
+{{- $hasVersions := partialCached "content/has-versions.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ printf `<%s class="td-shell-footline d-print-none"%s>` $tag $attr | safeHTML }}
   {{- with (partial "footer/copyright.html" .) }}
   <div class="td-shell-footline__copy">{{ . }}</div>
   {{- end }}
-  {{- with $center }}
-  <div class="td-shell-footline__center">{{ $p.RenderString (dict "display" "inline") . }}</div>
+  {{- with $centerHTML }}
+  <div class="td-shell-footline__center">{{ . }}</div>
   {{- end }}
   <div class="td-shell-footline__right">
     {{- /* Persistent utility dock for every rendered footer style. Controls
          keep the same order (role, language, version, theme, help) and open
          upward from the bottom bar. */ -}}
     {{ partial "navbar-role-selector.html" (dict "page" . "mode" "footer") }}
-    {{ partial "language-selector.html" (dict "page" . "class" "td-shell-footline__language" "icon" "shell") }}
-    {{- if le (len (partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang)) 1 }}
+    {{ if $multiLang }}{{ partial "language-selector.html" (dict "page" . "class" "td-shell-footline__language" "icon" "shell") }}{{ end }}
+    {{- if or (not $multiLang) (le (len (partialCached "language-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink)) 1) }}
       {{- with (partial "landing/alt-site.html" .) }}
     <a class="td-shell-iconbtn td-shell-footline__language" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
       title="{{ .label }}" aria-label="{{ .label }}">{{ partialCached "shell/icon.html" "languages" "footer-alt-language" }}</a>
       {{- end }}
     {{- end }}
-    {{- if partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+    {{- if and $hasVersions (partialCached "content/version-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink) }}
     <div class="td-shell-footline__version">
       {{ partial "navbar-version-selector.html" (dict "page" . "dropup" true "iconOnly" true) }}
     </div>

@@ -7,11 +7,15 @@
   {{- $mode = .mode | default "navbar" -}}
 {{- end -}}
 {{- $site := $page.Site -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $isNonDefault := not $site.Role.IsDefault -}}
+{{- if and (le (len $roleIdx.roles) 1) (not $isNonDefault) }}{{- else -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- $menuName := $roleIdx.menuName -}}
-{{- $targets := partialCached "content/role-targets.html" $page $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name $page.RelPermalink -}}
-{{- $isNonDefault := not $site.Role.IsDefault -}}
+{{- $targets := slice -}}
+{{- if gt (len $roleIdx.roles) 1 -}}
+  {{- $targets = partialCached "content/role-targets.html" $page $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name $page.Path $page.RelPermalink -}}
+{{- end -}}
 {{- $trigger := cond (eq $mode "subnav") "td-shell-iconbtn td-shell-subnav__btn" "td-nav-util" -}}
 {{- $fullLabel := printf "%s: %s" ($menuName | plainify) $roleDesc.label -}}
 
@@ -79,4 +83,5 @@
   </div>
 </div>
   {{- end -}}
+{{- end -}}
 {{- end -}}

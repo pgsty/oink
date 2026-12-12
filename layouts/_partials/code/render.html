@@ -1,18 +1,21 @@
 {{- $config := .config -}}
 {{- $highlighted := .highlighted -}}
-{{- $classTokens := findRE `\S+` $config.classes -}}
-{{- if and (in $classTokens "td-code-command") (findRE `class="[^"]*\b(ln|lnt|lntable)\b` (printf "%s" $highlighted)) -}}
-  {{- warnf "code block: td-code-command cannot use rendered line numbers at %s; using the regular block" $config.position -}}
-  {{- $classTokens = complement (slice "td-code-command") $classTokens -}}
-  {{- $config = merge $config (dict "classes" (delimit $classTokens " ")) -}}
+{{- $hlStr := printf "%s" $highlighted -}}
+{{- if strings.Contains $config.classes "td-code-command" -}}
+  {{- $classTokens := findRE `\S+` $config.classes -}}
+  {{- if and (in $classTokens "td-code-command") (findRE `class="[^"]*\b(ln|lnt|lntable)\b` $hlStr) -}}
+    {{- warnf "code block: td-code-command cannot use rendered line numbers at %s; using the regular block" $config.position -}}
+    {{- $classTokens = complement (slice "td-code-command") $classTokens -}}
+    {{- $config = merge $config (dict "classes" (delimit $classTokens " ")) -}}
+  {{- end -}}
 {{- end -}}
-{{- if and $config.wrap (strings.Contains (printf "%s" $highlighted) "lntable") -}}
+{{- if and $config.wrap (strings.Contains $hlStr "lntable") -}}
   {{- warnf "code block: wrap=true is incompatible with rendered table line numbers at %s; disabling wrapping (use lineNos=inline to keep it)" $config.position -}}
-  {{- $classTokens = complement (slice "td-code--wrap") $classTokens -}}
+  {{- $classTokens := complement (slice "td-code--wrap") (findRE `\S+` $config.classes) -}}
   {{- $config = merge $config (dict "wrap" false "classes" (delimit $classTokens " ")) -}}
 {{- end -}}
-{{- if ne $config.outputFormat "markdown" -}}
-  {{- range findRESubmatch `\sid="([^"]+)"` (printf "%s" $highlighted) -}}
+{{- if and (ne $config.outputFormat "markdown") (strings.Contains $hlStr ` id="`) -}}
+  {{- range findRESubmatch `\sid="([^"]+)"` $hlStr -}}
     {{- $registered := partial "code/register-id.html" (dict
       "page" $config.page "id" (index . 1) "owner" $config.ownerKey
       "position" $config.position
@@ -28,7 +31,7 @@
      {{- if $config.collapsible }} data-td-collapse-lines="{{ $config.collapseLines }}"{{ end }}
      {{- if $config.label }} role="group" aria-label="{{ $config.label }}"
      {{- else if $config.filename }} role="group" aria-labelledby="{{ $config.filenameID }}"{{ end }}
-     {{- partial "content/attrs.html" $config.genericAttributes }}>
+     {{- if $config.genericAttributes }}{{ partial "content/attrs.html" $config.genericAttributes }}{{ end }}>
   {{- if $config.filename }}
   <div class="td-code__header">
     <span class="td-code__filename" id="{{ $config.filenameID }}" title="{{ $config.filename }}">{{ $config.filename }}</span>

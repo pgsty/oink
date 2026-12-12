@@ -5,8 +5,7 @@
 {{- $position := .position | default $page.Path -}}
 {{- $ordinal := .ordinal | default 0 -}}
 {{- $source := .source | default "shortcode" -}}
-{{- $block := hugo.Context.MarkupScope -}}
-{{- if not (hasPrefix $block "td-block/") }}{{ $block = "" }}{{ end -}}
+{{- $block := partial "content/block-scope.html" $page -}}
 {{- $instance := printf "%d" $ordinal -}}
 {{- with .shortcode }}{{ $instance = partial "content/shortcode-ordinal.html" . }}{{ end -}}
 {{- $identity := printf "%s:%s:%s:%s" $page.Path $block $source $instance -}}
@@ -15,29 +14,28 @@
   {{- $m := index . 0 -}}
   {{- $orderKey = printf "%08d-%05d" (int (index $m 1)) (int (index $m 2)) -}}
 {{- end -}}
-{{- $targets := $page.Store.Get "tdBookTargets" | default (dict) -}}
-{{- /* Unnumbered audio and video figures keep their #id in tdMediaIDs
+{{- $targetKey := print "tdBookTarget/" $id -}}
+{{- $existing := $page.Store.Get $targetKey -}}
+{{- /* Unnumbered audio and video figures keep their #id in their own Store slots
        (content/media.html), which checks Book targets in turn, so a clash
        warns, and drops the id, on whichever of the two comes second. */ -}}
-{{- $mediaIDs := $page.Store.Get "tdMediaIDs" | default (dict) -}}
+{{- $mediaOwner := $page.Store.Get (print "tdMediaID/" $id) -}}
 {{- $accepted := true -}}
-{{- if isset $targets $id -}}
-  {{- $existing := index $targets $id -}}
+{{- if $existing -}}
   {{- if not (and (eq $existing.identity $identity) (eq $existing.kind $kind) (eq $existing.num $num)) -}}
     {{- warnf "book component: duplicate id %q at %s (already used by %s %s at %s); keeping the first" $id $position $existing.kind $existing.num $existing.position -}}
     {{- $accepted = false -}}
   {{- end -}}
-{{- else if isset $mediaIDs $id -}}
+{{- else if $mediaOwner -}}
   {{- warnf "book component: duplicate id %q at %s (already used by an unnumbered audio or video figure); keeping the first" $id $position -}}
   {{- $accepted = false -}}
 {{- end -}}
-{{- $numbers := $page.Store.Get "tdBookTargetNums" | default (dict) -}}
-{{- $numberKey := printf "%s:%s" $kind $num -}}
-{{- if and (not (isset $targets $id)) (isset $numbers $numberKey) -}}
-  {{- $existing := index $numbers $numberKey -}}
-  {{- if ne $existing.id $id }}{{ warnf "book component: duplicate %s number %q at %s (already uses id %q); keeping the first" $kind $num $position $existing.id }}{{ end -}}
+{{- $numberKey := printf "tdBookTargetNum/%s:%s" $kind $num -}}
+{{- $number := $page.Store.Get $numberKey -}}
+{{- if and (not $existing) $number -}}
+  {{- if ne $number.id $id }}{{ warnf "book component: duplicate %s number %q at %s (already uses id %q); keeping the first" $kind $num $position $number.id }}{{ end -}}
 {{- end -}}
-{{- if and $accepted (not (isset $targets $id)) -}}
+{{- if and $accepted (not $existing) -}}
 {{- $entry := dict
   "id" $id
   "num" $num
@@ -48,10 +46,11 @@
   "page" $page
   "position" $position
 -}}
-{{- $page.Store.SetInMap "tdBookTargets" $id $entry -}}
-{{- if not (isset $numbers $numberKey) -}}
-  {{- $page.Store.SetInMap "tdBookTargetNums" $numberKey $entry -}}
+{{- if not $number -}}
+  {{- $page.Store.Set $numberKey $entry -}}
 {{- end -}}
 {{- $page.Store.SetInMap "tdBookTargetOrder" (printf "%s-%s" $orderKey $id) $entry -}}
+{{- /* Publish the ID last so another completed render can snapshot its order. */ -}}
+{{- $page.Store.Set $targetKey $entry -}}
 {{- end -}}
 {{- return $accepted -}}

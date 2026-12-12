@@ -61,8 +61,7 @@
 {{- if eq $kind "platform" }}{{ $allowed = slice "id" "num" "caption" "poster" "width" "height" }}{{ end -}}
 {{- $policy := partial "content/attributes.html" (dict "attributes" .attributes "allowed" $allowed "position" $position "kind" $label) -}}
 {{- $caption := strings.TrimSpace (index $policy.consumed "caption" | default "") -}}
-{{- $block := hugo.Context.MarkupScope -}}
-{{- if not (hasPrefix $block "td-block/") }}{{ $block = "" }}{{ end -}}
+{{- $block := partial "content/block-scope.html" $page -}}
 {{- $identity := printf "%s:%s:%d" $block $kind .ordinal -}}
 {{- if and (not $alt) (eq $kind "audio") -}}
   {{- if $caption -}}
@@ -79,27 +78,27 @@
 {{- with index $policy.consumed "id" -}}
   {{- $id = partial "book/validate-id.html" (dict "name" $label "label" $label "value" . "position" $position) -}}
 {{- end -}}
-{{- $mediaIDs := $page.Store.Get "tdMediaIDs" | default (dict) -}}
 {{- if $num -}}
   {{- if not $id }}{{ $id = printf "fig-%s" $num }}{{ end -}}
-  {{- if and (isset $mediaIDs $id) (ne (index $mediaIDs $id) $identity) -}}
+  {{- $mediaOwner := $page.Store.Get (print "tdMediaID/" $id) -}}
+  {{- if and $mediaOwner (ne $mediaOwner $identity) -}}
     {{- warnf "%s: duplicate id %q at %s; keeping the first" $label $id $position -}}
     {{- $id = "" -}}
   {{- else if not (partial "book/register-target.html" (dict "page" $page "kind" "fig" "source" $label "num" $num "id" $id "caption" $caption "position" $position "ordinal" .ordinal)) -}}
     {{- $id = "" -}}
   {{- end -}}
 {{- else if $id -}}
-  {{- $bookTargets := $page.Store.Get "tdBookTargets" | default (dict) -}}
-  {{- if isset $bookTargets $id -}}
+  {{- $mediaKey := print "tdMediaID/" $id -}}
+  {{- if $page.Store.Get (print "tdBookTarget/" $id) -}}
     {{- warnf "%s: duplicate id %q at %s; keeping the first" $label $id $position -}}
     {{- $id = "" -}}
-  {{- else if isset $mediaIDs $id -}}
-    {{- if ne (index $mediaIDs $id) $identity -}}
+  {{- else if $mediaOwner := $page.Store.Get $mediaKey -}}
+    {{- if ne $mediaOwner $identity -}}
       {{- warnf "%s: duplicate id %q at %s; keeping the first" $label $id $position -}}
       {{- $id = "" -}}
     {{- end -}}
   {{- else -}}
-    {{- $page.Store.SetInMap "tdMediaIDs" $id $identity -}}
+    {{- $page.Store.Set $mediaKey $identity -}}
   {{- end -}}
 {{- end -}}
 {{- /* Every player needs a name: the bracket text, else the caption, else
@@ -173,11 +172,15 @@
   {{- /* Audio has no picture, so its name is a visible title. */ -}}
   {{- $preloadDefault := "metadata" -}}
   {{- if eq $format "html" -}}
-    {{- $audioSeen := $page.Store.Get "tdAudioSeen" | default (dict) -}}
-    {{- $audioIdx := index $audioSeen $identity | default 0 -}}
+    {{- $pass := hugo.Context.MarkupScope -}}
+    {{- if hasPrefix $pass "td-block/" }}{{ $pass = "" }}{{ end -}}
+    {{- $seenKey := print "tdAudioCount/" $pass -}}
+    {{- $audioKey := print $seenKey "/" $identity -}}
+    {{- $audioIdx := $page.Store.Get $audioKey | default 0 -}}
     {{- if eq $audioIdx 0 -}}
-      {{- $audioIdx = add (len $audioSeen) 1 -}}
-      {{- $page.Store.SetInMap "tdAudioSeen" $identity $audioIdx -}}
+      {{- $audioIdx = add ($page.Store.Get $seenKey | default 0) 1 -}}
+      {{- $page.Store.Set $seenKey $audioIdx -}}
+      {{- $page.Store.Set $audioKey $audioIdx -}}
     {{- end -}}
     {{- if gt $audioIdx 6 }}{{ $preloadDefault = "none" }}{{ end -}}
     {{- $page.Store.Set "hasMedia" true -}}
@@ -361,7 +364,7 @@
       {{- warnf "video: no %s video ID in %q at %s; rendering a link card without a player" $platformName $validated.raw $position -}}
     {{- end -}}
   {{- end -}}
-  {{- $embed := and $player (eq $format "html") (in (partialCached "content/video-embeds.html" . $page.Site.Language.Lang) $platform) -}}
+  {{- $embed := and $player (eq $format "html") (in (partialCached "content/video-embeds.html" . $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name) $platform) -}}
   {{- $cardUrlLine := printf `<p class="td-media__url"><span class="td-media__url-title">%s · %s · </span><a href="%s" rel="external">%s</a></p>` (htmlEscape $name) (htmlEscape $platformName) (htmlEscape $href) (htmlEscape $absolute) -}}
   {{- if in (slice "print" "rss") $format -}}
 {{ $open | safeHTML }}{{ with $posterSrc }}<img class="td-media__poster" src="{{ . }}" alt="{{ $name }}"{{ if gt $posterWidth 0 }} width="{{ $posterWidth }}"{{ end }}{{ if gt $posterHeight 0 }} height="{{ $posterHeight }}"{{ end }} loading="lazy" decoding="async">{{ end }}<p class="td-media__link"><a href="{{ $href }}" rel="external">{{ $name }}</a> · {{ $platformName }} · <span class="td-media__address">{{ $absolute }}</span></p>{{ $figcaption | safeHTML }}</figure>

@@ -1,0 +1,94 @@
+{{- /* Site-scoped static defaults and translated strings for actions/context.html. */ -}}
+{{- $home := . -}}
+{{- $pagePlacement := true -}}
+{{- $assistantLinks := false -}}
+{{- if isset $home.Site.Params.ui "page_context_menu" -}}
+  {{- $raw := index $home.Site.Params.ui "page_context_menu" -}}
+  {{- if reflect.IsMap $raw -}}
+    {{- if isset $raw "enable" -}}
+      {{- $enable := index $raw "enable" -}}
+      {{- if ne (printf "%T" $enable) "bool" }}{{ warnf "params.ui.page_context_menu.enable must be a boolean; got %v; using the default" $enable }}{{ $enable = true }}{{ end -}}
+      {{- $pagePlacement = $enable -}}
+    {{- end -}}
+    {{- if isset $raw "assistant_links" -}}
+      {{- $assistant := index $raw "assistant_links" -}}
+      {{- if ne (printf "%T" $assistant) "bool" }}{{ warnf "params.ui.page_context_menu.assistant_links must be a boolean; got %v; leaving the assistant links off" $assistant }}{{ $assistant = false }}{{ end -}}
+      {{- $assistantLinks = $assistant -}}
+    {{- end -}}
+  {{- else if eq (printf "%T" $raw) "bool" -}}
+    {{- $pagePlacement = $raw -}}
+  {{- else -}}
+    {{- warnf "params.ui.page_context_menu must be a boolean or a map with enable and assistant_links; got %v; using the default" $raw -}}
+  {{- end -}}
+{{- end -}}
+{{- $versionLink := partial "validate.html" (dict
+    "value" (index $home.Site.Params.ui "version_link") "kind" "bool"
+    "fallback" false "key" "params.ui.version_link" "where" "") -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $presetOptions := slice -}}
+{{- $presetKeywords := slice "preset" "style" -}}
+{{- range $preset.offered -}}
+  {{- $title := T (printf "ui_preset_%s" .) -}}
+  {{- $presetOptions = $presetOptions | append (dict "id" . "title" $title "value" . "available" true "disabledReason" "") -}}
+  {{- $presetKeywords = $presetKeywords | append $title -}}
+{{- end -}}
+{{- $presetKeywords = $presetKeywords | append (T "ui_appearance_style") -}}
+{{- $roleIdx := partialCached "content/role-index.html" $home.Site $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $langPeers := partialCached "content/site-peers.html" (dict "site" $home.Site "dimension" "language") $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name "language" -}}
+{{- $hasVersions := partialCached "content/has-versions.html" $home $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $compareEnabled := partialCached "compare/enabled.html" $home $home.Site.BaseURL $home.Site.Language.Lang $home.Site.Version.Name $home.Site.Role.Name -}}
+{{- $unavailable := T "ui_action_unavailable" -}}
+{{- $themeTitle := T "ui_theme_toggle" -}}
+{{- $printPageTitle := T "ui_print_page" -}}
+{{- $roleTitle := $roleIdx.menuName | plainify -}}
+{{- $versionTitle := $home.Site.Params.version_menu | default (T "ui_version") -}}
+{{- $langCode := $home.Site.Language.Locale | default $home.Site.Language.Lang | replaceRE "_" "-" -}}
+{{- $langLabel := $home.Site.Language.Label | default $home.Site.Language.Lang -}}
+{{- return (dict
+  "pagePlacement" $pagePlacement
+  "assistantLinks" $assistantLinks
+  "versionLink" $versionLink
+  "darkMode" $darkMode
+  "preset" $preset
+  "presetOptions" $presetOptions
+  "presetKeywords" $presetKeywords
+  "themeOptions" (slice
+    (dict "id" "auto" "title" (T "ui_theme_auto") "value" "auto" "available" true "disabledReason" "")
+    (dict "id" "light" "title" (T "ui_theme_light") "value" "light" "available" true "disabledReason" "")
+    (dict "id" "dark" "title" (T "ui_theme_dark") "value" "dark" "available" true "disabledReason" ""))
+  "themeKeywords" (slice $themeTitle (T "ui_theme_light") (T "ui_theme_dark"))
+  "multiRole" (gt (len $roleIdx.roles) 1)
+  "multiLang" (gt (len $langPeers) 1)
+  "hasVersions" $hasVersions
+  "compareEnabled" $compareEnabled
+  "langCode" $langCode
+  "langLabel" $langLabel
+  "unavailable" $unavailable
+  "openInPrompt" (T "ui_open_in_prompt")
+  "copyTitle" (T "ui_copy_markdown")
+  "copyLinkTitle" (T "ui_copy_link")
+  "shareKeyword" (T "ui_share")
+  "viewTitle" (T "post_view_markdown")
+  "chatgptTitle" (T "ui_open_in_chatgpt")
+  "claudeTitle" (T "ui_open_in_claude")
+  "browseTitle" (T "ui_shortcut_history")
+  "historyTitle" (T "ui_view_history")
+  "askKeyword" (T "ui_open_in_prompt_label")
+  "editTitle" (T "post_edit_this")
+  "issueTitle" (T "post_create_issue")
+  "childTitle" (T "post_create_child_page")
+  "projectIssueTitle" (T "post_create_project_issue")
+  "printSectionTitle" (T "print_entire_section")
+  "printPageTitle" $printPageTitle
+  "themeTitle" $themeTitle
+  "languageTitle" (T "ui_language_switch")
+  "roleTitle" $roleTitle
+  "versionTitle" $versionTitle
+  "appearanceStyleTitle" (T "ui_appearance_style")
+  "appearanceTitle" (T "ui_appearance")
+  "urlRequired" (printf "URL %s" (T "ui_field_required"))
+  "compareViewTitle" (T "ui_compare_view")
+  "compareShortcutTitle" (T "ui_shortcut_compare")
+  "compareVersionsTitle" (T "ui_shortcut_compare_versions")
+) -}}

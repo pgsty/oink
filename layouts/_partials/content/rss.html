@@ -23,7 +23,7 @@
 {{- $pages = where $pages.ByDate.Reverse "Site.Home" .Site.Home }}
 {{- $pages = partial "content/rss-items.html" (dict "pages" $pages "limit" .Site.Config.Services.RSS.Limit) -}}
 {{- $hasCreators := false -}}
-{{- range $pages }}{{ if partial "authors-resolve.html" . }}{{ $hasCreators = true }}{{ end }}{{ end -}}
+{{- range $pages }}{{ if partial "authors-resolve.html" . }}{{ $hasCreators = true }}{{ break }}{{ end }}{{ end -}}
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"{{ if $hasCreators }} xmlns:dc="http://purl.org/dc/elements/1.1/"{{ end }}>
   <channel>

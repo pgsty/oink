@@ -1,0 +1,8 @@
+{{- /* Hugo preserves an outer search, RSS or target-collection scope during
+       nested RenderString calls. Read the block name for this render only. */ -}}
+{{- $pass := hugo.Context.MarkupScope -}}
+{{- if $pass -}}
+  {{- with .Store.Get (print "tdRenderBlockScope/" $pass) }}{{ return . }}{{ end -}}
+  {{- if hasPrefix $pass "td-block/" }}{{ return (anchorize (strings.TrimPrefix "td-block/" $pass)) }}{{ end -}}
+{{- end -}}
+{{- return "" -}}

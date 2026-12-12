@@ -1,0 +1,7 @@
+{{- /* Stock layouts render their Landing body once before head; a site-owned
+       base can still render main without calling the theme's layout block. */ -}}
+{{- $data := partial .source .page -}}
+{{- if and (eq .source "landing/home-data.html") $data (not (isset $data "sections")) -}}
+  {{- warnf "data/home: sections is required; list the section keys in render order; rendering no sections" -}}
+{{- end -}}
+{{- partial "landing/render.html" (dict "page" .page "data" $data "preload" .preload) -}}

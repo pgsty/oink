@@ -214,6 +214,7 @@
     window.OinkSurfaceCoordinator?.closeOthers('expo-viewer');
     const width = document.documentElement.getBoundingClientRect().width;
     dialog.showModal();
+    document.documentElement.setAttribute('data-td-expo-viewer-open', '');
     // Some overlay/custom scrollbar combinations ignore scrollbar-gutter.
     // Compensate only for space the browser actually removed during locking.
     document.body.style.setProperty('--td-expo-scrollbar-width', `${Math.max(0, document.documentElement.getBoundingClientRect().width - width)}px`);
@@ -321,6 +322,7 @@
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     endDrag(); swipe = null;
+    document.documentElement.removeAttribute('data-td-expo-viewer-open');
     document.body.style.removeProperty('--td-expo-scrollbar-width');
     image.removeAttribute('src');
     image.style.removeProperty('background-image');

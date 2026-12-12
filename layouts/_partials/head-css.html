@@ -18,7 +18,7 @@
   {{- end -}}
 {{- end -}}
 {{- $site := $page.Site -}}
-{{- $preset := partialCached "preset-config.html" "preset-global" $site.Language.Lang -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $sharedHead := (try (templates.Current.Key)).Value -}}
 {{- $bundles := slice -}}
 {{- if or $expo $sharedHead }}{{ $bundles = $bundles | append "expo" }}{{ end -}}
@@ -26,6 +26,6 @@
 {{- if $preset.hasExperimental }}{{ $bundles = $bundles | append "experimental-presets" }}{{ end -}}
 {{- /* An overridden targets partial may pair any HTML content type. The
        stylesheet stays inside a template until the reader or its pane opens. */ -}}
-{{- if and (eq $format "html") (partialCached "compare/enabled.html" $page $site.Language.Lang $site.BaseURL) }}{{ $bundles = $bundles | append "compare" }}{{ end -}}
-{{- partialCached "css/head-links.html" (dict "site" $site "bundles" $bundles)
-    $site.BaseURL $site.Language.Lang $site.Language.Direction $site.Version.Name $site.Role.Name $bundles -}}
+{{- if and (eq $format "html") (partialCached "compare/enabled.html" $page $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name) }}{{ $bundles = $bundles | append "compare" }}{{ end -}}
+{{- partialCached "css/head-links.html" (dict "site" $site "bundles" $bundles "format" $format "preset" $preset.preset "presetMenu" $preset.menu)
+    $site.BaseURL $site.Language.Lang $site.Language.Direction $site.Version.Name $site.Role.Name $bundles $format $preset.preset $preset.menu -}}

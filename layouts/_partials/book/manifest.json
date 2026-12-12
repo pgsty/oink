@@ -12,10 +12,7 @@
 {{- range $page := $pages -}}
   {{- /* Render semantic content once so native hooks and shortcodes register
        the same headings, numbered targets, and xrefs the HTML output owns. */ -}}
-  {{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
-  {{- $page.Store.Set "tdOutputFormat" "html" -}}
-  {{- $discard := $page.Content -}}
-  {{- if $previousFormat }}{{ $page.Store.Set "tdOutputFormat" $previousFormat }}{{ else }}{{ $page.Store.Delete "tdOutputFormat" }}{{ end -}}
+  {{- $discard := ($page.Markup "td-book-targets").Render.Content -}}
   {{- $markdownURL := "" -}}
   {{- with $page.OutputFormats.Get "markdown" }}{{ $markdownURL = .RelPermalink }}{{ end -}}
   {{- if not $markdownURL -}}
@@ -26,13 +23,13 @@
   {{- $headings := slice -}}
   {{- range $page.Fragments.Identifiers }}{{ $headings = $headings | append . }}{{ end -}}
   {{- $targets := slice -}}
-  {{- range ($page.Store.Get "tdBookTargetOrder" | default dict) -}}
+  {{- range ($page.Store.GetSortedMapValues "tdBookTargetOrder") -}}
     {{- $targets = $targets | append (dict
       "id" .id "kind" .kind "num" .num "caption" .caption
     ) -}}
   {{- end -}}
   {{- $xrefs := slice -}}
-  {{- range ($page.Store.Get "tdBookXrefs" | default dict) -}}
+  {{- range ($page.Store.GetSortedMapValues "tdBookXrefs") -}}
     {{- $targetPath := "" -}}
     {{- with .targetPage }}{{ $targetPath = .Path }}{{ end -}}
     {{- $xrefs = $xrefs | append (dict

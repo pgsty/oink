@@ -1,0 +1,16 @@
+{{- /* Shield tag-shaped text in quoted attributes and textarea values before
+       scanning for headings. Comments and script/style bodies have no search text. */ -}}
+{{- $attrs := `(?:[^>"']|"[^"]*"|'[^']*')*` -}}
+{{- $tokens := printf `(?is)<!--.*?-->|<script(?:\s%s)?>.*?</script\s*>|<style(?:\s%s)?>.*?</style\s*>|(<textarea(?:\s%s)?>)(.*?)(</textarea\s*>)|(<[a-z][a-z0-9:._-]*(?:\s%s)?/?>)|([^<]+|<)` $attrs $attrs $attrs $attrs -}}
+{{- range $token := findRESubmatch $tokens . -}}
+  {{- with or (index $token 1) (index $token 4) -}}
+    {{- $inside := strings.TrimSuffix ">" (strings.TrimPrefix "<" .) -}}
+    {{- printf "<%s>" (replace (replace $inside "<" "&lt;") ">" "&gt;") | safeHTML -}}
+    {{- if index $token 1 -}}
+      {{- replace (replace (index $token 2) "<" "&lt;") ">" "&gt;" | safeHTML -}}
+      {{- index $token 3 | safeHTML -}}
+    {{- end -}}
+  {{- else -}}
+    {{- index $token 5 | safeHTML -}}
+  {{- end -}}
+{{- end -}}

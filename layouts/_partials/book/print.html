@@ -4,6 +4,8 @@
 {{- $sequence := partial "book/pages.html" . -}}
 {{- $pages := slice -}}
 {{- range $sequence }}{{ if or (eq . $section) (ne .Params.no_print true) }}{{ $pages = $pages | append . }}{{ end }}{{ end -}}
+{{- $members := newScratch -}}
+{{- range $pages }}{{ $members.Set .Path true }}{{ end -}}
 <div class="td-content td-book-print-cover">
   {{ partial "print/page-heading.html" $section }}
   <nav class="td-book-print-toc" aria-label="{{ T "book_toc" }}">
@@ -15,12 +17,12 @@
   </nav>
 </div>
 {{- range $pages -}}
-  {{- $content := partialCached "print/page-content.html" (dict "page" .) .Site.BaseURL .Language.Lang .RelPermalink -}}
-  {{- $content = partial "book/namespace-print-headings.html" (dict "page" . "content" $content.book "headings" $content.bookHeadings) -}}
+  {{- $content := partialCached "print/page-content.html" (dict "page" .) .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
+  {{- $namespaced := partialCached "book/namespace-print-headings.html" (dict "page" . "content" $content.book "headings" $content.bookHeadings) "ns-book" .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
   {{- if .Store.Get "hasMath" }}{{ $book.Store.Set "hasMath" true }}{{ end -}}
 <section class="td-content td-book-print-page" id="{{ partial "print/page-id.html" . }}" data-td-book-page="{{ .Path }}">
   <h1>{{ with .Params.book_number }}<span class="td-book-number">{{ . }}</span> {{ end }}{{ .Title }}</h1>
   {{ with .Description }}<div class="lead">{{ . | markdownify }}</div>{{ end }}
-  {{ $content }}
+  {{ if strings.Contains $namespaced " data-td-book-member=" }}{{ partial "book/print-member-links.html" (dict "content" $namespaced "members" $members) }}{{ else }}{{ $namespaced }}{{ end }}
 </section>
 {{- end -}}

@@ -182,8 +182,11 @@
 
 /* Disclosure panel. Click-driven only: rows carry side effects, so there are
    no hover or focus-within openers. Above the fixed TOC panel (20) and the
-   floating controls (40); below the drawer backdrop (1040) and dialogs. */
+   floating controls (40); below the drawer backdrop (1040) and dialogs.
+   Display none when closed avoids eagerly downloading fa-brands webfonts for
+   hidden assistant icons until a reader opens the menu. */
 .td-page-actions__menu {
+  display: none;
   position: absolute;
   inset-block-start: calc(100% + 0.35rem);
   inset-inline-end: 0;
@@ -209,10 +212,18 @@
 }
 
 .td-page-actions.td-is-open .td-page-actions__menu {
+  display: block;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0);
+}
+
+@starting-style {
+  .td-page-actions.td-is-open .td-page-actions__menu {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .td-page-actions__item {

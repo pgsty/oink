@@ -32,6 +32,7 @@
 @media (min-width: 1200px) {
   .td-shell-toc__panel {
     position: fixed;
+    contain: layout style;
     inset-block-start: calc(var(--td-ribbons-visible, 0px) + var(--td-shell-nav-h));
     /* Share the sidebar's available height when the footer enters view. */
     inset-block-end: var(--td-shell-footer-offset, 0px);

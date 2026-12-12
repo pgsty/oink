@@ -1,6 +1,6 @@
 {{- $page := . -}}
 {{- $site := $page.Site -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
 {{- $emptySite := partialCached "content/site-empty.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $noindex := partial "ui-param.html" (dict "page" $page "key" "noindex" "default" false) -}}

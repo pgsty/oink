@@ -182,16 +182,16 @@
     });
   };
 
-  function measureCollapse(root) {
+  function readCollapse(root) {
     const limit = Number.parseInt(root.dataset.tdCollapseLines || '', 10);
     const viewport = root.querySelector('[data-td-code-viewport]');
     const button = root.querySelector('[data-td-code-expand]');
-    if (!limit || !viewport || !button) return;
+    if (!limit || !viewport || !button) return null;
     resizeObserver?.observe(viewport);
-    if (root.getClientRects().length === 0) return;
+    if (root.getClientRects().length === 0) return null;
 
     const lines = sourceLines(root);
-    if (lines.length <= limit) return;
+    if (lines.length <= limit) return null;
     const line = lines[limit - 1];
     const viewportRect = viewport.getBoundingClientRect();
     const lineRect = line.getBoundingClientRect();
@@ -203,16 +203,29 @@
     );
     const collapsedHeight =
       lineRect.bottom - viewportRect.top + horizontalScrollbar;
-    if (!Number.isFinite(collapsedHeight) || collapsedHeight <= 1) return;
+    if (!Number.isFinite(collapsedHeight) || collapsedHeight <= 1) return null;
 
+    const isExpanded = root.classList.contains('is-expanded');
+    return {
+      root,
+      button,
+      collapsedHeight,
+      expandedHeight: isExpanded ? viewport.scrollHeight : 0,
+      isExpanded,
+    };
+  }
+
+  function applyCollapse(plan) {
+    if (!plan) return;
+    const { root, button, collapsedHeight, expandedHeight, isExpanded } = plan;
     root.style.setProperty(
       '--td-code-collapsed-height',
       `${collapsedHeight}px`,
     );
-    if (root.classList.contains('is-expanded')) {
+    if (isExpanded) {
       root.style.setProperty(
         '--td-code-expanded-height',
-        `${viewport.scrollHeight}px`,
+        `${expandedHeight}px`,
       );
       setCollapsedFocus(root, false);
     } else {
@@ -220,6 +233,10 @@
       setCollapsedFocus(root, true);
     }
     button.hidden = false;
+  }
+
+  function measureCollapse(root) {
+    applyCollapse(readCollapse(root));
   }
 
   const setExpanded = (root, expanded) => {
@@ -280,9 +297,13 @@
   };
 
   const initialize = (scope = document) => {
-    scope.querySelectorAll('[data-td-code]').forEach((root) => {
-      measureCollapse(root);
+    // Batch all layout measurements before writing collapse styles/classes.
+    const plans = [];
+    scope.querySelectorAll('[data-td-code][data-td-collapse-lines]').forEach((root) => {
+      const plan = readCollapse(root);
+      if (plan) plans.push(plan);
     });
+    plans.forEach(applyCollapse);
     scope.querySelectorAll('[data-td-code-copy]').forEach((button) => {
       if (findCode(resolveRoot(button))) button.hidden = false;
     });
@@ -317,7 +338,16 @@
 
   const start = () => {
     initialize();
-    document.fonts?.ready.then(() => initialize());
+    if (document.querySelector('[data-td-code][data-td-collapse-lines]')) {
+      document.fonts?.ready.then(() => {
+        const plans = [];
+        document.querySelectorAll('[data-td-code][data-td-collapse-lines]').forEach((root) => {
+          const plan = readCollapse(root);
+          if (plan) plans.push(plan);
+        });
+        plans.forEach(applyCollapse);
+      });
+    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start, { once: true });

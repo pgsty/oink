@@ -1,13 +1,13 @@
 {{- /* Hugo's index context has only the default edition's language sites.
        Look up each site's own sitemap so paths and disabled outputs match disk. */ -}}
-{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
 {{- $maps := slice -}}
 {{- range $roles.roles -}}
   {{- $sites := .sites -}}
   {{- if hugo.IsMultihost }}{{ $sites = where $sites "Language.Lang" $.Language.Lang }}{{ end -}}
   {{- range $site := $sites -}}
     {{- if not hugo.IsProduction -}}
-      {{- $local := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+      {{- $local := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
       {{- if not (index $local.byName $site.Role.Name).index }}{{ continue }}{{ end -}}
     {{- end -}}
     {{- with $site.GetPage "/_sitemap" -}}

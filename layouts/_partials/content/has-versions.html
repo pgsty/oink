@@ -1,0 +1,2 @@
+{{- $identity := partialCached "content/version-identity.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- return or $identity.native (gt (len (.Site.Params.versions | default slice)) 0) -}}

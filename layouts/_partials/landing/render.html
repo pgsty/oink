@@ -4,10 +4,13 @@
 {{- $interactive := eq (lower ($page.Store.Get "tdOutputFormat" | default "html")) "html" -}}
 {{- if $interactive }}{{ $page.Store.Set "hasLanding" true }}{{ end -}}
 {{- $rendered := slice -}}
+{{- $leading := and .preload $interactive -}}
 {{- range $index, $section := $sections -}}
-  {{- $rendered = $rendered | append (partial "landing/section.html" (dict
-    "page" $page "home" $data "entry" $section "index" $index
-  )) -}}
+  {{- $sectionHTML := partial "landing/section.html" (dict
+    "page" $page "home" $data "entry" $section "index" $index "leading" $leading
+  ) -}}
+  {{- $rendered = $rendered | append $sectionHTML -}}
+  {{- if and $leading (strings.TrimSpace $sectionHTML) }}{{ $leading = false }}{{ end -}}
 {{- end -}}
 {{- $content := delimit $rendered "" | safeHTML -}}
 {{- partial "code/register-rendered-ids.html" (dict "page" $page "content" $content) -}}

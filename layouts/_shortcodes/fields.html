@@ -1,13 +1,17 @@
 {{- partial "content/shortcode-params.html" (dict "shortcode" . "attributes" true "allowed" (slice "label" "id")) -}}
 {{- $allowed := slice "label" "id" -}}
 {{- $attributes := dict -}}
-{{- if .IsNamedParams }}{{ $attributes = .Params }}{{ end -}}
-{{- $policy := partial "content/attributes.html" (dict
-  "attributes" $attributes "allowed" $allowed
-  "position" .Position "kind" (printf "shortcode %q" .Name)
-) -}}
-{{- $generic := $policy.generic -}}
-{{- $classes := $policy.classes -}}
+{{- $generic := dict -}}
+{{- $classes := slice -}}
+{{- if and .IsNamedParams (gt (len .Params) 0) -}}
+  {{- $attributes = .Params -}}
+  {{- $policy := partial "content/attributes.html" (dict
+    "attributes" $attributes "allowed" $allowed
+    "position" .Position "kind" (printf "shortcode %q" .Name)
+  ) -}}
+  {{- $generic = $policy.generic -}}
+  {{- $classes = $policy.classes -}}
+{{- end -}}
 
 {{- $id := "" -}}
 {{- if and .IsNamedParams (isset .Params "id") -}}
@@ -73,18 +77,26 @@
   {{- end -}}
   {{- $markdown | safeHTML -}}
 {{- else -}}
-  {{- $labelID := printf "td-fields-%s-%s-label" (md5 .Page.RelPermalink) (partial "content/shortcode-ordinal.html" .) -}}
+  {{- $ordinal := partial "content/shortcode-ordinal.html" . -}}
+  {{- $labelID := "" -}}
+  {{- if $label -}}
+    {{- $labelID = printf "td-fields-%s-%s-label" (md5 .Page.RelPermalink) $ordinal -}}
+  {{- end -}}
+  {{- $origin := printf "shortcode %q at %s" .Name .Position -}}
   {{- $items := slice -}}
   {{- range $key, $entry := $entries -}}
-    {{- $meta := partial "content/field-meta.html" (dict
-      "type" $entry.type
-      "required" $entry.required
-      "hasDefault" $entry.hasDefault
-      "default" $entry.default
-    ) -}}
-    {{- $anchor := partial "content/field-anchor.html" (dict "page" $.Page "name" $entry.name "id" $entry.id "identity" (printf "sc%s#%s" (partial "content/shortcode-ordinal.html" $) $key)) -}}
+    {{- $meta := slice -}}
+    {{- if or $entry.type $entry.required $entry.hasDefault -}}
+      {{- $meta = partial "content/field-meta.html" (dict
+        "type" $entry.type
+        "required" $entry.required
+        "hasDefault" $entry.hasDefault
+        "default" $entry.default
+      ) -}}
+    {{- end -}}
+    {{- $anchor := partial "content/field-anchor.html" (dict "page" $.Page "name" $entry.name "id" $entry.id "identity" (printf "sc%s#%s" $ordinal $key)) -}}
     {{- /* The collision-resolved anchor is also the render scope. */ -}}
-    {{- $items = $items | append (dict "name" (htmlEscape $entry.name) "anchor" $anchor "meta" $meta "description" (partial "content/render-block.html" (dict "page" $.Page "scope" $anchor "content" $entry.description "origin" (printf "shortcode %q at %s" $.Name $.Position))) "descriptionMarkdown" false) -}}
+    {{- $items = $items | append (dict "name" (htmlEscape $entry.name) "anchor" $anchor "meta" $meta "description" (partial "content/render-block.html" (dict "page" $.Page "scope" $anchor "content" $entry.description "origin" $origin)) "descriptionMarkdown" false) -}}
   {{- end -}}
   {{- partial "content/fields-list.html" (dict
     "label" $label "labelID" $labelID "entries" $items "format" $outputFormat

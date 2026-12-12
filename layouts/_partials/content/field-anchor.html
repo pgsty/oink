@@ -1,20 +1,22 @@
 {{- $page := .page -}}
-{{- $blockScope := $page.Store.Get "tdRenderBlockScope" | default "" -}}
+{{- $pass := hugo.Context.MarkupScope -}}
+{{- $blockScope := partial "content/block-scope.html" $page -}}
+{{- if hasPrefix $pass "td-block/" }}{{ $pass = "" }}{{ end -}}
 {{- $identity := cond (ne $blockScope "") (printf "%s:%v" $blockScope .identity) (printf "%v" .identity) -}}
 {{- $format := partial "content/markup-format.html" $page -}}
 {{- /* Normalize identifier punctuation before adding collision suffixes. */ -}}
 {{- $slug := strings.Trim (replaceRE `[^\p{L}\p{N}_]+` "-" (lower (printf "%v" .name))) "-" -}}
 {{- if not $slug }}{{ $slug = "entry" }}{{ end -}}
 {{- $base := cond (ne $blockScope "") (printf "field-%s-%s" $blockScope $slug) (printf "field-%s" $slug) -}}
-{{- $registry := $page.Store.Get "tdFieldAnchors" | default (dict) -}}
+{{- $keyPrefix := printf "tdFieldAnchor/%s/%s/" $format $pass -}}
 {{- $id := "" -}}
 {{- /* An author-chosen anchor is used as written unless the page already has it. */ -}}
 {{- with .id -}}
-  {{- $key := printf "%s|%s" $format . -}}
-  {{- $taken := printf "%v" (index $registry $key | default "") -}}
+  {{- $key := print $keyPrefix . -}}
+  {{- $taken := printf "%v" ($page.Store.Get $key | default "") -}}
   {{- if or (not $taken) (eq $taken $identity) -}}
     {{- $id = . -}}
-    {{- $page.Store.SetInMap "tdFieldAnchors" $key $identity -}}
+    {{- $page.Store.Set $key $identity -}}
   {{- else -}}
     {{- warnf "fields: id %q is already used on %s; %q falls back to a generated anchor" . $page.Path $.name -}}
   {{- end -}}
@@ -22,11 +24,11 @@
 {{- range $i := seq 1 64 -}}
   {{- if not $id -}}
     {{- $candidate := cond (eq $i 1) $base (printf "%s-%d" $base $i) -}}
-    {{- $key := printf "%s|%s" $format $candidate -}}
-    {{- $taken := printf "%v" (index $registry $key | default "") -}}
+    {{- $key := print $keyPrefix $candidate -}}
+    {{- $taken := printf "%v" ($page.Store.Get $key | default "") -}}
     {{- if or (not $taken) (eq $taken $identity) -}}
       {{- $id = $candidate -}}
-      {{- $page.Store.SetInMap "tdFieldAnchors" $key $identity -}}
+      {{- $page.Store.Set $key $identity -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -37,6 +39,6 @@
          readable, only these anchors stop being guessable. */ -}}
   {{- $id = printf "%s-%s" $base (strings.Trim (replaceRE `[^\p{L}\p{N}_]+` "-" (lower $identity)) "-") -}}
   {{- warnf "fields: more than 64 entries on %s share the name %q; %q falls back to a position-derived anchor" $page.Path .name $id -}}
-  {{- $page.Store.SetInMap "tdFieldAnchors" (printf "%s|%s" $format $id) $identity -}}
+  {{- $page.Store.Set (print $keyPrefix $id) $identity -}}
 {{- end -}}
 {{- return $id -}}

@@ -60,17 +60,22 @@
   {{- end -}}
   {{- delimit $chunks "\n\n" | safeHTML -}}
 {{- else -}}
-  {{- $base := printf "td-tabs-%s-%s" (md5 .Page.RelPermalink | truncate 8 "") (partial "content/shortcode-ordinal.html" .) -}}
+  {{- $ordinal := partial "content/shortcode-ordinal.html" . -}}
+  {{- $base := printf "td-tabs-%s-%s" (md5 .Page.RelPermalink | truncate 8 "") $ordinal -}}
   {{- /* Peer sets of one group on the same page: the first keeps `<group>-<value>`
          (deep-link target), later ones get a `-2`, `-3` … suffix so ids stay unique.
          Plain and Book Print are separate documents and count independently. */ -}}
   {{- $idPrefix := $base -}}
   {{- if $group -}}
     {{- $printVariant := cond (and (eq $format "print") (.Page.Store.Get "tdBookAggregate")) "book" "plain" -}}
-    {{- $seenKey := printf "tdTabsGroupSeen:%s:%s:%s" $format $printVariant $group -}}
-    {{- $seen := .Page.Store.Get $seenKey | default 0 -}}
-    {{- $seen = add $seen 1 -}}
-    {{- .Page.Store.Set $seenKey $seen -}}
+    {{- $seenKey := printf "tdTabsGroupSeen:%s:%s:%s:%s" $format $printVariant hugo.Context.MarkupScope $group -}}
+    {{- $instanceKey := print $seenKey "/" $ordinal -}}
+    {{- $seen := .Page.Store.Get $instanceKey -}}
+    {{- if not $seen -}}
+      {{- $seen = add (.Page.Store.Get $seenKey | default 0) 1 -}}
+      {{- .Page.Store.Set $seenKey $seen -}}
+      {{- .Page.Store.Set $instanceKey $seen -}}
+    {{- end -}}
     {{- $idPrefix = cond (eq $seen 1) $group (printf "%s-%d" $group $seen) -}}
   {{- end -}}
   {{- $interactive := eq $format "html" -}}

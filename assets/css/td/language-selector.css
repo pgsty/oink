@@ -29,6 +29,7 @@
 }
 
 .td-language-selector--menu > ul {
+  display: none;
   position: absolute;
   inset-block-start: calc(100% + 0.35rem);
   inset-inline-end: 0;
@@ -68,6 +69,7 @@
 }
 
 .td-language-selector--menu:not([data-td-menu-ready]):hover > ul, .td-language-selector--menu.td-is-open > ul {
+  display: block;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -76,11 +78,21 @@
 }
 
 .td-language-selector--menu:not([data-td-menu-ready]):focus-within > ul {
+  display: block;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: none;
   transition-delay: 0ms;
+}
+
+@starting-style {
+  .td-language-selector--menu:not([data-td-menu-ready]):hover > ul,
+  .td-language-selector--menu.td-is-open > ul,
+  .td-language-selector--menu:not([data-td-menu-ready]):focus-within > ul {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
 }
 
 .td-language-selector--menu > ul:hover,

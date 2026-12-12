@@ -81,6 +81,17 @@ def build(base_url: str, public: Path) -> None:
             "starter Book headings are incomplete")
 
     prefix = "/preview/" if "/preview/" in base_url else "/"
+    for page in (home, docs, landing_print, download, read(public, "404.html")):
+        require("speculationrules" not in page, "stock pages must opt out of speculative requests")
+    expected_font = prefix + "webfonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2"
+    require(f'href="{expected_font}" as="font"' in docs and 'as="font"' not in landing_print,
+            "Paper font preload must respect the base path and output format")
+    require(f'as="image" href="{prefix}icons/logo.svg" fetchpriority="high" media="(min-width: 768px)"'
+            in landing.partition("</head>")[0] and 'as="image"' not in landing_print.partition("</head>")[0],
+            "Landing Hero preload must follow the rendered image, visibility breakpoint and output format")
+    chunks = re.findall(r'<script[^>]*src="[^"]*/js/chunks/[^"]*"[^>]*>', docs)
+    require(chunks and all(" defer" in tag for tag in chunks if "language-core." not in tag),
+            "optional first-party chunks must defer in document order")
     for marker in (f'href="{prefix}docs/"', f'href="{prefix}blog/"'):
         require(marker in home, f"starter navigation ignored {prefix}")
     for page in (math, landing):

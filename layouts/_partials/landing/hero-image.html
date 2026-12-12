@@ -1,0 +1,26 @@
+{{- $page := .page -}}
+{{- $hero := .data -}}
+{{- $image := $hero.image -}}
+{{- $imageLight := "" -}}
+{{- $imageDark := "" -}}
+{{- $imageAlt := "" -}}
+{{- if reflect.IsMap $image -}}
+  {{- $imageLight = $image.light | default $image.src | default $image.dark -}}
+  {{- $imageDark = $image.dark | default $image.src | default $image.light -}}
+  {{- $imageAlt = $image.alt | default "" -}}
+{{- else -}}
+  {{- with $image -}}
+    {{- $imageLight = . -}}
+    {{- $imageDark = . -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $imageLight $imageDark -}}
+  {{- $lightURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageLight) "kind" "image") -}}
+  {{- $darkURL := partial "content/url.html" (dict "name" "landing" "parameter" "hero.image" "position" $page.Path "value" (printf "%v" $imageDark) "kind" "image") -}}
+  {{- if and $lightURL.valid $darkURL.valid -}}
+    {{- $lightSrc := (partial "landing/media-resolve.html" (dict "url" $lightURL "page" $page)).src -}}
+    {{- $darkSrc := (partial "landing/media-resolve.html" (dict "url" $darkURL "page" $page)).src -}}
+    {{- return (dict "light" $lightSrc "dark" $darkSrc "alt" $imageAlt "local" (not (or $lightURL.external $darkURL.external))) -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict -}}

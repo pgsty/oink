@@ -1,0 +1,7 @@
+{{- $center := "Powered by [Oink](https://oink.pgsty.com)" -}}
+{{- if isset .Site.Params "footer_center_info" -}}
+  {{- $center = strings.TrimSpace (printf "%v" .Site.Params.footer_center_info) -}}
+{{- end -}}
+{{- with $center -}}
+  {{- $.RenderString (dict "display" "inline") . -}}
+{{- end -}}

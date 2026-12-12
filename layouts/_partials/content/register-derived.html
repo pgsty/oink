@@ -2,11 +2,13 @@
 {{- if eq (partial "content/markup-format.html" $page) "html" -}}
   {{- $html := printf "%s" .html -}}
   {{- $raw := printf "%s" (.raw | default "") -}}
-  {{- if or
-    (strings.Contains $html `type="checkbox"`)
-    (findRE `<(?:i|span)\b[^>]*class=["'][^"']*\bfa-` $raw 1)
-  -}}
-    {{- $page.Store.Set "hasAuthoredA11y" true -}}
+  {{- if not ($page.Store.Get "hasAuthoredA11y" | default false) -}}
+    {{- if or
+      (strings.Contains $html `type="checkbox"`)
+      (and (strings.Contains $raw "fa-") (findRE `<(?:i|span)\b[^>]*class=["'][^"']*\bfa-` $raw 1))
+    -}}
+      {{- $page.Store.Set "hasAuthoredA11y" true -}}
+    {{- end -}}
   {{- end -}}
   {{- $zoom := partial "content/image-zoom-config.html" $page -}}
   {{- if and $zoom.enable (not ($page.Store.Get "hasImageZoom" | default false)) -}}
@@ -14,12 +16,11 @@
       {{- $page.Store.Set "hasImageZoom" true -}}
     {{- end -}}
   {{- end -}}
-  {{- $drawioHTML := replaceRE `(?i)<img\b[^>]*\bclass=["'][^"']*\b(?:td-media-card__poster|td-social__avatar|td-map__thumb)\b[^"']*["'][^>]*>` "" $html -}}
-  {{- if and
-    (partial "config-enabled.html" (dict "value" $page.Site.Params.drawio "key" "params.drawio"))
-    (findRE `(?i)<img\b[^>]*\bsrc=["'][^"']+[.](?:png|svg)(?:[?#][^"']*)?["']` $drawioHTML 1)
-  -}}
-    {{- $page.Store.Set "hasDrawio" true -}}
+  {{- if and (not ($page.Store.Get "hasDrawio" | default false)) (partialCached "config-enabled.html" (dict "value" $page.Site.Params.drawio "key" "params.drawio") $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name "drawio") (findRE `(?i)<img\b` $html 1) -}}
+    {{- $drawioHTML := replaceRE `(?i)<img\b[^>]*\bclass=["'][^"']*\b(?:td-media-card__poster|td-social__avatar|td-map__thumb)\b[^"']*["'][^>]*>` "" $html -}}
+    {{- if findRE `(?i)<img\b[^>]*\bsrc=["'][^"']+[.](?:png|svg)(?:[?#][^"']*)?["']` $drawioHTML 1 -}}
+      {{- $page.Store.Set "hasDrawio" true -}}
+    {{- end -}}
   {{- end -}}
   {{- partial "content/check-timeline.html" (dict "page" $page "html" $html "raw" $raw) -}}
 {{- end -}}

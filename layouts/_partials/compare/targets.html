@@ -7,9 +7,9 @@
 {{- $archivePage := 1 -}}
 {{- if and (eq $format "html") (.Store.Get "tdBlogPaginated") }}{{ $archivePage = .Paginator.PageNumber }}{{ end -}}
 {{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{- if and (not $emptySite) (partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL) (eq $format "html") .File (in (slice "docs" "book" "blog") .Type) (not .Draft) (le $archivePage 1) -}}
+{{- if and (not $emptySite) (partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name) (eq $format "html") .File (in (slice "docs" "book" "blog") .Type) (not .Draft) (le $archivePage 1) -}}
   {{- $roleName := .Site.Role.Name -}}
-  {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+  {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{- $roleDesc := index $roleIdx.byName $roleName -}}
   {{- $visited := dict (printf "%s|%s" .Site.Version.Name .Language.Lang) . -}}
   {{- $frontier := slice . -}}
@@ -38,7 +38,7 @@
       {{- with index $visited (printf "%s|%s" $ver $lang) -}}
         {{- $cand := . -}}
         {{- $targetOrigin := urls.Parse $cand.Permalink -}}
-        {{- if and (not $cand.Draft) (in (slice "docs" "book" "blog") $cand.Type) (eq $origin.Scheme $targetOrigin.Scheme) (eq $origin.Host $targetOrigin.Host) (partialCached "compare/enabled.html" $cand $cand.Site.Language.Lang $cand.Site.BaseURL) -}}
+        {{- if and (not $cand.Draft) (in (slice "docs" "book" "blog") $cand.Type) (eq $origin.Scheme $targetOrigin.Scheme) (eq $origin.Host $targetOrigin.Host) (partialCached "compare/enabled.html" $cand $cand.Site.BaseURL $cand.Site.Language.Lang $cand.Site.Version.Name $cand.Site.Role.Name) -}}
           {{- with partial "content/published-html.html" $cand -}}
             {{- $targets = $targets | append (dict
               "url" .RelPermalink

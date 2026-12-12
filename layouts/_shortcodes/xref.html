@@ -55,10 +55,13 @@
   {{- warnf "shortcode %q: an anchor-only reference requires inner link text at %s; using the anchor as its text" .Name .Position -}}
   {{- $label = $anchor -}}
 {{- end -}}
+{{- $member := "" -}}
+{{- $readerHref := $href -}}
 {{- if and (eq $format "print") (.Page.Store.Get "tdBookAggregate") $targetPage -}}
   {{- $navRoot := partial "shell/sidebar-root.html" .Page -}}
-  {{- $inAggregate := and (ne $targetPage.Params.no_print true) (or (eq $targetPage $navRoot) ($targetPage.IsDescendant $navRoot)) -}}
+  {{- $inAggregate := or (eq $targetPage $navRoot) ($targetPage.IsDescendant $navRoot) -}}
   {{- if and $inAggregate (partial "content/renders-page.html" $targetPage) (partial "shell/nav-page-enabled.html" $targetPage) -}}
+    {{- $member = $targetPage.Path -}}
     {{- if $targetPage.Fragments.Identifiers.Contains $anchor -}}
       {{- $anchor = partial "book/aggregate-heading-anchor.html" (dict "page" $targetPage "anchor" $anchor) -}}
     {{- end -}}
@@ -80,5 +83,5 @@
 {{- else if $missingTarget -}}
 {{ $label }}
 {{- else -}}
-<a class="td-book-xref{{ with $kind }} td-book-xref--{{ . }}{{ end }}" href="{{ $href }}"{{ with $kind }} data-td-book-kind="{{ . }}" data-td-book-num="{{ $num }}"{{ end }}>{{ $label }}</a>
+<a class="td-book-xref{{ with $kind }} td-book-xref--{{ . }}{{ end }}"{{ with $member }} data-td-book-member="{{ . }}" data-td-book-reader-url="{{ $readerHref }}"{{ end }} href="{{ $href }}"{{ with $kind }} data-td-book-kind="{{ . }}" data-td-book-num="{{ $num }}"{{ end }}>{{ $label }}</a>
 {{- end -}}

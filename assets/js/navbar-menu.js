@@ -492,9 +492,13 @@
           var maxW = computeMaxMenuWidth();
           if (maxW < 0) return;
 
-          nav.removeAttribute('data-td-nav-compact');
+          if (nav.hasAttribute('data-td-nav-compact')) {
+            nav.removeAttribute('data-td-nav-compact');
+          }
           items.forEach(function (item) {
-            item.removeAttribute('data-td-nav-overflowed');
+            if (item.hasAttribute('data-td-nav-overflowed')) {
+              item.removeAttribute('data-td-nav-overflowed');
+            }
           });
 
           // Stage 1: Full labels (or CSS-compact icons below 992px).
@@ -573,8 +577,15 @@
       update();
 
       if (typeof ResizeObserver === 'function') {
+        var navSizeKey = function () {
+          return (nav.clientWidth || 0) + '|' + (brand ? brand.offsetWidth : 0) + '|' + (util ? util.offsetWidth : 0);
+        };
+        var lastNavKey = navSizeKey();
         var ro = new ResizeObserver(function () {
-          update();
+          var key = navSizeKey();
+          if (key === lastNavKey) return;
+          lastNavKey = key;
+          scheduleUpdate();
         });
         ro.observe(nav);
         if (brand) ro.observe(brand);

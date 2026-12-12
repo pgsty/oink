@@ -1,26 +1,33 @@
-{{- $sidebarCacheLimit := partial "validate.html" (dict
-    "value" .Site.Params.ui.sidebar_cache_limit "kind" "int"
-    "min" 1 "fallback" 500 "key" "params.ui.sidebar_cache_limit") -}}
+{{- $defaults := partialCached "shell/sidebar-defaults.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $sidebarCacheLimit := $defaults.cacheLimit -}}
 {{- $sidebarRoot := partial "shell/sidebar-root.html" . -}}
 {{- $rootKey := or $sidebarRoot.RelPermalink $sidebarRoot.Path -}}
 {{- $iconPolicy := partial "shell/sidebar-icon-policy.html" . -}}
 {{- $language := .Site.Language.Lang -}}
-{{- $compact := partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_menu_compact")) "kind" "bool"
-    "fallback" true "key" "params.ui.sidebar_menu_compact"
-    "where" (cond (isset .Params "sidebar_menu_compact") .Path "")) -}}
-{{- $foldable := partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_menu_foldable")) "kind" "bool"
-    "fallback" true "key" "params.ui.sidebar_menu_foldable"
-    "where" (cond (isset .Params "sidebar_menu_foldable") .Path "")) -}}
-{{- $expandLevels := partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_expand_levels")) "kind" "int"
-    "min" 0 "fallback" 2 "key" "params.ui.sidebar_expand_levels"
-    "where" (cond (isset .Params "sidebar_expand_levels") .Path "")) -}}
-{{- $overflow := partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_item_overflow")) "kind" "enum"
-    "allowed" (slice "ellipsis" "wrap") "fallback" "ellipsis" "key" "params.ui.sidebar_item_overflow"
-    "where" (cond (isset .Params "sidebar_item_overflow") .Path "")) -}}
+{{- $compact := $defaults.compact -}}
+{{- if isset .Params "sidebar_menu_compact" -}}
+  {{- $compact = partial "validate.html" (dict
+      "value" .Params.sidebar_menu_compact "kind" "bool"
+      "fallback" true "key" "params.ui.sidebar_menu_compact" "where" .Path) -}}
+{{- end -}}
+{{- $foldable := $defaults.foldable -}}
+{{- if isset .Params "sidebar_menu_foldable" -}}
+  {{- $foldable = partial "validate.html" (dict
+      "value" .Params.sidebar_menu_foldable "kind" "bool"
+      "fallback" true "key" "params.ui.sidebar_menu_foldable" "where" .Path) -}}
+{{- end -}}
+{{- $expandLevels := $defaults.expandLevels -}}
+{{- if isset .Params "sidebar_expand_levels" -}}
+  {{- $expandLevels = partial "validate.html" (dict
+      "value" .Params.sidebar_expand_levels "kind" "int"
+      "min" 0 "fallback" 2 "key" "params.ui.sidebar_expand_levels" "where" .Path) -}}
+{{- end -}}
+{{- $overflow := $defaults.overflow -}}
+{{- if isset .Params "sidebar_item_overflow" -}}
+  {{- $overflow = partial "validate.html" (dict
+      "value" .Params.sidebar_item_overflow "kind" "enum"
+      "allowed" (slice "ellipsis" "wrap") "fallback" "ellipsis" "key" "params.ui.sidebar_item_overflow" "where" .Path) -}}
+{{- end -}}
 {{- $sidebarHeadings := partial "ui-param.html" (dict "page" . "key" "sidebar_headings") -}}
 {{- $sidebarHeadingsType := printf "%T" $sidebarHeadings -}}
 {{- $pageSpecific := and (eq .Type "book") (ne $sidebarHeadingsType "<nil>") (or (ne $sidebarHeadingsType "bool") $sidebarHeadings) -}}
@@ -36,10 +43,12 @@
   "foldable" $foldable
   "expandLevels" $expandLevels
   "overflow" $overflow
+  "rootEnabled" $defaults.rootEnabled
+  "truncate" $defaults.truncate
 -}}
 {{- $docsNavSections := slice -}}
 {{- if and (in (slice "docs" "book") .Type) (ne $sidebarRoot .Site.Home) -}}
-  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" . "root" $sidebarRoot) $rootKey .Site.Language.Lang -}}
+  {{- $docsNavSections = partialCached "shell/docs-nav-sections.html" (dict "page" . "root" $sidebarRoot) $rootKey .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- end -}}
 {{- $args = merge $args (dict "sections" $docsNavSections) -}}
 {{- $tree := "shell/sidebar-tree.html" -}}
@@ -48,9 +57,9 @@
 {{- end -}}
 {{- if $cacheSidebar -}}
   {{- if eq $tree "shell/docs-sidebar-tree.html" -}}
-    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $foldable $overflow -}}
+    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $foldable $overflow $iconPolicy .Site.Version.Name .Site.Role.Name -}}
   {{- else -}}
-    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $compact $foldable $expandLevels $overflow -}}
+    {{- partialCached $tree $args .Site.BaseURL $rootKey $language $compact $foldable $expandLevels $overflow $iconPolicy .Site.Version.Name .Site.Role.Name -}}
   {{- end -}}
 {{- else -}}
   {{- partial $tree $args -}}

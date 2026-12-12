@@ -1,25 +1,29 @@
 {{/* cSpell:ignore docsearch markmap plantuml katex */ -}}
 {{ $shell := partial "shell/chrome-enabled.html" . -}}
 {{ $localSearch := partial "shell/search-enabled.html" . -}}
-{{ $hasGoogleSearch := ne (.Site.Params.gcs_engine_id | default "") "" -}}
-{{ $markmapEnabled := .Site.Params.markmap | default false -}}
-{{ if ne (printf "%T" $markmapEnabled) "bool" -}}
-  {{ warnidf (printf "validate:bool:params.markmap:%v" $markmapEnabled) "params.markmap must be a boolean; got %v; using false" $markmapEnabled -}}
-  {{ $markmapEnabled = false -}}
-{{ end -}}
-{{ $plantumlEnabled := partial "config-enabled.html" (dict "value" .Site.Params.plantuml "key" "params.plantuml") -}}
-{{ $drawioEnabled := partial "config-enabled.html" (dict "value" .Site.Params.drawio "key" "params.drawio") -}}
-{{ $hasMarkmap := and $markmapEnabled (.Page.Store.Get "hasMarkmap") (eq (lower (.Page.Store.Get "tdOutputFormat" | default "html")) "html") -}}
-{{ $hasGiscus := .Page.Store.Get "hasGiscus" | default false -}}
+{{ $siteCfg := partialCached "scripts/site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{ $hasGoogleSearch := $siteCfg.hasGoogleSearch -}}
+{{ $markmapEnabled := $siteCfg.markmapEnabled -}}
+{{ $plantumlEnabled := $siteCfg.plantumlEnabled -}}
+{{ $plantumlServer := $siteCfg.plantumlServer -}}
+{{ $plantumlSVG := $siteCfg.plantumlSVG -}}
+{{ $plantumlSVGURL := $siteCfg.plantumlSVGURL -}}
+{{ $drawioEnabled := $siteCfg.drawioEnabled -}}
+{{ $drawioServer := $siteCfg.drawioServer -}}
 {{ $interactiveOutput := eq (lower (.Page.Store.Get "tdOutputFormat" | default "html")) "html" -}}
+{{ $hasMarkmap := and $markmapEnabled (.Page.Store.Get "hasMarkmap") $interactiveOutput -}}
+{{ $hasGiscus := .Page.Store.Get "hasGiscus" | default false -}}
 {{/* Global action keys (language/theme/navbar/search) also belong on landing
      and ordinary pages; keyboard-nav.js keeps tree, pager, and zen bindings
      scoped to shell chrome at runtime. */ -}}
 {{ $hasKeyboardNav := and $interactiveOutput (partial "shell/keyboard-enabled.html" .) -}}
-{{ $richCopyParam := (partial "ui-param.html" (dict "page" . "key" "rich_copy")) -}}
-{{ if and (ne $richCopyParam nil) (ne (printf "%T" $richCopyParam) "bool") -}}
-  {{ warnidf (printf "validate:bool:params.ui.rich_copy:%v" $richCopyParam) "params.ui.rich_copy must be a boolean; got %v; using true" $richCopyParam -}}
-  {{ $richCopyParam = true -}}
+{{ $richCopyParam := $siteCfg.richCopy -}}
+{{ if isset .Params "rich_copy" -}}
+  {{ $richCopyParam = index .Params "rich_copy" -}}
+  {{ if and (ne $richCopyParam nil) (ne (printf "%T" $richCopyParam) "bool") -}}
+    {{ warnidf (printf "validate:bool:params.ui.rich_copy:%v" $richCopyParam) "params.ui.rich_copy must be a boolean; got %v; using true" $richCopyParam -}}
+    {{ $richCopyParam = true -}}
+  {{ end -}}
 {{ end -}}
 {{ $hasRichCopy := and $interactiveOutput (ne $richCopyParam false) -}}
 {{ $footerData := dict -}}
@@ -27,8 +31,10 @@
   {{ $footerData = partial "footer-data.html" . -}}
 {{ end -}}
 {{ $hasFooterCollapse := and $interactiveOutput (or $footerData.brand $footerData.columns) -}}
-{{ $imageZoomConfig := partial "content/image-zoom-config.html" . -}}
-{{ $hasImageZoom := and $interactiveOutput $imageZoomConfig.enable (.Page.Store.Get "hasImageZoom" | default false) -}}
+{{ $hasImageZoom := false -}}
+{{ if and $interactiveOutput (.Page.Store.Get "hasImageZoom" | default false) -}}
+  {{ $hasImageZoom = (partial "content/image-zoom-config.html" .).enable -}}
+{{ end -}}
 {{ $hasCodeRuntime := and $interactiveOutput (.Page.Store.Get "hasCodeRuntime" | default false) -}}
 {{ $hasAssetList := and $interactiveOutput (.Page.Store.Get "hasAssetList" | default false) -}}
 {{ $hasLanding := and $interactiveOutput (.Page.Store.Get "hasLanding" | default false) -}}
@@ -42,40 +48,8 @@
   {{ partial "scripts/markmap.html" . -}}
 {{ end -}}
 
-{{ $plantumlSVGURL := "" -}}
-{{ $plantumlSVG := false -}}
-{{ $plantumlServer := false -}}
-{{ if reflect.IsMap .Site.Params.plantuml -}}
-  {{ if isset .Site.Params.plantuml "svg_image_url" -}}
-    {{ $plantumlSVGURL = index .Site.Params.plantuml "svg_image_url" -}}
-    {{ $plantumlServer = or (ne (printf "%T" $plantumlSVGURL) "string") (ne $plantumlSVGURL "") -}}
-  {{ end -}}
-  {{ if isset .Site.Params.plantuml "svg" -}}
-    {{ $plantumlSVG = partial "validate.html" (dict "value" (index .Site.Params.plantuml "svg") "kind" "bool" "fallback" false "key" "params.plantuml.svg") -}}
-  {{ end -}}
-{{ end -}}
-{{ if and $plantumlEnabled $plantumlServer -}}
-  {{ $endpoint := partial "content/url.html" (dict "label" "params.plantuml" "parameter" "svg_image_url" "position" "site configuration" "value" $plantumlSVGURL "kind" "image") -}}
-  {{ $plantumlEnabled = $endpoint.valid -}}
-  {{ $plantumlSVGURL = $endpoint.href -}}
-{{ end -}}
 {{ $hasPlantuml := and $interactiveOutput $plantumlEnabled (.Page.Store.Get "hasPlantuml") -}}
-{{ $drawioServer := "" -}}
-{{ if reflect.IsMap .Site.Params.drawio }}{{ $drawioServer = index .Site.Params.drawio "drawio_server" | default "" }}{{ end -}}
-{{ if and $drawioEnabled (not $drawioServer) -}}
-  {{ warnf "params.drawio.enable requires an explicit params.drawio.drawio_server; the theme does not default to the public Draw.io service, so Diagrams.net stays off" -}}{{ $drawioEnabled = false -}}
-{{ end -}}
-{{ if $drawioEnabled -}}
-  {{ $endpoint := partial "content/url.html" (dict "label" "params.drawio" "parameter" "drawio_server" "position" "site configuration" "value" $drawioServer "kind" "image") -}}
-  {{ $drawioEnabled = $endpoint.valid -}}
-  {{ $drawioServer = $endpoint.href -}}
-{{ end -}}
 {{ $drawioActive := and $interactiveOutput $drawioEnabled (.Store.Get "hasDrawio") -}}
-{{/* Validate the other network opt-ins on every page, as above, so an
-     incomplete setting warns before any page uses it. Both resolvers are
-     cached per language; their results feed media.html and the map fence. */ -}}
-{{ $_ := partialCached "content/video-embeds.html" . .Site.Language.Lang -}}
-{{ $_ = partialCached "content/map-config.html" . .Site.Language.Lang -}}
 {{ if $drawioActive -}}
 <script type="application/json" id="td-drawio-config">{{ dict "server" $drawioServer "edit" (T "ui_drawio_edit") "close" (T "ui_search_close") | jsonify | safeJS }}</script>
 {{ end -}}
@@ -86,21 +60,14 @@
 <script type="application/json" id="td-action-manifest">{{ partial "actions/manifest.html" . | jsonify | safeJS }}</script>
 
 {{/* The body-end hook can use these APIs immediately. Keep these scripts synchronous when a site defers optional chunks. */ -}}
-{{ $actions := slice
+{{ partialCached "script-sync-resource.html" (dict "target" "js/actions.js" "members" (slice
   (resources.Get "js/clipboard.js")
   (resources.Get "js/surface-coordinator.js")
   (resources.Get "js/action-registry.js")
-  (resources.Get "js/page-actions.js")
-  | resources.Concat "js/actions.js" -}}
-{{ if hugo.IsProduction -}}
-  {{ $actions = $actions | minify | fingerprint -}}
-  <script src="{{ $actions.RelPermalink }}" integrity="{{ $actions.Data.Integrity }}" crossorigin="anonymous"></script>
-{{ else -}}
-  <script src="{{ $actions.RelPermalink }}"></script>
-{{ end -}}
+  (resources.Get "js/page-actions.js"))) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "js/actions.js" -}}
 {{ if $interactiveOutput -}}
   {{ if or $hasKeyboardNav $localSearch -}}
-  <label class="td-shortcut-preference d-print-none" data-td-shortcut-preference="{{ (urls.Parse .Site.BaseURL).EscapedPath }}" hidden><input type="checkbox" checked> {{ T "ui_single_key_shortcuts" }}</label>
+  <label class="td-shortcut-preference d-print-none" data-td-shortcut-preference="{{ $siteCfg.baseEscapedPath }}" hidden><input type="checkbox" checked> {{ $siteCfg.shortcutLabel }}</label>
   {{ end -}}
   {{ $core := slice
     (resources.Get "js/base.js")
@@ -113,13 +80,7 @@
     {{ $core = $core | append (resources.Get "js/language-preference.js") -}}
     {{ $coreTarget = "js/chunks/language-core.js" -}}
   {{ end -}}
-  {{ $core = $core | resources.Concat $coreTarget -}}
-  {{ if hugo.IsProduction -}}
-    {{ $core = $core | minify | fingerprint -}}
-    <script src="{{ $core.RelPermalink }}" integrity="{{ $core.Data.Integrity }}" crossorigin="anonymous"></script>
-  {{ else -}}
-    <script src="{{ $core.RelPermalink }}"></script>
-  {{ end -}}
+  {{ partialCached "script-sync-resource.html" (dict "target" $coreTarget "members" $core) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $coreTarget -}}
 {{ end -}}
 
 {{/* Optional first-party runtimes publish as stable capability chunks. Page
@@ -131,7 +92,7 @@
 {{ end -}}
 {{ if or $hasMermaid (and $hasPlantuml (not $plantumlServer)) -}}
   {{ partial "content/diagram-zoom-dialog.html" . -}}
-  {{ partialCached "script-resource.html" (dict "target" "js/chunks/diagram.js" "members" (slice (resources.Get "js/diagram.js"))) .Site.BaseURL "js/chunks/diagram.js" -}}
+  {{ partialCached "script-resource.html" (dict "target" "js/chunks/diagram.js" "members" (slice (resources.Get "js/diagram.js"))) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "js/chunks/diagram.js" -}}
 {{ end -}}
 {{ if and $hasPlantuml (not $plantumlServer) -}}
   {{ partial "scripts/plantuml.html" . -}}
@@ -188,7 +149,7 @@
 {{ end -}}
 {{ if $hasMap -}}
   {{/* The map fence sets hasMap only when params.map is complete. */ -}}
-  {{ $mapConfig := partialCached "content/map-config.html" . .Site.Language.Lang -}}
+  {{ $mapConfig := partialCached "content/map-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{ $leafletCSS := resources.Get "third_party/leaflet/leaflet.css" -}}
   {{ if hugo.IsProduction }}{{ $leafletCSS = $leafletCSS | minify | fingerprint }}{{ end -}}
   <link rel="stylesheet" href="{{ $leafletCSS.RelPermalink }}"
@@ -272,13 +233,13 @@
 {{/* After the palette, so the history overlay stacks above it while the
      palette fades out behind a "Browsing history" command. */ -}}
 {{ if $hasKeyboardNav }}{{ partialCached "shell/history-dialog.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name }}{{ end -}}
-{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.Language.Lang -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{ if and $interactiveOutput $darkMode.enable -}}
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/dark-mode.js" "members" (slice (resources.Get "js/dark-mode.js"))) -}}
 {{ end -}}
 {{- /* The Appearance menu (style and/or mode) renders only when the site offers
      a choice; its runtime follows the same condition. */ -}}
-{{ if and $interactiveOutput (or $darkMode.showMenu (partialCached "preset-config.html" "preset-global" .Site.Language.Lang).menu) -}}
+{{ if and $interactiveOutput (or $darkMode.showMenu (partialCached "preset-config.html" "preset-global" .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).menu) -}}
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/appearance.js" "members" (slice (resources.Get "js/appearance.js"))) -}}
 {{ end -}}
 {{ if and $interactiveOutput $hasGiscus -}}
@@ -342,10 +303,10 @@
 {{ end -}}
 {{ if $hasImageZoom }}{{ partial "content/image-zoom-dialog.html" . }}{{ end -}}
 {{ range $jsChunks -}}
-  {{ partialCached "script-resource.html" . $.Site.BaseURL .target -}}
+  {{ partialCached "script-resource.html" . $.Site.BaseURL $.Site.Language.Lang $.Site.Version.Name $.Site.Role.Name .target -}}
 {{ end -}}
 
-{{ if partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{ if partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
   {{ template "algolia/scripts" .Site.Params.search.algolia -}}
 {{ end -}}
 {{ partial "compare/scripts.html" . -}}

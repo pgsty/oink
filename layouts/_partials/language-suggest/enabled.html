@@ -13,5 +13,6 @@
         (printf "%v" $pageVal) .Path $enabled -}}
   {{- end -}}
 {{- end -}}
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
-{{- return (and $enabled (gt (len $targets) 1)) -}}
+{{- if not $enabled }}{{ return false }}{{ end -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink -}}
+{{- return (gt (len $targets) 1) -}}

@@ -23,7 +23,7 @@
 {{- end -}}
 {{- $stub := "" -}}
 {{- if and (not .historyOnly) $path (or (eq $platform "github") (index $cfg.urls "create_child")) -}}
-  {{- with resources.Get "stubs/new-page-template.md" }}{{ $stub = .Content }}{{ end -}}
+  {{- $stub = partialCached "actions/new-page-stub.html" $p.Site $p.Site.BaseURL $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
 {{- end -}}
 {{- $values := dict "repo" $repo "project_repo" ($product.url | default "") "branch" $branch "path" $path "dir" $dir
       "branch_path" $branchPath "branch_dir" $branchDir "title" $p.Title "filename" "change-me.md" "template" $stub "hash" $hash -}}
@@ -46,7 +46,8 @@
 {{- $ready := dict "edit" $path "history" $path "create_child" $path "create_issue" (and $p.File $repo)
       "create_project_issue" $product.url "commit" (and $commitRepo.url $hash) -}}
 {{- if .historyOnly }}{{ $ready = dict "history" $path }}{{ end -}}
-{{- $links := dict "repoPath" $branchPath -}}
+{{- $links := newScratch -}}
+{{- $links.Set "repoPath" $branchPath -}}
 {{- range $action, $available := $ready -}}
   {{- if not $available }}{{ continue }}{{ end -}}
   {{- $override := index $cfg.urls $action -}}
@@ -89,6 +90,6 @@
       {{- if not (and $checked.valid $checked.external) }}{{ $url = "" }}{{ end -}}
     {{- end -}}
   {{- end -}}
-  {{- $links = merge $links (dict $action $url) -}}
+  {{- $links.Set $action $url -}}
 {{- end -}}
-{{- return $links -}}
+{{- return $links.Values -}}

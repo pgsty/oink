@@ -1,6 +1,6 @@
 {{- $home := partialCached "content/reader-home.html" .Site .Site -}}
 {{- $config := partialCached "shell/config.html" . .Site.Language.Lang -}}
-{{- $hasAlgolia := partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{- $hasAlgolia := partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $hasOnlineSearch := or .Site.Params.gcs_engine_id $hasAlgolia -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* The sidebar owns its identity row even when the global navbar exists:

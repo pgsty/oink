@@ -1,0 +1,8 @@
+{{- /* Capture an opening tag that needs inspection, or copy a run of ordinary
+       markup intact. Quoted values and raw-text bodies are indivisible. RE2
+       handles the common text, closing tags and class-only spans in one pass. */ -}}
+{{- $attrs := `(?:[^>"']|"[^"]*"|'[^']*')*` -}}
+{{- $opaque := printf `<!--.*?-->|<!\[CDATA\[.*?\]\]>|<script(?:\s%s)?>.*?</script\s*>|<style(?:\s%s)?>.*?</style\s*>|<textarea(?:\s%s)?>.*?</textarea\s*>|<title(?:\s%s)?>.*?</title\s*>` $attrs $attrs $attrs $attrs -}}
+{{- $value := `(?:"[^"]*"|'[^']*'|[^\s>"']+)` -}}
+{{- $ordinary := printf `<[a-z][a-z0-9:._-]*(?:\s+(?:class|style|title|role|tabindex|aria-[\w.-]+|data-[\w.-]+)(?:\s*=\s*%s)?)*\s*/?>` $value -}}
+{{- return (findRESubmatch (printf `(?is)(?:%s|[^<]+|</[a-z][a-z0-9:._-]*\s*>|%s)+|(<[a-z][a-z0-9:._-]*(?:\s%s)?/?>)|<` $opaque $ordinary $attrs) .) -}}

@@ -18,11 +18,20 @@
     if (source === 'api' && item && item.classList.contains('td-active-path')) expanded = true;
     var changed = record.expanded !== expanded;
     if (!expanded && record.target.contains(document.activeElement)) record.button.focus();
-    record.button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    record.target.classList.toggle('td-is-open', expanded);
-    record.target.inert = !expanded;
+    var ariaExpanded = expanded ? 'true' : 'false';
+    if (!record.button.getAttribute || record.button.getAttribute('aria-expanded') !== ariaExpanded) {
+      record.button.setAttribute('aria-expanded', ariaExpanded);
+    }
+    if (!record.target.classList.contains || record.target.classList.contains('td-is-open') !== expanded) {
+      record.target.classList.toggle('td-is-open', expanded);
+    }
+    if (record.target.inert !== !expanded) {
+      record.target.inert = !expanded;
+    }
     var label = expanded ? record.button.dataset.tdLabelCollapse : record.button.dataset.tdLabelExpand;
-    if (label) record.button.setAttribute('aria-label', label);
+    if (label && (!record.button.getAttribute || record.button.getAttribute('aria-label') !== label)) {
+      record.button.setAttribute('aria-label', label);
+    }
     record.expanded = expanded;
     if (changed) document.dispatchEvent(new CustomEvent('oink:sidebar-disclosure', {
       detail: { id: id, expanded: expanded, source: source },

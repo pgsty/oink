@@ -15,7 +15,7 @@
   {{- if and (not $defaultLangSite.Language.IsDefault) .Language.IsDefault }}{{ $defaultLangSite = . }}{{ end -}}
 {{- end -}}
 {{- if and (not $defaultRole) (gt (len $defined) 0) }}{{ $defaultRole = index $defined 0 }}{{ end -}}
-{{- $cfg := partialCached "content/role-config.html" (dict "site" $callerSite "defined" $defined) $callerSite.BaseURL $callerSite.Language.Lang -}}
+{{- $cfg := partialCached "content/role-config.html" (dict "site" $callerSite "defined" $defined) $callerSite.BaseURL $callerSite.Language.Lang $callerSite.Version.Name $callerSite.Role.Name -}}
 
 {{- $byName := dict -}}
 {{- $list := slice -}}
@@ -93,7 +93,7 @@
   {{- with first 1 (where $roleSites "Language.Lang" $defaultLanguage) -}}
     {{- $peerSite := index . 0 -}}
     {{- if ne $peerSite.Language.Lang $callerSite.Language.Lang -}}
-      {{- $peerCfg := index (partialCached "content/role-config.html" (dict "site" $peerSite "defined" $defined) $peerSite.BaseURL $peerSite.Language.Lang).roles $roleName -}}
+      {{- $peerCfg := index (partialCached "content/role-config.html" (dict "site" $peerSite "defined" $defined) $peerSite.BaseURL $peerSite.Language.Lang $peerSite.Version.Name $peerSite.Role.Name).roles $roleName -}}
       {{- $listed = and $listed $peerCfg.listed -}}
       {{- $indexed = and $indexed $peerCfg.index -}}
       {{- if eq $label $roleName }}{{ $label = $peerCfg.label }}{{ end -}}

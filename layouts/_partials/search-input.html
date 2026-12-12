@@ -15,7 +15,7 @@
 </div>
 {{- end -}}
 
-{{ if partialCached "search/algolia-enabled.html" . .Site.Language.Lang .Site.BaseURL -}}
+{{ if partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $backends = $backends | append "params.search.algolia" -}}
 {{- /* One container per page; scripts.html mounts DocSearch on this id. */ -}}
 <div class="td-search">

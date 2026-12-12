@@ -2,7 +2,7 @@
        Returns an empty slice when no other listed, non-empty role exists. */ -}}
 {{- $page := . -}}
 {{- $site := .Site -}}
-{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $currentRole := $site.Role.Name -}}
 {{- $currentVer := $site.Version.Name -}}
 {{- $currentLang := $site.Language.Lang -}}

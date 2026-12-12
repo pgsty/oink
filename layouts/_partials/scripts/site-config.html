@@ -1,0 +1,62 @@
+{{- /* Validate and cache site-scoped script configuration once per site. */ -}}
+{{- $page := . -}}
+{{- $hasGoogleSearch := ne (.Site.Params.gcs_engine_id | default "") "" -}}
+{{- $markmapEnabled := .Site.Params.markmap | default false -}}
+{{- if ne (printf "%T" $markmapEnabled) "bool" -}}
+  {{- warnidf (printf "validate:bool:params.markmap:%v" $markmapEnabled) "params.markmap must be a boolean; got %v; using false" $markmapEnabled -}}
+  {{- $markmapEnabled = false -}}
+{{- end -}}
+{{- $plantumlEnabled := partial "config-enabled.html" (dict "value" .Site.Params.plantuml "key" "params.plantuml") -}}
+{{- $plantumlSVGURL := "" -}}
+{{- $plantumlSVG := false -}}
+{{- $plantumlServer := false -}}
+{{- if reflect.IsMap .Site.Params.plantuml -}}
+  {{- if isset .Site.Params.plantuml "svg_image_url" -}}
+    {{- $plantumlSVGURL = index .Site.Params.plantuml "svg_image_url" -}}
+    {{- $plantumlServer = or (ne (printf "%T" $plantumlSVGURL) "string") (ne $plantumlSVGURL "") -}}
+  {{- end -}}
+  {{- if isset .Site.Params.plantuml "svg" -}}
+    {{- $plantumlSVG = partial "validate.html" (dict "value" (index .Site.Params.plantuml "svg") "kind" "bool" "fallback" false "key" "params.plantuml.svg") -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $plantumlEnabled $plantumlServer -}}
+  {{- $endpoint := partial "content/url.html" (dict "label" "params.plantuml" "parameter" "svg_image_url" "position" "site configuration" "value" $plantumlSVGURL "kind" "image") -}}
+  {{- $plantumlEnabled = $endpoint.valid -}}
+  {{- $plantumlSVGURL = $endpoint.href -}}
+{{- end -}}
+{{- $drawioEnabled := partial "config-enabled.html" (dict "value" .Site.Params.drawio "key" "params.drawio") -}}
+{{- $drawioServer := "" -}}
+{{- if reflect.IsMap .Site.Params.drawio }}{{ $drawioServer = index .Site.Params.drawio "drawio_server" | default "" }}{{ end -}}
+{{- if and $drawioEnabled (not $drawioServer) -}}
+  {{- warnf "params.drawio.enable requires an explicit params.drawio.drawio_server; the theme does not default to the public Draw.io service, so Diagrams.net stays off" -}}
+  {{- $drawioEnabled = false -}}
+{{- end -}}
+{{- if $drawioEnabled -}}
+  {{- $endpoint := partial "content/url.html" (dict "label" "params.drawio" "parameter" "drawio_server" "position" "site configuration" "value" $drawioServer "kind" "image") -}}
+  {{- $drawioEnabled = $endpoint.valid -}}
+  {{- $drawioServer = $endpoint.href -}}
+{{- end -}}
+{{- $richCopy := true -}}
+{{- if isset .Site.Params.ui "rich_copy" -}}
+  {{- $raw := index .Site.Params.ui "rich_copy" -}}
+  {{- if eq (printf "%T" $raw) "bool" -}}
+    {{- $richCopy = $raw -}}
+  {{- else if ne $raw nil -}}
+    {{- warnidf (printf "validate:bool:params.ui.rich_copy:%v" $raw) "params.ui.rich_copy must be a boolean; got %v; using true" $raw -}}
+  {{- end -}}
+{{- end -}}
+{{- $_ := partialCached "content/video-embeds.html" $page .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $_ = partialCached "content/map-config.html" $page .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- return (dict
+  "hasGoogleSearch" $hasGoogleSearch
+  "markmapEnabled" $markmapEnabled
+  "plantumlEnabled" $plantumlEnabled
+  "plantumlServer" $plantumlServer
+  "plantumlSVG" $plantumlSVG
+  "plantumlSVGURL" $plantumlSVGURL
+  "drawioEnabled" $drawioEnabled
+  "drawioServer" $drawioServer
+  "richCopy" $richCopy
+  "baseEscapedPath" (urls.Parse .Site.BaseURL).EscapedPath
+  "shortcutLabel" (T "ui_single_key_shortcuts")
+) -}}

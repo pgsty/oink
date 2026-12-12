@@ -1,3 +1,6 @@
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "content/diagram-zoom-dialog.html" (dict "cached" true) .Site.Language.Lang -}}
+{{- else -}}
 {{- /* One viewer for Mermaid and local PlantUML. It reuses rendered snapshots;
        the independent image viewer retains ownership of ordinary image zoom. */ -}}
 <dialog class="td-diagram-zoom d-print-none" data-td-diagram-zoom-dialog
@@ -59,3 +62,4 @@
     <p class="td-diagram-zoom__status" data-td-diagram-status role="status" aria-live="polite"></p>
   </div>
 </dialog>
+{{ end -}}

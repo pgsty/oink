@@ -378,11 +378,15 @@
     // On resize, measure the shell at the new viewport size before locking it again.
     dialog.removeAttribute('data-td-scroll-lock');
     dialog.removeAttribute('data-td-compensate-gutter');
+    root.removeAttribute('data-td-diagram-scroll-lock');
+    root.removeAttribute('data-td-diagram-compensate-gutter');
     const previousBox = root.getBoundingClientRect();
     const style = getComputedStyle(root);
     const inlineSize = style.inlineSize;
     const needsGutter = style.scrollbarGutter === 'auto' && root.clientWidth < innerWidth;
-    dialog.setAttribute('data-td-scroll-lock', needsGutter ? 'stable' : '');
+    const lockMode = needsGutter ? 'stable' : '';
+    dialog.setAttribute('data-td-scroll-lock', lockMode);
+    root.setAttribute('data-td-diagram-scroll-lock', lockMode);
     const box = root.getBoundingClientRect();
     const left = previousBox.left - box.left;
     const right = box.right - previousBox.right;
@@ -394,6 +398,7 @@
       root.style.setProperty('--td-diagram-margin-start', (parseFloat(style.marginInlineStart) + (rtl ? right : left)) + 'px');
       root.style.setProperty('--td-diagram-margin-end', (parseFloat(style.marginInlineEnd) + (rtl ? left : right)) + 'px');
       dialog.setAttribute('data-td-compensate-gutter', '');
+      root.setAttribute('data-td-diagram-compensate-gutter', '');
     }
   }
   function open(entry) {
@@ -532,6 +537,8 @@
     canvas.replaceChildren();
     openEntry = null;
     endCopySession();
+    document.documentElement.removeAttribute('data-td-diagram-scroll-lock');
+    document.documentElement.removeAttribute('data-td-diagram-compensate-gutter');
     document.documentElement.style.removeProperty('--td-diagram-root-size');
     document.documentElement.style.removeProperty('--td-diagram-margin-start');
     document.documentElement.style.removeProperty('--td-diagram-margin-end');

@@ -15,12 +15,19 @@
 {{- $urls := newScratch -}}
 {{- $changed := false -}}
 {{- $missing := false -}}
+{{- $pageSite := .page.Site -}}
+{{- $siteIdx := partialCached "content/site-index.html" $pageSite $pageSite.BaseURL $pageSite.Language.Lang $pageSite.Version.Name $pageSite.Role.Name -}}
+{{- $fastExternal := and $pageSite.Version.IsDefault $siteIdx.singleRole -}}
 {{- range findRESubmatch (print `(?:\]\(|\]:)` $optWs $destination) $body -}}
   {{- $raw := or (index . 1) (index . 2) -}}
   {{- if isset $urls.Values $raw }}{{ continue }}{{ end -}}
   {{- $value := $raw -}}
   {{- if strings.Contains $raw `\` }}{{ $value = replaceRE `\\([[:punct:]])` "$1" $raw }}{{ end -}}
   {{- if not (hasPrefix $value "#") -}}
+    {{- if and $fastExternal (or (hasPrefix $value "https://") (hasPrefix $value "http://")) (not (strings.ContainsAny $value " \t\r\n%<>\"\\[]")) (findRE `^https?://[A-Za-z0-9._-]+(?::[0-9]+)?(?:/|$)` $value 1) -}}
+      {{- $urls.Set $raw false -}}
+      {{- continue -}}
+    {{- end -}}
     {{- $link := partial "content/site-link.html" (dict "page" $.page "value" $value "quiet" true) -}}
     {{- $href := $link.href -}}
     {{- if ne $value $href -}}

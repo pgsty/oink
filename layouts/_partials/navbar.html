@@ -1,7 +1,7 @@
 {{- $home := partialCached "content/reader-home.html" .Site .Site -}}
 {{- $config := partialCached "shell/config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $repo := (partialCached "actions/repo-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path).display -}}
-{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink .Site.Language.Lang -}}
+{{- $targets := partialCached "language-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink -}}
 {{- $localSearch := partial "shell/search-enabled.html" . -}}
 {{- /* On shell pages with a sidebar, the compact navbar gains one extra
        icon below md that opens the shell drawer (docs tree + relocated
@@ -81,7 +81,7 @@
            title="{{ .label }}" aria-label="{{ .label }}"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
         {{- end }}
         {{- end }}
-        {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+        {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink }}
         {{- $menuName := $.Site.Params.version_menu | default (T "ui_version") }}
         <div class="td-nav-hover-menu td-nav-version-menu" data-td-nav-hover>
           <button type="button" class="td-nav-util" data-td-nav-hover-trigger data-td-nav-hover-open
@@ -158,7 +158,7 @@
     <a class="td-site-nav__menu-link" href="{{ .url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-language" aria-hidden="true"></i><span>{{ .label }}</span></a>
     {{- end }}
     {{ partial "language-selector.html" (dict "page" $ "mode" "list") }}
-    {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .RelPermalink }}
+    {{- with partialCached "content/version-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink }}
       {{ partial "navbar-version-selector.html" (dict "page" $) }}
     {{- end }}
     {{- with $repo.url }}

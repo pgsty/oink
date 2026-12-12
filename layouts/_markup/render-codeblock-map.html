@@ -138,7 +138,7 @@
 {{- if and $parsed (not $places) }}{{ warnf "map: no valid place at %s; rendering nothing" $position }}{{ end -}}
 
 {{- if $places -}}
-{{- $config := partialCached "content/map-config.html" . $page.Site.Language.Lang -}}
+{{- $config := partialCached "content/map-config.html" . $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
 {{- $interactive := and $config.enable (eq $format "html") -}}
 {{- $id := printf "td-map-%s-f%d" (md5 $page.RelPermalink) .Ordinal -}}
 {{- with index $policy.consumed "id" -}}

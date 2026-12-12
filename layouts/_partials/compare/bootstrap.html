@@ -1,4 +1,4 @@
-{{- if and (partialCached "compare/enabled.html" . .Site.Language.Lang .Site.BaseURL) (eq (lower (.Store.Get "tdOutputFormat" | default "html")) "html") -}}
+{{- if and (partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name) (eq (lower (.Store.Get "tdOutputFormat" | default "html")) "html") -}}
 <meta name="oink-compare-page" content="{{ .RelPermalink }}">
 <script>
   (function () {

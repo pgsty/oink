@@ -29,7 +29,7 @@
     {{- end -}}
   {{- end -}}
   {{- $scope := slice -}}
-  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- if gt (len $index.versions) 1 }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
   {{- if gt (len $index.languages) 1 }}{{ $scope = $scope | append $site.Language.Lang }}{{ end -}}
   {{- if not $site.Role.IsDefault }}{{ $scope = $scope | append $site.Role.Name }}{{ end -}}

@@ -1,0 +1,48 @@
+{{- /* Emit each token once. Consume complete attribute values before looking
+       for the next name, including when a title itself contains id= or href=. */ -}}
+{{- $attribute := `(?is)^(\s+)([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))$` -}}
+{{- range .tokens -}}
+  {{- $tag := index . 1 -}}
+  {{- if not $tag }}{{ index . 0 | safeHTML }}{{ continue }}{{ end -}}
+  {{- $anchor := findRE `(?i)^<a\s` $tag 1 -}}
+  {{- if not (or (and $.prefix (findRE `(?i)\sid\s*=` $tag 1)) (and $anchor (findRE `(?i)\shref\s*=` $tag 1))) -}}
+    {{- $tag | safeHTML -}}{{- continue -}}
+  {{- end -}}
+  {{- range $token := findRE `(?is)^<[a-z][a-z0-9:._-]*|\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?|\s+|.` $tag -}}
+    {{- $out := $token -}}
+    {{- range findRESubmatch $attribute $token 1 -}}
+      {{- $name := lower (index . 2) -}}
+      {{- $href := and $anchor (eq $name "href") -}}
+      {{- if not (or $href (and $.prefix (eq $name "id"))) }}{{ continue }}{{ end -}}
+      {{- $value := htmlUnescape (or (index . 3) (index . 4) (index . 5)) -}}
+      {{- $replacement := "" -}}
+      {{- if $.base -}}
+        {{- if and $value (not (hasPrefix $value "#")) (not (hasPrefix $value "/")) -}}
+          {{- $parsed := try (urls.Parse $value) -}}
+          {{- if and (not $parsed.Err) (not $parsed.Value.IsAbs) }}{{ $replacement = ($.base.ResolveReference $parsed.Value).String }}{{ end -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $fragment := $value -}}
+        {{- if $href -}}
+          {{- $path := index (split $value "#") 0 -}}
+          {{- if or (not (strings.Contains $value "#")) (and $path (ne $path $.permalink)) }}{{ continue }}{{ end -}}
+          {{- $fragment = strings.TrimPrefix (print $path "#") $value -}}
+          {{- if strings.Contains $fragment "%" -}}
+            {{- $parsed := try (urls.Parse (print "#" $fragment)) -}}
+            {{- if $parsed.Err }}{{ continue }}{{ end -}}
+            {{- $fragment = $parsed.Value.Fragment -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if index $.ids $fragment -}}
+          {{- $replacement = index $.ids $fragment -}}
+        {{- else if findRE `^(fnref[0-9]*|fn):` $fragment 1 -}}
+          {{- $kind := index (split $fragment ":") 0 -}}
+          {{- $replacement = print $kind ":" $.prefix (strings.TrimPrefix (print $kind ":") $fragment) -}}
+        {{- end -}}
+        {{- if and $href $replacement }}{{ $replacement = print "#" (replace $replacement "%" "%25") }}{{ end -}}
+      {{- end -}}
+      {{- if $replacement }}{{ $out = printf `%s%s="%s"` (index . 1) $name (htmlEscape $replacement) }}{{ end -}}
+    {{- end -}}
+    {{- $out | safeHTML -}}
+  {{- end -}}
+{{- end -}}

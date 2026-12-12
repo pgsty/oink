@@ -50,24 +50,34 @@
   // properties. Neither runtime is loaded on a page that does not use it.
   const mirrorVendorTheme = theme => {
     const root = document.documentElement
-    root.classList.toggle('dark-mode', theme === 'dark')
-    root.setAttribute('data-theme', theme)
+    const wantDark = theme === 'dark'
+    if (!root.classList.contains || root.classList.contains('dark-mode') !== wantDark) {
+      root.classList.toggle('dark-mode', wantDark)
+    }
+    if (!root.getAttribute || root.getAttribute('data-theme') !== theme) {
+      root.setAttribute('data-theme', theme)
+    }
   }
 
   const setTheme = theme => {
     const resolved = theme === 'auto'
       ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       : theme
-    document.documentElement.setAttribute('data-td-color-mode', preference)
-    document.documentElement.setAttribute('data-bs-theme', resolved)
+    const root = document.documentElement
+    if (root.getAttribute('data-td-color-mode') !== preference) {
+      root.setAttribute('data-td-color-mode', preference)
+    }
+    if (root.getAttribute('data-bs-theme') !== resolved) {
+      root.setAttribute('data-bs-theme', resolved)
+    }
     mirrorVendorTheme(resolved)
     document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
       const color = meta.getAttribute('data-td-canvas-' + resolved)
-      if (color) meta.setAttribute('content', color)
+      if (color && meta.getAttribute('content') !== color) meta.setAttribute('content', color)
     })
     try {
       window.dispatchEvent(new CustomEvent('td-theme-change', {
-        detail: { theme: document.documentElement.getAttribute('data-bs-theme') },
+        detail: { theme: root.getAttribute('data-bs-theme') },
       }))
     } catch (_) {
       // The attribute remains the source of truth; observers still update.

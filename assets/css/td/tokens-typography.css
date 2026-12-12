@@ -4,7 +4,7 @@
   /* The `technical` preset reads UI and prose in the bundled Inter face; the
      platform stack behind it still renders CJK, emoji, and anything Inter
      lacks. */
-  --td-ui-font-family: 'Inter', var(--bs-body-font-family);
+  --td-ui-font-family: 'Inter', 'Inter Fallback', var(--bs-body-font-family);
   --td-body-font-family: var(--td-ui-font-family);
   --td-heading-font-family: var(--td-body-font-family);
   --td-code-font-family: var(--bs-font-monospace);
@@ -41,7 +41,7 @@
      platform CJK sans faces, so Chinese reads in PingFang/YaHei/Noto, never a
      synthesized fallback. The wordmark keeps the brand face. */
   --td-ui-font-family:
-      'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+      'IBM Plex Sans', 'IBM Plex Sans Fallback', -apple-system, BlinkMacSystemFont, 'PingFang SC',
       'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC',
       'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --td-body-font-family: var(--td-ui-font-family);

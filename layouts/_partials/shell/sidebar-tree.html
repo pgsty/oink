@@ -18,7 +18,8 @@
 {{/* When the sidebar is cached, "active" class is set client side. */ -}}
 {{ $shouldDelayActive := $cacheSidebar -}}
 
-{{ $rootEnabled := partial "validate.html" (dict "value" .Site.Params.ui.sidebar_root_enabled "kind" "bool" "fallback" true "key" "params.ui.sidebar_root_enabled") -}}
+{{ $rootEnabled := $.rootEnabled -}}
+{{ if eq $rootEnabled nil }}{{ $rootEnabled = (partialCached "shell/sidebar-defaults.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).rootEnabled }}{{ end -}}
 <div id="td-sidebar-menu" class="td-shell-tree-wrap"{{ if $shouldDelayActive }} data-td-sidebar-hydrate-active{{ end }}>
   <nav class="td-shell-tree" id="td-section-nav" aria-label="{{ T "ui_sidebar_nav" }}"
       data-td-sidebar-icon-policy="{{ $iconPolicy }}"
@@ -26,9 +27,7 @@
     {{ $navRoot := $sidebarRoot | default (cond $rootEnabled .Site.Home .FirstSection) -}}
     {{ $ulNr := 0 -}}
     {{ $ulShow := add $expandLevels 1 -}}
-    {{ $sidebarMenuTruncate := partial "validate.html" (dict
-        "value" .Site.Params.ui.sidebar_menu_truncate "kind" "int"
-        "min" 1 "fallback" 2000 "key" "params.ui.sidebar_menu_truncate") -}}
+    {{ $sidebarMenuTruncate := $.truncate | default (partialCached "shell/sidebar-defaults.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name).truncate -}}
     <ul class="td-shell-tree__list td-shell-tree__list--{{ $ulNr }}">
       {{ partial "shell/sidebar-tree-node.html" (dict "page" . "section" $navRoot "shouldDelayActive" $shouldDelayActive "sidebarMenuTruncate" $sidebarMenuTruncate "ulNr" $ulNr "ulShow" $ulShow "iconPolicy" $iconPolicy "compact" $compact "foldable" $foldable "overflow" $overflow) }}
     </ul>

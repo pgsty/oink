@@ -10,16 +10,15 @@
   {{- range $items -}}
     {{- $group := or (.Params.sidebar_divider | default false) (not .RelPermalink) -}}
     {{- $number := .Params.book_number | default "" -}}
-    {{- $inAggregate := and $aggregate (ne .Params.no_print true) -}}
     {{- $href := .RelPermalink -}}
-    {{- if $inAggregate }}{{ $href = printf "#%s" (partial "print/page-id.html" .) }}{{ end -}}
+    {{- if $aggregate }}{{ $href = printf "#%s" (partial "print/page-id.html" .) }}{{ end -}}
   <li class="td-book-toc__item{{ if eq .Params.book_status "draft" }} td-book-toc__item--draft{{ end }}">
     {{- if $group -}}
     <span>{{ .LinkTitle }}</span>
     {{- else -}}
-    <a href="{{ $href }}"{{ if eq .Params.book_status "draft" }} data-td-draft-label="{{ T "book_draft" }}"{{ end }}>{{ with $number }}<span class="td-book-number">{{ . }}</span> {{ end }}<span>{{ .LinkTitle }}</span></a>
+    <a{{ if $aggregate }} data-td-book-member="{{ .Path }}" data-td-book-reader-url="{{ .RelPermalink }}"{{ end }} href="{{ $href }}"{{ if eq .Params.book_status "draft" }} data-td-draft-label="{{ T "book_draft" }}"{{ end }}>{{ with $number }}<span class="td-book-number">{{ . }}</span> {{ end }}<span>{{ .LinkTitle }}</span></a>
     {{- end -}}
-    {{- if and (eq $depth 3) (not $group) }}{{ partial "book/toc-headings.html" (dict "page" . "headings" .Fragments.Headings "depth" 1 "level" 1 "aggregate" $inAggregate) }}{{ end -}}
+    {{- if and (eq $depth 3) (not $group) }}{{ partial "book/toc-headings.html" (dict "page" . "headings" .Fragments.Headings "depth" 1 "level" 1 "aggregate" $aggregate) }}{{ end -}}
     {{- if and .IsSection (lt $level 2) }}{{ partial "book/toc-tree.html" (dict "page" . "depth" $depth "includeDraft" $includeDraft "format" $format "level" (add $level 1) "aggregate" $aggregate) }}{{ end -}}
   </li>
   {{- end }}

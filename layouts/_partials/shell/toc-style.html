@@ -1,8 +1,17 @@
 {{- /* Resolve the fixed or in-flow right rail. */ -}}
+{{- if not (isset .Params "toc_style") -}}
+  {{- return partialCached "validate.html" (dict
+      "value" .Site.Params.ui.toc_style
+      "kind" "enum"
+      "allowed" (slice "fixed" "flow")
+      "fallback" "fixed"
+      "key" "params.ui.toc_style"
+      "where" "") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "toc_style" -}}
+{{- end -}}
 {{- return partial "validate.html" (dict
-    "value" (partial "ui-param.html" (dict "page" . "key" "toc_style"))
+    "value" .Params.toc_style
     "kind" "enum"
     "allowed" (slice "fixed" "flow")
     "fallback" "fixed"
     "key" "params.ui.toc_style"
-    "where" (cond (isset .Params "toc_style") .Path "")) -}}
+    "where" .Path) -}}

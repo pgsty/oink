@@ -1,0 +1,48 @@
+{{- $page := .page -}}
+{{- $config := partialCached "shell/config.html" $page $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- $home := partialCached "content/reader-home.html" $page.Site $page.Site -}}
+{{- with .data }}
+  <div class="td-site-footer" id="td-site-footer">
+    <div class="td-site-footer__container">
+      {{/* The brand sits outside the column grid. Spanning every track, its
+           long tagline set the tracks' max-content size, which stopped the
+           columns from being sized to their own links. */ -}}
+      <div class="td-site-footer__inner">
+        <div class="td-site-footer__brand">
+          {{- $brand := .brand | default dict -}}
+          {{- $footerLogo := $brand.logo | default "" -}}
+          {{- $useWordmark := and (not $footerLogo) $config.wordmarkURL -}}
+          <a class="td-site-footer__logo{{ if $useWordmark }} td-site-footer__logo--wordmark{{ end }}" {{ if $home.href }}href="{{ $home.href }}"{{ with $home.linkAttr }}{{ . }}{{ end }}{{ else }}role="img"{{ end }} aria-label="{{ $brand.name | default $config.brandName }}">
+            {{- if $useWordmark }}
+            <img src="{{ $config.wordmarkURL }}" alt="" width="100" height="40">
+            {{- else }}
+            {{- /* Shell chrome is configuration, but an <img> src is an <img> src:
+                   hold it to the same URL policy as content and landing. */}}
+            <img src="{{ (partial "content/url.html" (dict "name" "footer" "parameter" "logo" "position" "site configuration" "value" (printf "%v" ($brand.logo | default $config.logoURL)) "kind" "image")).href }}" alt="" width="28" height="28">
+            <span>{{ $brand.name | default $config.brandName }}</span>
+            {{- end }}
+          </a>
+          {{- with $brand.tagline }}<div class="td-site-footer__tagline">{{ . | markdownify }}</div>{{ end }}
+          {{- with $brand.slogan }}<div class="td-site-footer__slogan">{{ . | markdownify }}</div>{{ end }}
+        </div>
+        {{/* The track count follows the data, not the viewport: `auto-fit` left
+             empty tracks parked on the end of the row. */ -}}
+        <div class="td-site-footer__grid" style="--td-footer-cols: {{ len (.columns | default slice) | default 1 }}">
+          {{- range .columns }}
+          <nav class="td-site-footer__column" aria-label="{{ .title }}">
+            <h2>{{ .title }}</h2>
+            <ul>
+              {{- range .links }}
+              {{- $href := partial "landing/url.html" (dict "details" true "page" $page "value" .url) }}
+              {{- if (and $href $href.href) }}
+              <li><a href="{{ $href.href }}"{{ with $href.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ .label }}</a></li>
+              {{- end }}
+              {{- end }}
+            </ul>
+          </nav>
+          {{- end }}
+        </div>
+      </div>
+    </div>
+  </div>
+{{- end }}

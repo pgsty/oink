@@ -2,7 +2,7 @@
 {{- $banner := partial "version-banner/mode.html" . -}}
 {{- if $identity.native -}}
   {{- $site := .Site -}}
-  {{- $index := partialCached "content/site-index.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- $status := partial "validate.html" (dict "value" .Params.version_status "key" "version_status" "where" .Path "allowed" (slice "archived") "fallback" "") -}}
   {{- $archived := eq $status "archived" -}}
   {{- $show := false -}}

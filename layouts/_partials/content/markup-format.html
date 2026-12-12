@@ -1,4 +1,6 @@
 {{- /* Markup scope belongs to this render. A search render from Print can
        run alongside an aggregate that owns the page’s ordinary output flag. */ -}}
 {{- if in (slice "td-search-html" "td-book-targets") hugo.Context.MarkupScope }}{{ return "html" }}{{ end -}}
+{{- if in (slice "td-rss" "td-rss-summary") hugo.Context.MarkupScope }}{{ return "rss" }}{{ end -}}
+{{- if eq hugo.Context.MarkupScope "td-markdown" }}{{ return "markdown" }}{{ end -}}
 {{- return (lower (.Store.Get "tdOutputFormat" | default "html")) -}}

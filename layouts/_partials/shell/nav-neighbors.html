@@ -1,0 +1,13 @@
+{{- /* Build a logical path -> {prev, next} lookup map once per nav root so
+       pager-state.html resolves neighbors in O(1) instead of O(N) per page. */ -}}
+{{- $pages := . -}}
+{{- $n := len $pages -}}
+{{- $map := newScratch -}}
+{{- range $i, $candidate := $pages -}}
+  {{- $prev := false -}}
+  {{- $next := false -}}
+  {{- if gt $i 0 }}{{ $prev = index $pages (sub $i 1) }}{{ end -}}
+  {{- if lt (add $i 1) $n }}{{ $next = index $pages (add $i 1) }}{{ end -}}
+  {{- $map.Set $candidate.Path (dict "prev" $prev "next" $next) -}}
+{{- end -}}
+{{- return $map.Values -}}

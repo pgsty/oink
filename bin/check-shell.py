@@ -1996,6 +1996,13 @@ def build_shell_overrides(hugo: str) -> list[str]:
             '{{ $js := .members | resources.Concat .target }}<script defer src="{{ $js.RelPermalink }}"></script>',
             encoding="utf-8",
         )
+        (partials / "footer-data.html").write_text(
+            '{{ return (dict "brand" (dict "name" .Path "logo" "/logo.svg")) }}', encoding="utf-8",
+        )
+        (partials / "navbar-entry-link.html").write_text(
+            '<a data-menu-page="{{ .page.Path }}" href="{{ .entry.URL }}">{{ .entry.Name }}</a>',
+            encoding="utf-8",
+        )
         (partials / "hooks/body-end.html").write_text(
             '<script id="sidebar-restore">window.OinkSidebar.ready.then(() => {});</script>',
             encoding="utf-8",
@@ -2012,13 +2019,15 @@ def build_shell_overrides(hugo: str) -> list[str]:
         )
         (site / "hugo.yaml").write_text(
             f"baseURL: https://example.org/\ntitle: Topline fixture\ntheme: {ROOT.name}\n"
+            "params: {copyright: {authors: '[Credits](#credits)'}}\n"
+            "menus:\n  main:\n    - {name: Manual, url: /docs/probe/}\n"
             "disableKinds: [RSS, sitemap, taxonomy, term]\n",
             encoding="utf-8",
         )
         for kind in shell_types:
             section = site / "content" / kind
             section.mkdir(parents=True)
-            (section / "probe.md").write_text("---\ntitle: Probe\n---\n", encoding="utf-8")
+            (section / "probe.md").write_text("---\ntitle: Probe\n---\n\n## Credits\n", encoding="utf-8")
 
         result = run_hugo_process(
             [hugo, "--source", str(site), "--themesDir", str(ROOT.parent)],
@@ -2038,8 +2047,13 @@ def build_shell_overrides(hugo: str) -> list[str]:
                     f"{bundle} must execute before the site's body-end hook", errors)
         for kind in shell_types:
             html = (site / "public" / kind / "probe/index.html").read_text(encoding="utf-8")
+            require(f'data-menu-page="/{kind}/probe"' in html and
+                    f'<span>/{kind}/probe</span>' in html,
+                    f"{kind} navbar or fat footer lost the current page in a consumer override", errors)
             require(f'data-breadcrumb-page="/{kind}/probe/"' in html,
                     f"{kind} title menu did not observe the breadcrumb override's Page Store value", errors)
+            require(f'href="/{kind}/probe/#credits">Credits</a>' in html,
+                    f"{kind} footer copyright resolved Markdown outside the reader page", errors)
             expected_map = "true" if kind == "blog" else "false"
             require(f'data-menu-map="{expected_map}"' in html,
                     f"{kind} title menu override received the wrong context", errors)

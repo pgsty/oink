@@ -6,7 +6,7 @@
   {{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
     {{- $redirect = partial "content/role-home.html" . -}}
   {{- else if .Site.Params.version_home -}}
-    {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+    {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
     {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
     {{- if and $roleDesc.versioned (ne .Site.Version.Name $roleDesc.defaultVersion) -}}
       {{- $redirect = partial "content/version-home.html" . -}}

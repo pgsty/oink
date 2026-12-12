@@ -177,9 +177,13 @@ def write_section_probe(site: Path) -> None:
         '<h3 id="real-id" data-id="not-an-anchor" aria-label="a > b id=\'fake\'">Real  heading</h3>\n'
         "<h3 id='single-quote'>Single quote</h3>\n"
         '<script>const hidden = "<h3 id=\'phantom\'>Hidden</h3>";</script>\n'
+        '<p title="<H2 ID=decoy>attribute</H2> <span id=ghost data-td-search-entry=Ghost>">Visible prose.</p>\n'
+        '<!-- <h2 id=comment-heading>Hidden heading</h2> -->\n'
+        '<textarea><h2 id=sample>Literal markup</h2></textarea>\n'
+        '<textarea title=hint>Literal <b id=sample-entry data-td-search-entry=Label>label</b></textarea>\n'
         # Any element may name itself a search entry; it needs an id and a title.
         '<p id="custom-entry" data-td-search-entry="Custom &amp;  entry">probe_custom_text follows.</p>\n'
-        '<dt data-td-search-entry=WorkMem id=work-mem>Working memory.</dt>\n'
+        '<dt DaTa-Td-SeArCh-EnTrY=WorkMem TITLE="id=other > data-td-search-entry=decoy" ID=work-mem>Working memory.</dt>\n'
         '<h2 id=storage>存储 <span id=storage-alias data-td-search-entry=StorageAlias>engine</span></h2>\n'
         '<h3 data-td-search-entry="Alias" id=runtime><span id=runtime-alias '
         'data-td-search-entry=\'Run &amp; time\'>Post</span>greSQL</h3>\n'

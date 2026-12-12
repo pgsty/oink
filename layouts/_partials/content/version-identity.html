@@ -1,4 +1,4 @@
-{{- $roles := partialCached "content/role-index.html" .Site .Site.BaseURL .Language.Lang -}}
+{{- $roles := partialCached "content/role-index.html" .Site .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $role := index $roles.byName .Site.Role.Name -}}
 {{- $pagePrefix := "" -}}
 {{- if or $role.versioned (gt (len $roles.roles) 1) -}}

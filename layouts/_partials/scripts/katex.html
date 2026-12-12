@@ -1,4 +1,7 @@
 {{/* cSpell:ignore katex */ -}}
+{{- if not (reflect.IsMap .) -}}
+  {{- partialCached "scripts/katex.html" (dict "cached" true) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- else -}}
 {{/* KaTeX ships each of its twenty faces as woff2, woff and ttf, and its
      stylesheet lists all three with woff2 first. Every browser that can lay
      this theme out takes the first, so the other two formats only add 0.8 MB
@@ -14,3 +17,4 @@
 {{ if hugo.IsProduction }}{{ $katexCSS = $katexCSS | fingerprint }}{{ end -}}
 <link rel="stylesheet" href="{{ $katexCSS.RelPermalink }}"
   {{- with $katexCSS.Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end }}>
+{{ end -}}

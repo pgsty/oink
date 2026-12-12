@@ -74,7 +74,7 @@
         </div>
       </div>
         {{- else if eq $visualType "components" }}
-        {{- $presetConfig := partialCached "preset-config.html" "preset-global" $page.Site.Language.Lang }}
+        {{- $presetConfig := partialCached "preset-config.html" "preset-global" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name }}
         {{- $hasLinks := false }}
         {{- $hasPresets := false }}
         {{- range .items }}

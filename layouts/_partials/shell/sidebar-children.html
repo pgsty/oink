@@ -1,0 +1,15 @@
+{{- $s := .section -}}
+{{- $truncate := .truncate -}}
+{{- $children := where (union $s.Pages $s.Sections) "Site.Home" $s.Site.Home -}}
+{{- $ordered := $children.ByWeight -}}
+{{- if eq $s.Type "blog" -}}
+  {{- $ordered = partial "shell/blog-pages.html" $children -}}
+{{- end -}}
+{{- $visible := where $ordered ".Params.toc_hide" "!=" true -}}
+{{- $pages := $visible | first $truncate -}}
+{{- if and .warn (gt (len $visible) $truncate) -}}
+  {{- $truncatedEntryCount := sub (len $visible) $truncate -}}
+  {{- warnf "sidebar: %d entries were truncated in section %[4]s; raise params.ui.sidebar_menu_truncate to at least %[2]d (from %[3]d)"
+      $truncatedEntryCount (len $visible) $truncate $s.Path -}}
+{{- end -}}
+{{- return $pages -}}

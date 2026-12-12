@@ -1,13 +1,17 @@
+{{- if .labelsOnly -}}
+  {{- return (dict "copy" (T "ui_code_copy_label") "copied" (T "ui_code_copied") "error" (T "ui_code_copy_error")) -}}
+{{- end -}}
 {{- $config := .config -}}
-{{- $compact := .compact | default false -}}
 {{- if $config.copyEnabled -}}
+{{- $compact := .compact | default false -}}
+{{- $labels := partialCached "code/actions.html" (dict "labelsOnly" true) $config.page.Language.Lang "labels" -}}
 <div class="td-code__utilities{{ if $compact }} td-code__utilities--compact{{ end }}">
   <button class="td-code__copy" type="button" hidden data-td-code-copy
           data-td-code-target="{{ $config.rootID }}" data-td-copy-mode="{{ $config.copyMode }}"
-          data-td-label-copy="{{ T "ui_code_copy_label" }}"
-          data-td-label-copied="{{ T "ui_code_copied" }}"
-          data-td-label-error="{{ T "ui_code_copy_error" }}"
-          aria-label="{{ T "ui_code_copy_label" }}" title="{{ T "ui_code_copy_label" }}">
+          data-td-label-copy="{{ $labels.copy }}"
+          data-td-label-copied="{{ $labels.copied }}"
+          data-td-label-error="{{ $labels.error }}"
+          aria-label="{{ $labels.copy }}" title="{{ $labels.copy }}">
     <i class="fa-regular fa-copy" aria-hidden="true"></i>
   </button>
 </div>

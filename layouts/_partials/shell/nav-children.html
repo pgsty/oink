@@ -6,25 +6,24 @@
        whole subtree here; placeholder handling (dividers, manual links)
        stays with each consumer because the sidebar shows them while the
        reading chain skips them. */ -}}
-{{- $section := .section -}}
-{{- /* Hugo includes pages lent by sites.complements in these collections.
-       The reader's navigation and full-text exports belong to one site. */ -}}
-{{- $children := where (union $section.Pages $section.Sections) "Site.Home" $section.Site.Home -}}
-{{- if eq $section.Type "blog" -}}
-  {{- $children = partial "shell/blog-pages.html" $children -}}
-{{- else -}}
-  {{- $children = $children.ByWeight -}}
-{{- end -}}
-{{- $children = where $children ".Params.toc_hide" "!=" true -}}
-{{- $truncate := partial "validate.html" (dict
-    "value" $section.Site.Params.ui.sidebar_menu_truncate "kind" "int"
-    "min" 1 "fallback" 2000 "key" "params.ui.sidebar_menu_truncate") -}}
-{{- $children = $children | first $truncate -}}
-{{- $selected := slice -}}
-{{- range $children -}}
-  {{- if and (eq $section $section.Site.Home) (eq .Params.toc_root true) -}}
-    {{- continue -}}
+{{- if .cached -}}
+  {{- $section := .section -}}
+  {{- $children := where (union $section.Pages $section.Sections) "Site.Home" $section.Site.Home -}}
+  {{- if eq $section.Type "blog" -}}
+    {{- $children = partial "shell/blog-pages.html" $children -}}
+  {{- else -}}
+    {{- $children = $children.ByWeight -}}
   {{- end -}}
-  {{- $selected = $selected | append . -}}
+  {{- $children = where $children ".Params.toc_hide" "!=" true -}}
+  {{- $truncate := (partialCached "shell/sidebar-defaults.html" $section.Site.Home $section.Site.BaseURL $section.Site.Language.Lang $section.Site.Version.Name $section.Site.Role.Name).truncate -}}
+  {{- $children = $children | first $truncate -}}
+  {{- if ne $section $section.Site.Home }}{{ return $children }}{{ end -}}
+  {{- $selected := slice -}}
+  {{- range $children -}}
+    {{- if eq .Params.toc_root true }}{{ continue }}{{ end -}}
+    {{- $selected = $selected | append . -}}
+  {{- end -}}
+  {{- return $selected -}}
 {{- end -}}
-{{- return $selected -}}
+{{- $section := .section -}}
+{{- return partialCached "shell/nav-children.html" (dict "section" $section "cached" true) $section.Site.BaseURL $section.Language.Lang $section.Site.Version.Name $section.Site.Role.Name $section.Path -}}

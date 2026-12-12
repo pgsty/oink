@@ -37,6 +37,10 @@ the `social` shortcode of 1.7.0 with a callout. A patch release only fixes.
 
 ### Changed
 
+- Optional first-party JavaScript chunks load with `defer` in document order. The action registry and core APIs are available to `hooks/body-end.html` as soon as the hook runs.
+- HTML preloads the active Paper or Slate UI font with stock technical typography. Built-in Landing pages can preload the visible local Hero image for the reader’s color mode and viewport. Print omits both hints. The published Font Awesome faces use `font-display: swap`.
+- Print resolves relative links and namespaces local IDs in linear passes over complete HTML tokens. Nested Book aggregates link omitted chapters to their published reader pages. Navigation caches reuse site and section data across pages in the same edition and space.
+
 - **Inline language suggestions.** The language name links directly to the
   translation within a single sentence in the reader's preferred language.
   Put `{{ .Language }}` once in each custom `language_suggest_message` and

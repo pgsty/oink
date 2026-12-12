@@ -1,0 +1,17 @@
+{{- /* Cached per site: data/footer/<lang>.yaml, then data/footer.yaml. */ -}}
+{{- $footer := dict -}}
+{{- with index hugo.Data "footer" -}}
+  {{- with index . $.Site.Language.Lang -}}
+    {{- $footer = . -}}
+  {{- else -}}
+    {{- if or (isset . "brand") (isset . "columns") -}}
+      {{- $footer = . -}}
+    {{- else -}}
+      {{- with index . "en" }}{{ $footer = . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with (partial "landing/home-data.html" .).footer -}}
+  {{- warnf "data/home footer was moved: put the brand/columns map in data/footer/<lang>.yaml (or data/footer.yaml); ignoring it" -}}
+{{- end -}}
+{{- return $footer -}}

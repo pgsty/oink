@@ -3,7 +3,7 @@
        start separate histories and leave any older, ambiguous list alone. */ -}}
 {{- $historyScope := (urls.Parse .Site.BaseURL).EscapedPath -}}
 {{- $group := "" -}}
-{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang -}}
+{{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
 {{- $roleDesc := index $roleIdx.byName .Site.Role.Name -}}
 {{- $default := index $roleIdx.byName $roleIdx.defaultRole -}}
 {{- $defaultInSubdir := (partialCached "hugo/site-config.html" .Site .Site).roleSubdir -}}

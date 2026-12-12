@@ -310,8 +310,8 @@ def check_sources() -> list[str]:
     # every later toggle. Drop either and the runtime silently stays light --
     # Swagger UI's body text falls to 1.86:1 on the dark page.
     theme_runtime = (ROOT / "assets/js/dark-mode.js").read_text(encoding="utf-8")
-    head = (ROOT / "layouts/_partials/head.html").read_text(encoding="utf-8")
-    for label, source in (("dark-mode.js", theme_runtime), ("head.html", head)):
+    head = (ROOT / "layouts/_partials/head-appearance.html").read_text(encoding="utf-8")
+    for label, source in (("dark-mode.js", theme_runtime), ("head-appearance.html", head)):
         for marker, vendor in (
             ("classList.toggle('dark-mode'", "Swagger UI"),
             ("setAttribute('data-theme'", "Algolia DocSearch"),

@@ -235,7 +235,7 @@ OINK runs production sites ranging from two-page utilities to an eight-language 
 <a href="https://fzb.vonng.com/"><img alt="Feng Zhenbiao Archive" src="https://oink.pgsty.com/readme/case-fzb.svg" width="32%"></a>
 </p>
 
-[Browse all 72 case studies](https://oink.pgsty.com/case/) · [Find a reference site by shape](https://oink.pgsty.com/docs/about/showcase/)
+[Browse all 81 case studies](https://oink.pgsty.com/case/) · [Find a reference site by shape](https://oink.pgsty.com/docs/about/showcase/)
 <!-- /readme-cards:cases -->
 
 ## OINK and Docsy

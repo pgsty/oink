@@ -12,9 +12,10 @@ only fixes. Version 1.9.1 is an exception.
 ### Fixed
 
 - **Hugo 0.173 builds.** Hugo 0.173 refuses template access to its internal
-  types. Commit and history links now tell a site's own pages from those of a
-  module through `hugo.Deps`, and links to directories check static files with
-  `os.Stat`. Sites with a repository URL or such a link build again.
+  types. There, commit and history links tell a site's own pages from those of
+  a module through `hugo.Deps`, links to directories check static files with
+  `os.Stat`, and links to aliases count as published. Sites with a repository
+  URL or such a link build again.
 
 ## [1.9.1] — 2026-12-12
 

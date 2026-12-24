@@ -1,0 +1,10 @@
+{{- /* Report whether the published static files include a regular file. Hugo
+     0.173 hides its static file system from templates. os.Stat then finds the
+     static directories of the site and its modules, but no other mount. */ -}}
+{{- $stat := dict -}}
+{{- with .fs -}}
+  {{- $stat = try (.Stat $.file) -}}
+{{- else -}}
+  {{- $stat = try (os.Stat (path.Join "static" .file)) -}}
+{{- end -}}
+{{- return cond (and (not $stat.Err) $stat.Value $stat.Value.Mode.IsRegular) true false -}}

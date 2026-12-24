@@ -1,0 +1,27 @@
+{{- /* Report whether a physical filename belongs to a module dependency or a
+     theme instead of the site. Hugo has no public method for that, so match
+     where each dependency lives: _vendor, themes/, a local directory that
+     replaces it, or the module cache. */ -}}
+{{- $filename := path.Clean (replace .filename `\` "/") -}}
+{{- $workingDir := path.Clean (replace .workingDir `\` "/") -}}
+{{- $found := false -}}
+{{- range hugo.Deps -}}
+  {{- if .Owner -}}
+    {{- $candidates := slice (dict "base" "_vendor" "path" .Path) (dict "base" "themes" "path" .Path) -}}
+    {{- $source := . -}}
+    {{- with .Replace -}}
+      {{- $source = . -}}
+      {{- if not .Version }}{{ $candidates = $candidates | append (dict "base" "" "path" .Path) }}{{ end -}}
+    {{- end -}}
+    {{- range $candidates -}}
+      {{- $directory := replace .path `\` "/" -}}
+      {{- if not (findRE `^(/|[A-Za-z]:)` $directory) }}{{ $directory = path.Join $workingDir .base $directory }}{{ end -}}
+      {{- if strings.HasPrefix $filename (printf "%s/" (path.Clean $directory)) }}{{ $found = true }}{{ end -}}
+    {{- end -}}
+    {{- with $source.Version -}}
+      {{- $cached := printf "/%s@%s/" (replaceRE `([A-Z])` "!$1" $source.Path | lower) . -}}
+      {{- if strings.Contains $filename $cached }}{{ $found = true }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $found -}}

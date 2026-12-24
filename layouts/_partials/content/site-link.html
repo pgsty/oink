@@ -141,13 +141,12 @@
       {{- $address = ((urls.Parse $page.Permalink).ResolveReference (urls.Parse $raw)).Path -}}
     {{- end -}}
     {{- if not (hasPrefix $address (print $base "/")) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
-    {{- $fs := (partialCached "hugo/site-config.html" $site $site).staticFS -}}
     {{- $file := strings.TrimPrefix $base $address -}}
-    {{- $stat := try ($fs.Stat $file) -}}
-    {{- $regular := and (not $stat.Err) $stat.Value.Mode.IsRegular (not (hasSuffix $path "/")) -}}
+    {{- $stat := try (os.Stat (path.Join "static" $file)) -}}
+    {{- $regular := and (not $stat.Err) $stat.Value (not $stat.Value.IsDir) (not (hasSuffix $path "/")) -}}
     {{- if and $directory (not $regular) -}}
-      {{- $index := try ($fs.Stat (path.Join $file "index.html")) -}}
-      {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+      {{- $index := try (os.Stat (path.Join "static" $file "index.html")) -}}
+      {{- if or $index.Err (not $index.Value) $index.Value.IsDir }}{{ return partial "content/missing-link.html" . }}{{ end -}}
     {{- else if and $base (not $regular) -}}
       {{- $href = (urls.Parse $raw).EscapedPath -}}
     {{- end -}}

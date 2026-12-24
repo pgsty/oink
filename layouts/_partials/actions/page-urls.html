@@ -8,8 +8,7 @@
 {{- $hash := "" -}}
 {{- $local := false -}}
 {{- if and .File $site.docs.url (or $cfg.docs.url (and $site.docs.legacy $cfg.docs.legacy)) -}}
-  {{- $module := .File.FileInfo.Meta.Module -}}
-  {{- if not (and $module $module.Owner) -}}
+  {{- if not (partial "actions/from-dependency.html" (dict "filename" .File.Filename "workingDir" hugo.WorkingDir)) -}}
     {{- with .GitInfo -}}
       {{- $local = true -}}
       {{- if ne (printf "%T" (index $cfg.urls "commit")) "bool" }}{{ $hash = .Hash }}{{ end -}}

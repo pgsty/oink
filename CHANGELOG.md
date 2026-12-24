@@ -7,6 +7,15 @@ sites keep the `github.com/pgsty/oink` module path instead of moving to a
 the `social` shortcode of 1.7.0 with a callout. Patch releases normally contain
 only fixes. Version 1.9.1 is an exception.
 
+## Unreleased
+
+### Fixed
+
+- **Hugo 0.173 builds.** Hugo 0.173 refuses template access to its internal
+  types. Commit and history links now tell a site's own pages from those of a
+  module through `hugo.Deps`, and links to directories check static files with
+  `os.Stat`. Sites with a repository URL or such a link build again.
+
 ## [1.9.1] — 2026-12-12
 
 **Upgrade note.** This patch includes new features and changes two defaults.

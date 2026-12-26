@@ -8,11 +8,11 @@
 {{- $hash := "" -}}
 {{- $local := false -}}
 {{- if and .File $site.docs.url (or $cfg.docs.url (and $site.docs.legacy $cfg.docs.legacy)) -}}
-  {{- $module := try .File.FileInfo.Meta.Module -}}
-  {{- $foreign := and $module.Value $module.Value.Owner -}}
-  {{- if $module.Err -}}
-    {{- /* Hugo 0.173 and later refuse the lookup above. */ -}}
-    {{- $foreign = partial "actions/from-dependency.html" (dict "filename" .File.Filename "workingDir" hugo.WorkingDir) -}}
+  {{- $foreign := false -}}
+  {{- if ge hugo.Version "0.173.0" -}}
+    {{- $foreign = partialCached "actions/from-dependency.html" (dict "filename" .File.Filename "workingDir" hugo.WorkingDir) (path.Dir .File.Filename) -}}
+  {{- else -}}
+    {{- with .File.FileInfo.Meta.Module }}{{ $foreign = .Owner }}{{ end -}}
   {{- end -}}
   {{- if not $foreign -}}
     {{- with .GitInfo -}}

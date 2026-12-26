@@ -11,11 +11,16 @@ only fixes. Version 1.9.1 is an exception.
 
 ### Fixed
 
-- **Hugo 0.173 builds.** Hugo 0.173 refuses template access to its internal
-  types. There, commit and history links tell a site's own pages from those of
-  a module through `hugo.Deps`, links to directories check static files with
-  `os.Stat`, and links to aliases count as published. Sites with a repository
-  URL or such a link build again.
+- **Hugo 0.173 compatibility.** Repository actions and static directory links
+  build without access to Hugo's private file metadata or filesystems. Alias
+  links respect deployment subpaths, multihost language trees and disabled
+  redirects. Strict link checks still collect multiple errors in one build.
+- **Role and version routing.** Preserve default role and edition directories
+  in search indexes, navigation and copied version links. Include locally
+  mounted pages with `build.list: never` in the role boundary audit. Retain
+  the existing Hugo 0.172.1 path and mount handling.
+- **Large sections.** Skip empty child lists for regular pages so that
+  traversing a long reading order keeps navigation and search results cached.
 
 ## [1.9.1] — 2026-12-12
 

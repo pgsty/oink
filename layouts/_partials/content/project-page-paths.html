@@ -1,0 +1,14 @@
+{{- /* Public collections omit list:never. Supply source paths to GetPage,
+       including bundle and translated filenames. The directory listing
+       alone establishes neither site membership nor publication. */ -}}
+{{- $paths := slice -}}
+{{- range (try (os.ReadDir .dir)).Value -}}
+  {{- $source := path.Join $.dir .Name -}}
+  {{- $target := path.Join "/" $.target .Name -}}
+  {{- if .IsDir -}}
+    {{- $paths = $paths | append (partial "content/project-page-paths.html" (dict "dir" $source "target" $target)) -}}
+  {{- else if and .Mode.IsRegular (findRE `(?i)\.(md|markdown|mdown|mkdn|mkd|html?|adoc|asciidoc|org|rst|pandoc|pdc)$` .Name) -}}
+    {{- $paths = $paths | append $target -}}
+  {{- end -}}
+{{- end -}}
+{{- return $paths -}}

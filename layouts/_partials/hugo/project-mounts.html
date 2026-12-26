@@ -1,0 +1,29 @@
+{{- /* Project-relative sources visible through Hugo's os helpers. Keep
+       targets relative to their component, and only walk local directories.
+       GetPage owns the selection of content for a particular site. */ -}}
+{{- $cfg := .config -}}
+{{- $component := .component -}}
+{{- $mounts := slice -}}
+{{- range $cfg.mounts -}}
+  {{- $target := path.Clean (.target | default .Target) -}}
+  {{- if not (or (eq $target $component) (hasPrefix $target (print $component "/"))) }}{{ continue }}{{ end -}}
+  {{- $source := .source | default .Source -}}
+  {{- $mounts = $mounts | append (dict "source" $source "target" (strings.TrimPrefix $component $target) "lang" .lang "sites" .sites) -}}
+{{- end -}}
+{{- if not $mounts -}}
+  {{- $dirs := index $cfg (print $component "dir") | default $component -}}
+  {{- if not (reflect.IsSlice $dirs) }}{{ $dirs = slice $dirs }}{{ end -}}
+  {{- range $dirs }}{{ $mounts = $mounts | append (dict "source" . "target" "") }}{{ end -}}
+{{- end -}}
+{{- $local := slice -}}
+{{- range $mounts -}}
+  {{- $source := path.Clean (replace .source "\\" "/") -}}
+  {{- if or (eq $source ".") (findRE `^(/|[A-Za-z]:|\.\.(/|$))` $source) }}{{ continue }}{{ end -}}
+  {{- if eq $component "static" -}}
+    {{- $langs := and .sites .sites.matrix .sites.matrix.languages -}}
+    {{- if and .lang (ne .lang $.lang) }}{{ continue }}{{ end -}}
+    {{- if and $langs (not (in $langs $.lang)) }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- $local = $local | append (dict "source" $source "target" .target) -}}
+{{- end -}}
+{{- return $local -}}

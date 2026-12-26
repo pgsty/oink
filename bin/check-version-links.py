@@ -1339,6 +1339,53 @@ module:
                 raise ValueError(f"{site.name}: missing strict diagnostic for {url}")
 
 
+def check_default_directories(temp: Path, hugo: str) -> None:
+    """Exercise both default prefixes, an environment override and a static mount."""
+    site = temp / "default-directories"
+    for folder in ("content/docs", "config/_default", "config/production", "files/tool"):
+        (site / folder).mkdir(parents=True)
+    (site / "hugo.toml").write_text("""baseURL = "https://example.org/manual/"
+theme = "oink"
+defaultContentRole = "reader"
+defaultContentRoleInSubdir = true
+defaultContentVersion = "v2"
+defaultContentVersionInSubdir = true
+[roles.reader]
+weight = 1
+[versions.v2]
+weight = 1
+[versions.v1]
+weight = 2
+[params]
+offline_search = true
+[params.ui]
+version_link = true
+""")
+    (site / "config/_default/module.toml").write_text(
+        '[[mounts]]\nsource = "files"\ntarget = "static/download"\n')
+    (site / "config/production/hugo.toml").write_text("disableAliases = true\n")
+    (site / "files/tool/index.html").write_text("Static")
+    (site / "content/docs/page.md").write_text(
+        "---\ntitle: Reader\naliases: [/old/]\n---\n[tool](/download/tool/) [old](/old/)\n")
+    log = build_site(site, temp, hugo)
+    public = site / "public"
+    expected = "https://example.org/manual/reader/v2/docs/page/"
+    html = (public / "reader/v2/docs/page/index.html").read_text()
+    manifest = json.loads(re.search(r'id="td-action-manifest"[^>]*>(.*?)</script>', html, re.S)[1])
+    pins = [row["url"] for row in manifest["actions"] if row["id"] == "copy_version_link"]
+    if pins != [expected]:
+        raise ValueError(f"default edition link must contain each directory once: {pins}")
+    indexes = [p.relative_to(public) for p in public.rglob("offline-search-index.*.json")]
+    if not indexes or any(p.parts[0] != "reader" for p in indexes):
+        raise ValueError(f"default role search escaped its directory: {indexes}")
+    if (not (public / "download/tool/index.html").exists()
+            or '<a href="/manual/download/tool/">tool</a>' not in html):
+        raise ValueError("a static mount from split project configuration was lost")
+    if ('unresolved site link "/old/"' not in log or (public / "reader/v2/old/index.html").exists()
+            or role_path_errors(log)):
+        raise ValueError(f"unexpected disabled alias or role diagnostic:\n{log}")
+
+
 def check_independent_archive(temp: Path, hugo: str) -> None:
     site = temp / "independent"
     docs = site / "content/docs"
@@ -2313,10 +2360,28 @@ def check_space_boundaries(temp: Path, hugo: str) -> None:
 
     # Hugo owns the final location of authored URLs. Refuse a mixed release
     # if a route override would place a role page in the public directory.
-    (site / "protected/docs/chapter.md").write_text("---\ntitle: Moved chapter\nurl: /chapter/\n---\n")
+    for path, policy in (("chapter", ""), ("unlisted", "build: {list: never, render: always}\n")):
+        (site / "protected/docs/chapter.md").write_text(
+            f"---\ntitle: Moved chapter\nurl: /{path}/\n{policy}---\n")
+        log = build_site(site, temp, hugo)
+        if not role_path_errors(log) or not (public / path / "index.html").exists():
+            raise ValueError(f"the release audit missed /{path}/ outside its role")
+
+    # os.ReadDir is limited to the project. Even a hidden page mounted
+    # from elsewhere must be checked when Hugo actually renders it.
+    outside = temp / "external-pages"
+    outside.mkdir()
+    (outside / "private.md").write_text(
+        "---\ntitle: Private\nurl: /external/\nbuild: {list: never, render: always}\n---\n")
+    mounts.append({"source": str(outside), "target": "content/external",
+                   "sites": {"matrix": {"roles": ["vaultspace"]}}})
+    (site / "hugo.json").write_text(json.dumps(config))
     log = build_site(site, temp, hugo)
-    if not role_path_errors(log) or not (public / "chapter/index.html").exists():
-        raise ValueError("the release audit missed a page published outside its role")
+    if not (public / "external/index.html").exists() or not any(
+            "external/private.md" in error for error in role_path_errors(log)):
+        raise ValueError(f"external page bypassed the role boundary audit:\n{log}")
+    mounts.pop()
+    (site / "hugo.json").write_text(json.dumps(config))
     (site / "protected/docs/chapter.md").write_text("---\ntitle: Moved chapter\nurl: chapter/\n---\n")
     if role_path_errors(build_site(site, temp, hugo)) or not (private / "chapter/index.html").exists():
         raise ValueError("a role-relative route should pass the release audit")
@@ -3672,6 +3737,7 @@ def main() -> int:
             check_plain(temp, args.hugo)
             check_reader_home(temp, args.hugo)
             check_static_directories(temp, args.hugo)
+            check_default_directories(temp, args.hugo)
             check_independent_archive(temp, args.hugo)
             check_language_peers(temp, args.hugo)
             check_published_translations(temp, args.hugo)

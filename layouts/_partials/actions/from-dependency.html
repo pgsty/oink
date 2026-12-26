@@ -4,18 +4,20 @@
      replaces it, or the module cache. */ -}}
 {{- $filename := path.Clean (replace .filename `\` "/") -}}
 {{- $workingDir := path.Clean (replace .workingDir `\` "/") -}}
+{{- $themes := (partialCached "hugo/project-settings.html" .).themesdir | default "themes" | replaceRE `\\` "/" -}}
+{{- if not (findRE `^(/|[A-Za-z]:)` $themes) }}{{ $themes = path.Join $workingDir $themes }}{{ end -}}
 {{- $found := false -}}
 {{- range hugo.Deps -}}
   {{- if .Owner -}}
-    {{- $candidates := slice (dict "base" "_vendor" "path" .Path) (dict "base" "themes" "path" .Path) -}}
+    {{- $candidates := slice (dict "base" (path.Join $workingDir "_vendor") "path" .Path) (dict "base" $themes "path" .Path) -}}
     {{- $source := . -}}
     {{- with .Replace -}}
       {{- $source = . -}}
-      {{- if not .Version }}{{ $candidates = $candidates | append (dict "base" "" "path" .Path) }}{{ end -}}
+      {{- if not .Version }}{{ $candidates = $candidates | append (dict "base" $workingDir "path" .Path) }}{{ end -}}
     {{- end -}}
     {{- range $candidates -}}
       {{- $directory := replace .path `\` "/" -}}
-      {{- if not (findRE `^(/|[A-Za-z]:)` $directory) }}{{ $directory = path.Join $workingDir .base $directory }}{{ end -}}
+      {{- if not (findRE `^(/|[A-Za-z]:)` $directory) }}{{ $directory = path.Join .base $directory }}{{ end -}}
       {{- if strings.HasPrefix $filename (printf "%s/" (path.Clean $directory)) }}{{ $found = true }}{{ end -}}
     {{- end -}}
     {{- with $source.Version -}}

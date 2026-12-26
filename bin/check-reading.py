@@ -1283,6 +1283,9 @@ def check_pager_sources() -> list[str]:
     nav_flatten = (ROOT / "layouts/_partials/shell/nav-flatten-section.html").read_text()
     nav_children = (ROOT / "layouts/_partials/shell/nav-children.html").read_text()
     require('partialCached "shell/nav-flatten.html"' in state, "pager does not cache its flattened tree", errors)
+    before_cache, cached, _ = nav_children.partition('partialCached "shell/nav-children.html"')
+    require(cached and ".section.IsPage" in before_cache and "return slice" in before_cache,
+            "empty lists for regular pages must not evict the cached reading chain", errors)
     # Child selection lives in one shared partial so the reading chain and
     # the navigation JSON cannot order blogs differently from the sidebar.
     require(

@@ -74,6 +74,29 @@ def normalise(text: str) -> str:
     return "\n".join(line for line in lines if line) + "\n"
 
 
+def comparable_highlighting(text: str) -> str:
+    """Allow the two Chroma tokenizations of the same callout and YAML examples."""
+    # Hugo 0.173 highlights the quote markers, code and links individually.
+    # Preserve every character, line wrapper and all other markup. Restrict
+    # this to the Markdown source examples that start with a quoted alert.
+    def callout(match: re.Match[str]) -> str:
+        body = match["body"]
+        if re.match(r'<span class="line"><span class="cl"><span class="k">&gt; ?</span> ?'
+                    r'(?:<span class="ge">)?\[!', body):
+            body = re.sub(r'<span class="(?:k|ge|sb|nt|na)">([^<]*)</span>', r'\1', body)
+        return match["start"] + body + "</code>"
+
+    text = re.sub(r'(?P<start><code class="language-markdown" data-lang="markdown">)'
+                  r'(?P<body>.*?)</code>', callout, text, flags=re.S)
+    # Chroma now treats YAML's unquoted 0.5.0 as a literal instead of a number.
+    return re.sub(
+        r'(<code class="language-yaml" data-lang="yaml"><span class="line"><span class="cl">'
+        r'<span class="nt">version</span><span class="p">:</span><span class="w"> </span>)'
+        r'<span class="m">0\.5\.0</span>',
+        r'\1<span class="l">0.5.0</span>', text,
+    )
+
+
 def build(hugo: str) -> Path:
     # No --quiet: the output is captured and only printed when the build
     # fails, and --quiet suppressed the reason too, so a
@@ -127,7 +150,7 @@ def main() -> int:
                 + ", ".join(leaked)
             )
             continue
-        if expected != actual:
+        if expected != actual and comparable_highlighting(expected) != comparable_highlighting(actual):
             diff = list(difflib.unified_diff(expected.splitlines(), actual.splitlines(), f"golden/{golden_name}", output_path, lineterm="", n=2))
             errors.append(f"{golden_name} differs from {output_path}:\n    " + "\n    ".join(diff[: args.diff_lines]))
     if args.update:

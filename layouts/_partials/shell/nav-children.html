@@ -6,6 +6,9 @@
        whole subtree here; placeholder handling (dividers, manual links)
        stays with each consumer because the sidebar shows them while the
        reading chain skips them. */ -}}
+{{- /* Regular pages have no children. Caching one empty list per article
+       evicts the reading chain and search index on large sections. */ -}}
+{{- if .section.IsPage }}{{ return slice }}{{ end -}}
 {{- if .cached -}}
   {{- $section := .section -}}
   {{- $children := where (union $section.Pages $section.Sections) "Site.Home" $section.Site.Home -}}

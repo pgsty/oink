@@ -1,11 +1,19 @@
 {{- /* Hugo has already selected destinations before executing templates.
        Compare actual URL and alias destinations with the role directory. */ -}}
-{{- $site := . -}}
-{{- $prefix := print (strings.TrimSuffix "/" (urls.Parse .BaseURL).Path) "/" .Role.Name -}}
-{{- $dir := print "/" .Role.Name -}}
-{{- if hugo.IsMultihost }}{{ $dir = print "/" .Language.Lang $dir }}{{ end -}}
-{{- $pages := partialCached "content/role-pages.html" . .Language.Lang .Version.Name .Role.Name -}}
-{{- $emitAliases := (partialCached "hugo/site-config.html" . .).emitAliases -}}
+{{- $site := .site -}}
+{{- $features := partialCached "hugo/site-config.html" $site $site -}}
+{{- $pages := slice -}}
+{{- with .page -}}
+  {{- /* An unlisted page can come from an external or overlaid mount that
+         os.ReadDir cannot enumerate. Audit it at render time as well. */ -}}
+  {{- if or (not $site.Role.IsDefault) $features.roleSubdir }}{{ $pages = slice . }}{{ end -}}
+{{- else -}}
+  {{- $pages = partialCached "content/role-pages.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- end -}}
+{{- $prefix := print (strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path) "/" $site.Role.Name -}}
+{{- $dir := print "/" $site.Role.Name -}}
+{{- if hugo.IsMultihost }}{{ $dir = print "/" $site.Language.Lang $dir }}{{ end -}}
+{{- $emitAliases := $features.emitAliases -}}
 {{- range $page := $pages -}}
   {{- range $page.OutputFormats -}}
     {{- $url := path.Clean (urls.Parse .Permalink).Path -}}

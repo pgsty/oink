@@ -1,0 +1,46 @@
+{{- /* Hugo exposes neither the merged mount table nor disableAliases to
+       templates. Read only routing settings from the project's conventional
+       config files. Do not read a dependency's config in place of a site's:
+       os.ReadFile searches modules, os.ReadDir lists only the project. */ -}}
+{{- $settings := newScratch -}}
+{{- $switches := slice "defaultcontentroleinsubdir" "defaultcontentversioninsubdir" "disablealiases" -}}
+{{- $keys := $switches | append "uglyurls" "staticdir" "contentdir" "themesdir" -}}
+{{- range $dir := slice "." "config/_default" (path.Join "config" hugo.Environment) -}}
+  {{- $files := slice -}}
+  {{- range (try (os.ReadDir $dir)).Value -}}
+    {{- if .Mode.IsRegular }}{{ $files = $files | append .Name }}{{ end -}}
+  {{- end -}}
+  {{- $names := slice "hugo" "config" -}}
+  {{- if ne $dir "." }}{{ $names = $names | append "module" }}{{ end -}}
+  {{- $rootFound := false -}}
+  {{- range $name := $names -}}
+    {{- if and $rootFound (eq $dir ".") }}{{ break }}{{ end -}}
+    {{- range $ext := slice "toml" "yaml" "yml" "json" -}}
+      {{- $file := print $name "." $ext -}}
+      {{- if not (in $files $file) }}{{ continue }}{{ end -}}
+      {{- $rootFound = true -}}
+      {{- with (try (os.ReadFile (path.Join $dir $file))).Value -}}
+        {{- $cfg := (try (transform.Unmarshal (dict "format" $ext) .)).Value -}}
+        {{- if eq $name "module" }}{{ $cfg = dict "module" $cfg }}{{ end -}}
+        {{- if reflect.IsMap $cfg -}}
+          {{- range $key, $value := $cfg -}}
+            {{- $key = lower $key -}}
+            {{- if in $keys $key }}{{ $settings.Set $key $value }}{{ end -}}
+            {{- if and (eq $key "module") (reflect.IsMap $value) -}}
+              {{- range $k, $v := $value -}}
+                {{- if and (eq (lower $k) "mounts") (reflect.IsSlice $v) }}{{ $settings.Set "mounts" $v }}{{ end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $key := $switches -}}
+  {{- with (try (os.Getenv (print "HUGO_" (upper $key)))).Value -}}
+    {{- $settings.Set $key (in (slice "true" "1" "t") (lower .)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $settings.Values -}}

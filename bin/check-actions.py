@@ -237,6 +237,44 @@ def validate_source_paths(workspace: Path) -> None:
                 f"{name} lost its project issue action")
 
 
+def validate_dependency_history(workspace: Path) -> None:
+    """Dependencies inside WorkingDir must not borrow the project's history."""
+    site = (workspace / "dependency-history").resolve()
+    for source, slug in (("content", "local"), ("skins/extra/content", "classic"),
+                         ("library/content", "module"), ("library-other", "sibling")):
+        folder = site / source
+        folder.mkdir(parents=True)
+        (folder / f"{slug}.md").write_text(f"---\ntitle: {slug}\n---\n")
+    (site / "hugo.yaml").write_text("""baseURL: https://example.org/
+themesDir: skins
+disableKinds: [taxonomy, term, RSS, sitemap, "404"]
+params:
+  github_repo: https://github.com/example/docs
+module:
+  imports:
+    - {path: extra}
+    - {path: github.com/example/library}
+    - {path: github.com/pgsty/oink}
+  mounts:
+    - {source: content, target: content}
+    - {source: library-other, target: content/other}
+""")
+    (site / "layouts").mkdir()
+    (site / "layouts/home.html").write_text(
+        '{{ $urls := dict }}{{ range .Site.RegularPages }}'
+        '{{ $urls = merge $urls (dict .Title (partial "actions/page-urls.html" .).downstreamHistory) }}'
+        '{{ end }}{{ $urls | jsonify | safeHTML }}')
+    (site / "layouts/page.html").write_text('{{ .Title }}')
+    env = dict(os.environ, GOWORK="off", HUGO_MODULE_WORKSPACE="off", GOPROXY="off",
+               HUGO_MODULE_REPLACEMENTS=f"github.com/pgsty/oink -> {ROOT},github.com/example/library -> {site / 'library'}")
+    result = run_hugo_process(["hugo", "--source", str(site)], text=True, capture_output=True, env=env)
+    require(result.returncode == 0, f"dependency source fixture failed: {result.stdout}{result.stderr}")
+    history = json.loads((site / "public/index.html").read_text())
+    require({slug: bool(url) for slug, url in history.items()} ==
+            {"local": True, "sibling": True, "classic": False, "module": False},
+            f"incorrect project history for dependency or local mount: {history}")
+
+
 def map_by_id(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {record["id"]: record for record in records}
 
@@ -1071,6 +1109,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="oink-actions-") as temp:
             workspace = Path(temp)
             validate_source_paths(workspace)
+            validate_dependency_history(workspace)
             validate_multi_forge_actions(workspace)
             for deployment, subpath, prefix in (
                 ("root", False, "/"),

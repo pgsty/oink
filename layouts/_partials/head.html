@@ -1,6 +1,9 @@
 {{/* cSpell:ignore docsearch opengraph outputformat */ -}}
 <meta charset="utf-8">
 {{ partial "compare/bootstrap.html" . -}}
+{{- if and (reflect.IsMap .Params.build) (eq (printf "%v" .Params.build.list) "never") .File -}}
+  {{- partial "content/role-output-audit.html" (dict "site" .Site "page" .) -}}
+{{- end -}}
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 
 {{ $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}

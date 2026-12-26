@@ -1,10 +1,15 @@
-{{- /* Report whether the published static files include a regular file. Hugo
-     0.173 hides its static file system from templates. os.Stat then finds the
-     static directories of the site and its modules, but no other mount. */ -}}
-{{- $stat := dict -}}
-{{- with .fs -}}
-  {{- $stat = try (.Stat $.file) -}}
-{{- else -}}
-  {{- $stat = try (os.Stat (path.Join "static" .file)) -}}
+{{- /* os.Stat returns nil without an error for an absent file. A directory
+       must still supply its own index.html to satisfy a directory link. */ -}}
+{{- if .config.staticFS -}}
+  {{- $stat := (try (.config.staticFS.Stat .file)).Value -}}
+  {{- return (and (ne $stat nil) $stat.Mode.IsRegular) -}}
 {{- end -}}
-{{- return cond (and (not $stat.Err) $stat.Value $stat.Value.Mode.IsRegular) true false -}}
+{{- $file := path.Join "/" .file -}}
+{{- range .config.staticMounts -}}
+  {{- if not (or (eq $file .target) (hasPrefix $file (print .target "/"))) }}{{ continue }}{{ end -}}
+  {{- $physical := path.Join .source (strings.TrimPrefix .target $file) -}}
+  {{- with (try (os.Stat $physical)).Value -}}
+    {{- if .Mode.IsRegular }}{{ return true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return false -}}

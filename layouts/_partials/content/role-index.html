@@ -31,7 +31,7 @@
   {{- $globalDefaultLang := "" -}}
   {{- range $s := $roleSites -}}
     {{- if or (not $isDefault) (partialCached "hugo/site-config.html" $s $s).roleSubdir -}}
-      {{- partialCached "content/role-output-audit.html" $s $s.Language.Lang $s.Version.Name $s.Role.Name -}}
+      {{- partialCached "content/role-output-audit.html" (dict "site" $s) $s.Language.Lang $s.Version.Name $s.Role.Name -}}
     {{- end -}}
     {{- if $s.Version.IsDefault }}{{ $globalDefaultVer = $s.Version.Name }}{{ end -}}
     {{- if $s.Language.IsDefault }}{{ $globalDefaultLang = $s.Language.Lang }}{{ end -}}

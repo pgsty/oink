@@ -1,6 +1,40 @@
-{{- /* Optional Hugo internals have no public template equivalents. If the
-       upstream shape changes, keep ordinary builds on the synchronous path
-       and assume that aliases are published, as Hugo does by default. */ -}}
+{{- /* Use the actual default site's HTML root, including --config overlays.
+       Never infer either prefix from an article's slug or URL override. */ -}}
+{{- if ge hugo.Version "0.173.0" -}}
+  {{- $cfg := partialCached "hugo/project-settings.html" . -}}
+  {{- $role := $cfg.defaultcontentroleinsubdir -}}
+  {{- $version := $cfg.defaultcontentversioninsubdir -}}
+  {{- with hugo.Sites.Default -}}
+    {{- $s := . -}}
+    {{- with .Home.OutputFormats.Get "html" -}}
+      {{- $base := strings.TrimSuffix "/" (urls.Parse $s.BaseURL).Path -}}
+      {{- $root := strings.TrimPrefix $base (urls.Parse .Permalink).Path -}}
+      {{- $suffix := path.Join "/" $s.LanguagePrefix .Format.Path -}}
+      {{- if hugo.IsMultihost }}{{ $suffix = path.Join "/" .Format.Path }}{{ end -}}
+      {{- $label := print "/" $s.Role.Name -}}
+      {{- $edition := print "/" $s.Version.Name -}}
+      {{- $root = strings.TrimSuffix "/" $root -}}
+      {{- if eq $suffix "/" }}{{ $suffix = "" }}{{ end -}}
+      {{- /* Compare full components. A role named v must not match v2. */ -}}
+      {{- if eq $root $suffix -}}
+        {{- $role = false -}}{{- $version = false -}}
+      {{- else if eq $root (print $label $edition $suffix) -}}
+        {{- $role = true -}}{{- $version = true -}}
+      {{- else if ne $label $edition -}}
+        {{- if eq $root (print $label $suffix) -}}
+          {{- $role = true -}}{{- $version = false -}}
+        {{- else if eq $root (print $edition $suffix) -}}
+          {{- $role = false -}}{{- $version = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* The public API cannot prove a build is free of URL rewriting,
+         file watching or build stats. Keep the dialog synchronous. */ -}}
+  {{- $static := partial "hugo/project-mounts.html" (dict "config" $cfg "component" "static" "lang" .Language.Lang) -}}
+  {{- return (dict "roleSubdir" $role "versionSubdir" $version
+       "emitAliases" (not $cfg.disablealiases) "deferSearch" false "project" $cfg "staticMounts" $static) -}}
+{{- end -}}
 {{- $role := try (.Current.Conf.DefaultContentRoleInSubdir) -}}
 {{- $version := try (.Current.Conf.DefaultContentVersionInSubdir) -}}
 {{- $aliases := try (not .Current.Conf.GetConfig.DisableAliases) -}}

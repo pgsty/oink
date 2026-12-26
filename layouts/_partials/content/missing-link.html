@@ -36,6 +36,12 @@
   {{- $message := printf "unresolved site link %q" (.shown | default .value) -}}
   {{- with $where }}{{ $message = printf "%s in %s" $message . }}{{ end -}}
   {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
-  {{- if eq $index.missingMode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $index.missingMode "warn" }}{{ warnf "%s" $message }}{{ end -}}
+  {{- if eq $index.missingMode "error" -}}
+    {{- /* Since Hugo 0.173 erroridf also stops the template. Continue
+           collecting diagnostics. Logged errors still fail the build. */ -}}
+    {{- $_ := try (erroridf "oink-missing-link" "%s" $message) -}}
+  {{- else if eq $index.missingMode "warn" -}}
+    {{- warnf "%s" $message -}}
+  {{- end -}}
 {{- end -}}
 {{- return (dict "href" .value "state" "missing" "marker" "missing") -}}

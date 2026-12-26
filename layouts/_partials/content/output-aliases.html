@@ -3,20 +3,33 @@
        Hugo's alias base directory and suffix to that output's own address. */ -}}
 {{- $page := .page -}}
 {{- $output := .output -}}
-{{- if not (or $output.Format.NotAlternative ($page.AlternativeOutputFormats.Get $output.Name)) -}}
-  {{- return $page.Aliases -}}
-{{- end -}}
 {{- $site := $page.Site -}}
 {{- $baseDir := strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path -}}
+{{- $hostDir := cond hugo.IsMultihost $site.Language.Lang "" -}}
+{{- if not (or $output.Format.NotAlternative ($page.AlternativeOutputFormats.Get $output.Name)) -}}
+  {{- /* Hugo 0.173 switched Aliases from publish paths to server URLs.
+         Return the same physical paths on both sides of that change. */ -}}
+  {{- if lt hugo.Version "0.173.0" }}{{ return $page.Aliases }}{{ end -}}
+  {{- $paths := slice -}}
+  {{- range $page.Aliases -}}
+    {{- $paths = $paths | append (path.Join "/" $hostDir (strings.TrimPrefix $baseDir .)) -}}
+  {{- end -}}
+  {{- return $paths -}}
+{{- end -}}
 {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
 {{- $dimensions := strings.TrimPrefix $baseDir $root -}}
 {{- if strings.Contains $dimensions "%" }}{{ $dimensions = (urls.Parse $dimensions).Path }}{{ end -}}
-{{- $hostDir := cond hugo.IsMultihost $site.Language.Lang "" -}}
 {{- $formatRoot := path.Join "/" $hostDir $dimensions $output.Format.Path -}}
 {{- $dir := path.Join "/" $hostDir (strings.TrimPrefix $baseDir (urls.Parse $output.Permalink).Path) -}}
 {{- $suffix := $output.MediaType.FirstSuffix.FullSuffix -}}
 {{- if eq (path.Base $dir) (print $output.Format.BaseName $suffix) }}{{ $dir = path.Dir $dir }}{{ end -}}
-{{- $ugly := (try ($site.Current.Conf.IsUglyURLs $page.Section)).Value -}}
+{{- $ugly := false -}}
+{{- if lt hugo.Version "0.173.0" -}}
+  {{- $ugly = (try ($site.Current.Conf.IsUglyURLs $page.Section)).Value -}}
+{{- else -}}
+  {{- $ugly = (partialCached "hugo/project-settings.html" $site).uglyurls -}}
+  {{- if reflect.IsMap $ugly }}{{ $ugly = index $ugly $page.Section }}{{ end -}}
+{{- end -}}
 {{- $aliases := slice -}}
 {{- range $page.Params.aliases -}}
   {{- $alias := path.Join (cond (hasPrefix . "/") $formatRoot (path.Dir $dir)) . -}}

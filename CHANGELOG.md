@@ -9,6 +9,8 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
+## [1.9.2] — 2026-12-26
+
 ### Fixed
 
 - **Hugo 0.173 compatibility.** Repository actions and static directory links
@@ -3566,6 +3568,7 @@ fail the build with the new name rather than being silently ignored.
   responsive shell rails, improved footer/hero/blog layouts, and accessibility
   repairs.
 
+[1.9.2]: https://github.com/pgsty/oink/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/pgsty/oink/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/pgsty/oink/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/pgsty/oink/compare/v1.7.0...v1.8.0

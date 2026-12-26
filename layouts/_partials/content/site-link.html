@@ -143,11 +143,10 @@
     {{- if not (hasPrefix $address (print $base "/")) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
     {{- $fs := (partialCached "hugo/site-config.html" $site $site).staticFS -}}
     {{- $file := strings.TrimPrefix $base $address -}}
-    {{- $stat := try ($fs.Stat $file) -}}
-    {{- $regular := and (not $stat.Err) $stat.Value.Mode.IsRegular (not (hasSuffix $path "/")) -}}
+    {{- $regular := and (partial "content/static-file.html" (dict "fs" $fs "file" $file)) (not (hasSuffix $path "/")) -}}
     {{- if and $directory (not $regular) -}}
-      {{- $index := try ($fs.Stat (path.Join $file "index.html")) -}}
-      {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+      {{- $index := partial "content/static-file.html" (dict "fs" $fs "file" (path.Join $file "index.html")) -}}
+      {{- if not $index }}{{ return partial "content/missing-link.html" . }}{{ end -}}
     {{- else if and $base (not $regular) -}}
       {{- $href = (urls.Parse $raw).EscapedPath -}}
     {{- end -}}

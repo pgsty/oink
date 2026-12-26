@@ -1,5 +1,6 @@
 {{- /* Optional Hugo internals have no public template equivalents. If the
-       upstream shape changes, keep ordinary builds on the synchronous path. */ -}}
+       upstream shape changes, keep ordinary builds on the synchronous path
+       and assume that aliases are published, as Hugo does by default. */ -}}
 {{- $role := try (.Current.Conf.DefaultContentRoleInSubdir) -}}
 {{- $version := try (.Current.Conf.DefaultContentVersionInSubdir) -}}
 {{- $aliases := try (not .Current.Conf.GetConfig.DisableAliases) -}}
@@ -9,5 +10,5 @@
 {{- $static := try (.Current.PathSpec.BaseFs.StaticFs .Language.Lang) -}}
 {{- $parser := try (.Current.Conf.PathParser) -}}
 {{- return (dict "roleSubdir" $role.Value "versionSubdir" $version.Value
-      "emitAliases" $aliases.Value "deferSearch" $defer.Value
+      "emitAliases" (cond (not $aliases.Err) $aliases.Value true) "deferSearch" $defer.Value
       "contentFS" $content.Value "staticFS" $static.Value "pathParser" $parser.Value) -}}

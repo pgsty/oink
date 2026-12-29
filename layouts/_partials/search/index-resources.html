@@ -1,89 +1,37 @@
-{{- /* The local-search files of one language, as resources.
-
-     Within the 2 MiB single-file budget one index carries every document,
-     including page bodies in `content` scope. Beyond it the bodies move to a
-     second file, so the first download holds only what locates a page: titles,
-     headings, anchors, keywords and descriptions. The palette fetches the
-     bodies afterwards.
-
-     When assets/json/offline-search-index.json is the stock theme template,
-     search/build-index.html assembles the index directly from per-page records
-     prepared by the page workers during HTML rendering, avoiding double JSON
-     serialization and re-parsing. A site that overrides that asset keeps the
-     ExecuteAsTemplate + JSON split fallback.
-
-     Empty sites publish no index. Roles with a directory prefix publish both
-     files under their site directory so a prefix rule confines them.
-     Call it through partialCached, keyed by base URL, language, version and role. */ -}}
+{{- /* Called via partialCached per base URL, language, version and role.
+       The partial cache can evict an in-flight build. Hugo Pipes serializes
+       concurrent requests for the same target independently of that cache.
+       The private template passes resources back by reference, never through
+       another serialization of the (potentially very large) page text. */ -}}
 {{- $cfg := partialCached "search/config.html" . .Site -}}
-{{- if $cfg.defer }}{{ with $cfg.cache.Get "resources" }}{{ return . }}{{ end }}{{ end -}}
-{{- if partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-  {{- return (dict "index" false "body" false "bytes" 0) -}}
-{{- end -}}
-{{- $siteIndex := partialCached "content/site-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
-{{- $dirPrefix := "" -}}
-{{- if $siteIndex.rolePrefix -}}
-  {{- $siteDir := strings.TrimPrefix "/" (strings.TrimPrefix $siteIndex.basePath $siteIndex.root) -}}
-  {{- if $siteDir }}{{ $dirPrefix = printf "%s/" (strings.TrimSuffix "/" $siteDir) }}{{ end -}}
-{{- end -}}
-{{- $lang := .Site.Language.Lang | default "default" -}}
-{{- $key := $lang -}}
-{{- if not .Site.Version.IsDefault }}{{ $key = printf "%s.%s" .Site.Version.Name $key }}{{ end -}}
-{{- if not .Site.Role.IsDefault }}{{ $key = printf "%s.%s" .Site.Role.Name $key }}{{ end -}}
-{{- $content := "" -}}
-{{- $body := false -}}
-{{- $bytes := 0 -}}
-{{- if $cfg.stock -}}
-  {{- $built := partial "search/build-index.html" (dict "page" . "entries" ($cfg.cache.Get "entries")) -}}
-  {{- $content = $built.index -}}
-  {{- if $built.body -}}
-    {{- $bytes = $built.bytes -}}
-    {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $built.body -}}
-  {{- end -}}
-{{- else -}}
-  {{- $source := resources.Get "json/offline-search-index.json"
-        | resources.ExecuteAsTemplate (printf "%soffline-search-source.%s.json" $dirPrefix $key) .Site.Home -}}
-  {{- $content = $source.Content -}}
-  {{- if gt (len $content) 2097152 -}}
-    {{- /* A site may override the index template; output that is not a JSON
-         list is published as it is. */ -}}
-    {{- $parsed := try (transform.Unmarshal $content) -}}
-    {{- $documents := false -}}
-    {{- if $parsed.Err -}}
-      {{- warnf "local search index for %q is not valid JSON; publishing it unsplit" $lang -}}
-    {{- else -}}
-      {{- $documents = $parsed.Value -}}
+{{- $data := dict "page" . "cfg" $cfg -}}
+{{- if $cfg.target -}}
+  {{- $caller := newScratch -}}
+  {{- if not ($cfg.cache.Get "resources") -}}
+    {{- with resources.Get "json/offline-search-build.txt" -}}
+      {{- $job := . | resources.ExecuteAsTemplate $cfg.target (dict "data" $data "caller" $caller) -}}
+      {{- $ready := $job.Content -}}
     {{- end -}}
-    {{- $rows := newScratch -}}
-    {{- if reflect.IsSlice $documents -}}
-      {{- range $i, $document := $documents -}}
-        {{- $key := printf "%016x" $i -}}
-        {{- $entry := newScratch -}}
-        {{- range $k, $value := $document -}}
-          {{- if ne $k "body" }}{{ $entry.SetInMap "doc" $k $value }}{{ end -}}
-        {{- end -}}
-        {{- $rows.SetInMap "index" $key ($entry.Get "doc" | default dict) -}}
-        {{- if and $document.ref $document.body -}}
-          {{- $rows.SetInMap "body" $key (dict "ref" $document.ref "body" $document.body) -}}
-        {{- end -}}
+  {{- end -}}
+  {{- with $cfg.cache.Get "resources" -}}
+    {{- if not ($caller.Get "built") -}}
+      {{- /* An evicted partial loses its watch dependencies. Reconnect
+             page and data changes, and assets read by site overrides.
+             One real input reattaches the templates without rebuilding
+             records or rendering the corpus again. */ -}}
+      {{- $siteData := hugo.Data -}}
+      {{- range $cfg.pages }}{{ $path := .Path }}{{ end -}}
+      {{- with $cfg.cache.Get "sample" -}}
+        {{- range resources.Match "**" }}{{ $name := .Name }}{{ end -}}
+        {{- $metadata := partial "search/metadata.html" .page -}}
+        {{- if ne .scope "title" }}{{ $sections := partial "search/sections.html" . }}{{ end -}}
       {{- end -}}
     {{- end -}}
-    {{- /* A site template that writes no bodies has nothing to move. */ -}}
-    {{- with $rows.GetSortedMapValues "body" -}}
-      {{- $content = $rows.GetSortedMapValues "index" | jsonify -}}
-      {{- $text := . | jsonify -}}
-      {{- $bytes = len $text -}}
-      {{- $body = resources.FromString (printf "%soffline-search-body.%s.json" $dirPrefix $key) $text -}}
-    {{- end -}}
+    {{- return . -}}
   {{- end -}}
 {{- end -}}
-{{- $index := resources.FromString (printf "%soffline-search-index.%s.json" $dirPrefix $key) $content -}}
-{{- if hugo.IsProduction -}}
-  {{- $index = $index | fingerprint "md5" -}}
-  {{- with $body }}{{ $body = . | fingerprint "md5" }}{{ end -}}
-{{- end -}}
-{{- $resources := dict "index" $index "body" $body "bytes" $bytes -}}
-{{- /* A direct resource caller may have claimed the first page for this site. */ -}}
+{{- if $cfg.defer }}{{ with $cfg.cache.Get "resources" }}{{ return . }}{{ end }}{{ end -}}
+{{- $resources := partial "search/index-files.html" $data -}}
 {{- $cfg.cache.Set "resources" $resources -}}
 {{- $cfg.cache.Delete "entries" -}}
 {{- return $resources -}}

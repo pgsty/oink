@@ -1,0 +1,2 @@
+{{- .data.cfg.cache.Set "resources" (partial "search/index-files.html" .data) -}}
+{{- .caller.Set "built" true -}}

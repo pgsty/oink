@@ -2410,6 +2410,19 @@ def check_space_boundaries(temp: Path, hugo: str) -> None:
         if f'data-td-history-scope="/manual/" data-td-history-group="{group}"' not in html:
             raise ValueError(f"{path}: expected independent {group} history under the real site root")
 
+    # Both role mounts contain docs/chapter.md. Keep one lookup key but
+    # preserve distinct directories, including hidden pages.
+    (site / "reader/more").mkdir()
+    (site / "reader/more/chapter.md").write_text("---\ntitle: More\nbuild: {list: never}\n---\n")
+    (site / "layouts").mkdir(exist_ok=True)
+    (site / "layouts/home.html").write_text(
+        '{{ $project := partialCached "hugo/project-settings.html" .Site }}'
+        '{{ delimit (partialCached "content/project-content-paths.html" $project) "|" }}')
+    build_site(site, temp, hugo)
+    paths = (public / "index.html").read_text().strip().split("|")
+    if sorted(paths) != ["/docs/chapter.md", "/more/chapter.md"]:
+        raise ValueError(f"unexpected virtual paths for overlapping role mounts: {paths[:5]}")
+
 
 def check_sparse_role_routes(temp: Path, hugo: str) -> None:
     site = temp / "sparse-roles"

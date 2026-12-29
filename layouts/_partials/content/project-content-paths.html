@@ -1,0 +1,7 @@
+{{- /* GetPage sees the virtual path. Shared paths across mounted versions,
+       languages and roles need only one lookup in each site. */ -}}
+{{- $paths := slice -}}
+{{- range partial "hugo/project-mounts.html" (dict "config" . "component" "content") -}}
+  {{- $paths = $paths | append (partialCached "content/project-page-paths.html" (dict "dir" .source "target" .target) .source .target) -}}
+{{- end -}}
+{{- return (uniq $paths) -}}

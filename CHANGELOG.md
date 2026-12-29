@@ -9,6 +9,16 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
+### Fixed
+
+- **Local search on Hugo 0.173.1.** Reuse the built-in index across pages
+  when a large site evicts cached partials during a build. Concurrent renders
+  share one assembly per site. Watched builds pick up edits to page text and
+  search keywords. The index format and custom index assets are unchanged.
+- **Multi-version sites on Hugo 0.173.** Collect project content paths once
+  across overlapping mounts. Each site resolves a shared path once when
+  checking for published pages, including pages with `build.list: never`.
+
 ## [1.9.2] — 2026-12-26
 
 ### Fixed

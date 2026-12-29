@@ -10,9 +10,7 @@
 {{- if and $features.contentFS $features.pathParser -}}
   {{- $paths = partialCached "content/mounted-page-paths.html" (dict "fs" $features.contentFS "parser" $features.pathParser "dir" ".") "." -}}
 {{- else if isset $features "project" -}}
-  {{- range partial "hugo/project-mounts.html" (dict "config" $features.project "component" "content") -}}
-    {{- $paths = $paths | append (partialCached "content/project-page-paths.html" (dict "dir" .source "target" .target) .source .target) -}}
-  {{- end -}}
+  {{- $paths = partialCached "content/project-content-paths.html" $features.project -}}
 {{- end -}}
 {{- range $paths -}}
   {{- if index ($pages.Get "own" | default dict) . }}{{ continue }}{{ end -}}

@@ -22,7 +22,11 @@
 {{- if ne $scope "title" -}}
   {{- $content := .content -}}
   {{- if $fallback }}{{ $content = $rendered.Content }}{{ end -}}
-  {{- $sections = partial "search/sections.html" (dict "page" $page "scope" $scope "content" $content) -}}
+  {{- $input := dict "page" $page "scope" $scope "content" $content -}}
+  {{- $sections = partial "search/sections.html" $input -}}
+  {{- with .sample }}{{ .Set "sample" $input }}{{ end -}}
+{{- else -}}
+  {{- with .sample }}{{ .Set "sample" (dict "page" $page "scope" $scope) }}{{ end -}}
 {{- end -}}
 {{- $plain := $sections.body -}}
 {{- if and (not $plain) (or (not $summary) (eq $scope "content")) -}}

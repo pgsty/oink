@@ -1,12 +1,27 @@
-{{- /* Cached per site. Watching builds need Hugo to track the source of each
-     record. BuildStats must see the actual dialog while publishing the page. */ -}}
+{{- /* One config per site. Site.Store survives --watch, partialCached does
+       not, and a large index can evict both cached partials mid-render. */ -}}
 {{- $key := printf "tdSearchConfig/%s/%s/%s/%s" .Site.BaseURL .Site.Role.Name .Site.Version.Name .Site.Language.Lang -}}
-{{- with .Site.Store.Get $key }}{{ return . }}{{ end -}}
+{{- $last := .Site.Store.Get $key -}}
+{{- if and $last $last.defer }}{{ return $last }}{{ end -}}
 {{- $template := resources.Get "json/offline-search-index.json" -}}
 {{- $stock := and $template (eq (strings.TrimSpace $template.Content) `{{- partial "search/index-source.html" . -}}`) -}}
 {{- $defer := and $stock (not hugo.IsServer) (partialCached "hugo/site-config.html" .Site .Site).deferSearch -}}
 {{- $cache := newScratch -}}
-{{- if $defer }}{{ $cache.Set "entries" (newScratch) }}{{ end -}}
 {{- $cfg := dict "stock" $stock "defer" $defer "owner" .Path "cache" $cache -}}
-{{- if $defer }}{{ .Site.Store.Set $key $cfg }}{{ end -}}
+{{- if not $stock }}{{ return $cfg }}{{ end -}}
+{{- if $defer -}}
+  {{- $cache.Set "entries" (newScratch) -}}
+{{- else -}}
+  {{- /* Hugo renews Site.Pages on rebuild, even for body-only edits. Keep
+         the old slice alive while comparing the two backing arrays. Only
+         compare locally, never put an address in resource names or output.
+         A missing or replaced collection is always a cache miss. */ -}}
+  {{- $pages := .Site.Pages -}}
+  {{- if and $last $pages (eq (printf "%p" $pages) (printf "%p" $last.pages)) }}{{ return $last }}{{ end -}}
+  {{- if not $pages }}{{ return $cfg }}{{ end -}}
+  {{- $generation := add 1 ($last.generation | default 0) -}}
+  {{- $target := printf "offline-search-build.%s.%d.txt" (hash.XxHash $key) $generation -}}
+  {{- $cfg = merge $cfg (dict "pages" $pages "generation" $generation "target" $target) -}}
+{{- end -}}
+{{- .Site.Store.Set $key $cfg -}}
 {{- return $cfg -}}

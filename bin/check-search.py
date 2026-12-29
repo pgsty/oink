@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import socket
 import subprocess
@@ -19,7 +20,7 @@ from urllib.parse import unquote
 from urllib.request import urlopen
 
 from navigation_fixture import FIXTURE_ROOT, LANGUAGES, copy_fixture_site, run_hugo
-from test_site import ROOT, theme_warnings
+from test_site import ROOT, run_hugo_process, theme_warnings
 
 
 CONTRACT_PATH = FIXTURE_ROOT / "contract.json"
@@ -521,6 +522,109 @@ def validate_exact_threshold(workspace: Path) -> None:
                     "over-budget custom metadata body did not split losslessly")
 
 
+def stop_hugo(process: subprocess.Popen) -> None:
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def validate_index_reuse(workspace: Path) -> None:
+    """Force eviction inside and between requests, without a large corpus or a timing threshold."""
+    site = workspace / "eviction"
+    output = site / "public"
+    build_probe(site, build={"buildStats": {"enable": True}},
+                params={"offline_search": True, "offline_search_index": "content"})
+    names = ("one", "two", "three", "four")
+    for name in names:
+        write_probe(site / f"content/docs/{name}.md", f"---\ntitle: {name}\n---\nOriginal text.\n")
+    # Exceed Hugo's 1,000-entry partial cache even when only one worker runs.
+    write_probe(site / "layouts/_partials/fill.html", "{{ return true }}")
+    fill = '''{{ range seq 1100 }}{{ $unused := partialCached "fill.html" . $.Path . }}{{ end }}'''
+    write_probe(site / "layouts/home.html", "Home")
+    write_probe(site / "layouts/docs/list.html", "List")
+    write_probe(site / "layouts/docs/single.html", fill + '{{ partial "shell/search-dialog.html" . }}')
+    # Only one record uses this asset. Edits must invalidate every dialog.
+    extra = site / "assets/extra.txt"
+    write_probe(extra, "OriginalSuffix")
+    sections = site / "layouts/_partials/search/sections.html"
+    section_template = fill.replace("$.Path", "$.page.Path") + '''
+        {{ $body := plainify .content }}
+        {{ if eq .page.Title "two" }}
+          {{ $body = print $body (resources.Get "extra.txt").Content }}
+        {{ end }}
+        {{ return (dict "headings" (slice) "body" $body) }}'''
+    write_probe(sections, section_template)
+    asset = site / "assets/keywords.txt"
+    write_probe(asset, "FirstKeyword")
+    write_probe(site / "layouts/_partials/hooks/search-keywords-extra.html",
+                '{{ return (slice (resources.Get "keywords.txt").Content) }}')
+
+    command = ["hugo", "--source", str(site), "--themesDir", str(ROOT.parent), "--noBuildLock",
+               "--environment", "production", "--destination"]
+    env = dict(os.environ, GOMAXPROCS="2", HUGO_NUMWORKERMULTIPLIER="1")
+    result = run_hugo_process(command + [str(output), "--templateMetrics"], env=env, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(result.returncode == 0, result.stdout)
+    for partial, count in (("build-index", 1), ("page-entry", len(names))):
+        calls = re.findall(rf"(\d+)\s+_partials/search/{partial}\.html\s*$", result.stdout, re.M)
+        require(calls == [str(count)], f"search/{partial} counts {calls}, expected {count}")
+    require(not list(output.rglob("offline-search-build*")), "published a private search build artifact")
+
+    def current(text: str, keyword: str) -> str:
+        sources = set()
+        for name in names:
+            html = (output / "docs" / name / "index.html").read_text()
+            match = re.search(r'data-td-index-src="([^"]+)"', html)
+            if not match:
+                return ""
+            sources.add(match[1])
+        if len(sources) != 1:
+            return ""
+        src = sources.pop()
+        docs = json.loads((output / src.lstrip("/")).read_bytes())
+        if (len(docs) == len(names) and text in by_suffix(docs, "/docs/two/")["body"]
+                and all(keyword in doc["keywords"] for doc in docs)):
+            return src
+        return ""
+
+    require(current("Original text", "FirstKeyword"), "not all pages use the same complete index")
+    # --watch is not hugo.IsServer. Do not depend on project cacheBusters.
+    output = workspace / "watch-output"
+    log = workspace / "watch.log"
+    with log.open("w") as stream:
+        watcher = subprocess.Popen(command + [str(output), "--watch", "--poll", "100ms"], env=env,
+                                   stdout=stream, stderr=subprocess.STDOUT)
+        try:
+            def wait_for(text: str, keyword: str) -> str:
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline and watcher.poll() is None:
+                    try:
+                        src = current(text, keyword)
+                        if src and "Watching for changes" in log.read_text():
+                            return src
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                    time.sleep(0.1)
+                raise RuntimeError(f"stale index after {text}/{keyword}:\n{log.read_text()[-1600:]}")
+
+            sources = {wait_for("Original text", "FirstKeyword")}
+            time.sleep(0.4)
+            write_probe(site / "content/docs/two.md", "---\ntitle: two\n---\nEdited text.\n")
+            sources.add(wait_for("Edited text", "FirstKeyword"))
+            write_probe(asset, "NextKeyword")
+            sources.add(wait_for("Edited text", "NextKeyword"))
+            write_probe(extra, "NextSuffix")
+            sources.add(wait_for("NextSuffix", "NextKeyword"))
+            write_probe(sections, section_template.replace('print $body', 'print "TemplateEdit" $body'))
+            sources.add(wait_for("TemplateEdit", "NextKeyword"))
+            require(len(sources) == 5, "search fingerprint did not follow edits")
+        finally:
+            stop_hugo(watcher)
+
+
 def validate_server_dependency(workspace: Path) -> None:
     site = workspace / "serve"
     build_probe(site, build={"cacheBusters": [{"source": "[.]md$", "target": "offline-search"}]})
@@ -565,12 +669,7 @@ def validate_server_dependency(workspace: Path) -> None:
                 else:
                     raise RuntimeError(f"server page and index did not reach {title}:\n{log.read_text()}")
         finally:
-            server.terminate()
-            try:
-                server.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
+            stop_hugo(server)
 
 
 def main() -> int:
@@ -697,6 +796,7 @@ def main() -> int:
             validate_overrides_and_defer(workspace)
             validate_dialog_callers(workspace)
             validate_exact_threshold(workspace)
+            validate_index_reuse(workspace)
             validate_server_dependency(workspace)
 
             # Scope reductions must retain only the promised searchable fields.

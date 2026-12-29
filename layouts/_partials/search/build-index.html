@@ -5,6 +5,7 @@
 {{- $opts := partialCached "search/index-options.html" $site $site -}}
 {{- $selection := partialCached "search/index-pages.html" $site $site -}}
 {{- $entries := .entries | default (newScratch) -}}
+{{- $sample := .cache -}}
 {{- $rows := newScratch -}}
 {{- $total := 1 -}}
 {{- $hasBody := false -}}
@@ -14,7 +15,8 @@
     {{- /* Workers can skip pages the assembler has already visited. */ -}}
     {{- if $.entries }}{{ $entries.Set (print "done:" $page.Path) true }}{{ $entries.Delete $page.Path }}{{ end -}}
     {{- if not $entry -}}
-      {{- $entry = partial "search/page-entry.html" (dict "page" $page "opts" $opts "html" . "publishingHTML" $publishingHTML) -}}
+      {{- $entry = partial "search/page-entry.html" (dict "page" $page "opts" $opts "html" . "publishingHTML" $publishingHTML "sample" $sample) -}}
+      {{- $sample = false -}}
     {{- end -}}
     {{- $rows.Set $page.Path $entry -}}
     {{- $total = add $total $entry.bytes 1 -}}

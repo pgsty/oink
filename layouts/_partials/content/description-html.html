@@ -1,0 +1,7 @@
+{{- /* A page's description as inline HTML. Its links belong to that page, also
+       where a section index or a Print aggregate shows the description at
+       another address. `markdownify` would resolve them from the site home. */ -}}
+{{- with .Description -}}
+  {{- return partial "print/resolve-links.html" (dict "page" $ "content" ($.RenderString .)) -}}
+{{- end -}}
+{{- return "" -}}

@@ -13,6 +13,11 @@
 {{ range where .AlternativeOutputFormats "Rel" "ne" "canonical" -}}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
 {{ end -}}
+{{ if and (eq $outputFormat "html") (ne .Kind "404") -}}
+  {{ with partialCached "seo/llms-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+<link rel="describedby" type="text/plain" href="{{ . | safeURL }}">
+{{ end -}}
+{{ end -}}
 {{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" .Site .Site.Role.Name }}{{ end -}}
 {{- if and (eq $outputFormat "html") (eq (.Store.Get "tdStyleLayout/html") "blog") .IsSection -}}
   {{- $index := partial "shell/blog-index-state.html" . -}}

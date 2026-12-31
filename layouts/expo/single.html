@@ -1,7 +1,7 @@
 {{ define "main" }}
 <div class="td-content td-expo-content">
 {{ partial "page-title.html" . }}
-{{ with .Description }}<div class="lead">{{ . | markdownify }}</div>{{ end }}
+{{ with partial "content/description-html.html" . }}<div class="lead">{{ . }}</div>{{ end }}
 {{ partial "content/render.html" . }}
 {{ partial "expo/gallery.html" . }}
 </div>

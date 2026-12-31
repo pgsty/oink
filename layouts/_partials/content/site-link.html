@@ -46,7 +46,15 @@
   {{- end -}}
   {{- /* A relative .md destination refers to a source file. */ -}}
   {{- $named = and (hasPrefix $path "/") (path.Ext $path) -}}
-  {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
+  {{- if not $path -}}
+    {{- $self := $page -}}
+    {{- if .description -}}
+      {{- $self = and (partial "content/renders-page.html" $page) (partial "content/description-output.html" $page) -}}
+      {{- /* A listed placeholder has no document to answer its own fragment. */ -}}
+      {{- if not $self }}{{ return merge (partial "content/missing-link.html" .) (dict "href" "") }}{{ end -}}
+    {{- end -}}
+    {{- return (dict "href" (print $self.RelPermalink $suffix) "state" "self") -}}
+  {{- end -}}
   {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
   {{- if and $page.Site.Params.versions (hasPrefix $path "/") -}}
     {{- $site := $page.Site -}}
@@ -80,6 +88,7 @@
         {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
         {{- $target = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
       {{- end -}}
+      {{- if $.description }}{{ $target = or (partial "content/description-output.html" $target) $target }}{{ end -}}
       {{- with $target.RelPermalink -}}
         {{- if or (not $dimensional) (partial "content/at-address.html" (dict "site" $page.Site "href" . "path" $path)) -}}
           {{- $href := . -}}
@@ -116,8 +125,10 @@
   {{- if and $result.leakedRole (not $.quiet) -}}
     {{- partial "content/role-link-warning.html" (dict "args" $ "role" $result.leakedRole) -}}
   {{- end -}}
-  {{- $href := .RelPermalink -}}
-  {{- if $result.crossHost }}{{ $href = .Permalink }}{{ end -}}
+  {{- $target := . -}}
+  {{- if $.description }}{{ $target = or (partial "content/description-output.html" .) . }}{{ end -}}
+  {{- $href := $target.RelPermalink -}}
+  {{- if $result.crossHost }}{{ $href = $target.Permalink }}{{ end -}}
   {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
   {{- return (dict "href" $href "state" $result.state "marker" $result.marker) -}}
 {{- end -}}
@@ -164,3 +175,11 @@
   {{- return (dict "href" (print $href $suffix) "state" "file" "marker" (cond (and $pageFile (not $site.Version.IsDefault)) "file" "")) -}}
 {{- end -}}
 {{- return partial "content/missing-link.html" . -}}
+
+{{- /* In Print a page's permalink can name its first output, including Markdown.
+       Select the reading document only for pages. Explicit outputs and aliases
+       already name the address the author requested. */ -}}
+{{- define "_partials/content/description-output.html" -}}
+  {{- if not (reflect.IsPage .) }}{{ return . }}{{ end -}}
+  {{- return or (.OutputFormats.Get "html") (.OutputFormats.Get "print") -}}
+{{- end -}}

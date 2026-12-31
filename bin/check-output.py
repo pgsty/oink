@@ -760,6 +760,34 @@ def check_config_image_policy(hugo: str) -> list[str]:
     return errors
 
 
+def check_favicon_names(hugo: str) -> list[str]:
+    """Link canonical square sizes in numeric order and ignore any other name."""
+
+    prefixes = ("favicon", "apple-touch-icon")
+    sizes = ("32x32", "16x16", "8x8", "1x1", "99999x99999", "100000x100000",
+             "08x08", "010x010", "0x0", "16x32", "08x8", "x".join(["9" * 20] * 2))
+    with tempfile.TemporaryDirectory(prefix="oink-output-favicons-") as temp:
+        site = Path(temp)
+        (site / "static").mkdir()
+        (site / "content").mkdir()
+        (site / "content/_index.md").write_text("---\ntitle: Home\n---\n")
+        (site / "hugo.yaml").write_text(
+            f"baseURL: https://example.org/guide/\ntheme: {ROOT.name}\n"
+            "disableKinds: [taxonomy, term, RSS, sitemap, '404']\n")
+        for prefix in prefixes:
+            for size in sizes:
+                (site / f"static/{prefix}-{size}.png").touch()
+        result = run_hugo_process(
+            [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+             "--destination", str(site / "public"), "--logLevel", "warn"],
+            cwd=ROOT, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            return [f"an unconventional favicon name stopped the build: {result.stdout + result.stderr}"]
+        links = re.findall(r'href="([^"]*icon[^"]*\.png)"', (site / "public/index.html").read_text())
+        wanted = [f"/guide/{prefix}-{size}x{size}.png" for prefix in prefixes for size in (1, 8, 16, 32, 99999)]
+        return [] if links == wanted else [f"favicon links: expected {wanted}, got {links}"]
+
+
 def check_featured_image_sources(hugo: str) -> list[str]:
     """Explicit same-valued images win; source-free resolved images stay usable."""
     errors: list[str] = []
@@ -1220,6 +1248,7 @@ def main() -> int:
     errors += check_markdown_localization(public)
     errors += check_featured_image_contract(args.hugo)
     errors += check_featured_image_sources(args.hugo)
+    errors += check_favicon_names(args.hugo)
     errors += check_theme_color_contract(args.hugo)
     errors += check_config_image_policy(args.hugo)
     if errors:

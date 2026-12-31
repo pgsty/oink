@@ -5,9 +5,13 @@
        its authored address even when GetPage knows a page with that path. */ -}}
 {{- $page := .PageInner -}}
 {{- $site := $page.Site -}}
+{{- /* A description may be shown in another page's output. Let the resolver
+       choose the reading document even for an extensionless source link. */ -}}
+{{- $parent := templates.Current.Parent -}}
+{{- $description := and $parent (eq $parent.Name "_partials/content/description-html.html") -}}
 {{- $path := index (split $destination "#") 0 -}}
 {{- $fragment := strings.TrimPrefix $path $destination -}}
-{{- $local := and $path (not (strings.ContainsAny $fragment "\\ \t\r\n%")) (not (strings.ContainsAny $path `.:?#%\`)) (not (hasPrefix $destination "//")) -}}
+{{- $local := and (not $description) $path (not (strings.ContainsAny $fragment "\\ \t\r\n%")) (not (strings.ContainsAny $path `.:?#%\`)) (not (hasPrefix $destination "//")) -}}
 {{- if and $local $site.Params.versions (hasPrefix $path "/") -}}
   {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
   {{- $local = not (and $archives.pattern (findRE $archives.pattern $path 1)) -}}
@@ -33,7 +37,10 @@
   {{- if and (strings.Contains $destination `\`) (not (findRE `^(?:[A-Za-z][A-Za-z0-9+.-]*:|//)` $destination 1)) -}}
     {{- $destination = replaceRE `\\([[:punct:]])` "$1" $destination -}}
   {{- end -}}
-  {{- $link := partial "content/site-link.html" (dict "page" $page "value" $destination "hook" . "lookupMiss" $lookupMiss) -}}
+  {{- $where := "" -}}
+  {{- if and $description $page.File }}{{ $where = $page.File.Path }}{{ end -}}
+  {{- $link := partial "content/site-link.html" (dict "page" $page "value" $destination "hook" . "lookupMiss" $lookupMiss
+      "description" $description "where" $where) -}}
   {{- if $link.unsupportedScheme -}}
     {{- warnf "unsupported Markdown link scheme %q at %s; omitting link" $link.unsupportedScheme $page.Path -}}
     {{- .Text -}}

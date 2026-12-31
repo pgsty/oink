@@ -1,0 +1,11 @@
+{{- /* The llms.txt that covers this site's pages, for `rel="describedby"` in the
+       head. Each language, version and role publishes its own and none stands
+       in for another. A role configured with `index: false` keeps its index
+       unadvertised, and a site without content has nothing to index: Hugo still
+       writes its taxonomies and llms.txt. Hugo lists no output for a home that
+       writes no document. */ -}}
+{{- if partialCached "content/site-empty.html" . .Language.Lang .Version.Name .Role.Name }}{{ return "" }}{{ end -}}
+{{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+{{- if not (index $roles.byName .Role.Name).index }}{{ return "" }}{{ end -}}
+{{- with .Home.OutputFormats.Get "llms" }}{{ return .Permalink }}{{ end -}}
+{{- return "" -}}

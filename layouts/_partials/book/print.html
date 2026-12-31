@@ -22,7 +22,7 @@
   {{- if .Store.Get "hasMath" }}{{ $book.Store.Set "hasMath" true }}{{ end -}}
 <section class="td-content td-book-print-page" id="{{ partial "print/page-id.html" . }}" data-td-book-page="{{ .Path }}">
   <h1>{{ with .Params.book_number }}<span class="td-book-number">{{ . }}</span> {{ end }}{{ .Title }}</h1>
-  {{ with .Description }}<div class="lead">{{ . | markdownify }}</div>{{ end }}
+  {{ with partial "content/description-html.html" . }}<div class="lead">{{ . }}</div>{{ end }}
   {{ if strings.Contains $namespaced " data-td-book-member=" }}{{ partial "book/print-member-links.html" (dict "content" $namespaced "members" $members) }}{{ else }}{{ $namespaced }}{{ end }}
 </section>
 {{- end -}}

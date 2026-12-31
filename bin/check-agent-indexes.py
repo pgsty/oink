@@ -16,6 +16,9 @@ read, one file per language at the language root. This checker owns:
 - schema: navigation.json validates against schema/nav.v1.schema.json;
 - discovery: llms.txt lists the enabled bundle and navigation.json for its
   own language;
+- the head link: a reading page names the llms.txt of its own language,
+  version and role with rel="describedby", once, in its head, and only one that
+  was published for a site with content;
 - determinism: two builds of the same sources produce identical artifacts;
 - the explicit tree: a site with data/docs_nav.json gets its docs subtree in
   the declared order, manual links included as external nodes;
@@ -37,6 +40,7 @@ import json
 import re
 import sys
 import tempfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 from test_site import ROOT, TEST_SITE, build_fixture_public, fixture_config, run_hugo_process
@@ -166,6 +170,154 @@ def check_discovery(public: Path, errors: list[str]) -> None:
                 f"{llms} does not list the enabled bundle {bundle}", errors)
         require(f"{BASE_URL}{nav}" in text,
                 f"{llms} does not list the navigation JSON {nav}", errors)
+
+
+class DescribedBy(HTMLParser):
+    """Every rel=describedby link, with whether the document head holds it.
+
+    A browser closes the head at the first element that is not metadata, with
+    or without a closing tag, so the parser does too.
+    """
+
+    METADATA = {"base", "link", "meta", "noscript", "script", "style", "template", "title"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.head = False
+        self.links: list[tuple[str, str | None, str | None]] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.head = True
+        elif tag not in self.METADATA:
+            self.head = False
+        values = dict(attrs)
+        if tag == "link" and "describedby" in (values.get("rel") or "").lower().split():
+            self.links.append(("head" if self.head else "body", values.get("type"), values.get("href")))
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.head = False
+
+
+def require_head_link(public: Path, page: str, index: str | None, url: str, where: str, errors: list[str]) -> None:
+    """The page names one published index in its head, or none anywhere."""
+    path = public / page
+    require(path.is_file(), f"{where}: {page} was not built", errors)
+    if not path.is_file():
+        return
+    parser = DescribedBy()
+    parser.feed(path.read_text(encoding="utf-8"))
+    wanted = [("head", "text/plain", url)] if index else []
+    require(parser.links == wanted, f"{where}: {page} rel=describedby must be {wanted}, got {parser.links}", errors)
+    require(not index or (public / index).is_file(), f"{where}: {page} names {index}, which was not published", errors)
+
+
+def check_head_link(public: Path, errors: list[str]) -> None:
+    for page, index in (
+        ("index.html", "llms.txt"), ("docs/index.html", "llms.txt"), ("tags/index.html", "llms.txt"),
+        ("zh/docs/index.html", "zh/llms.txt"), ("404.html", None), ("_print/docs/index.html", None),
+    ):
+        require_head_link(public, page, index, f"{BASE_URL}{index}", "fixture", errors)
+
+
+def check_head_link_boundaries(hugo: str, errors: list[str]) -> None:
+    """Every page of a matrix names its own index, or none when it has none."""
+
+    hosts = {language: f"https://{language}.example.org/{language}-manual/" for language in ("en", "zh", "fr")}
+    # The case, its extra configuration, the languages whose home publishes LLMS
+    # and whether each language has its own domain.
+    cases = (
+        ("published", "{}\n", {"en", "zh"}, False),
+        ("without LLMS", "outputs: {home: [HTML]}\n", set(), False),
+        ("one language without LLMS", "languages: {zh: {outputs: {home: [HTML], "
+         "section: [HTML, print], page: [HTML, print]}}}\n", {"en"}, False),
+        ("own domains", "languages: {%s}\n" % ", ".join(
+            f"{language}: {{baseURL: '{url}'}}" for language, url in hosts.items()), {"en", "zh"}, True),
+    )
+    base = "https://example.org/manual/"
+    with tempfile.TemporaryDirectory(prefix="oink-llms-link-") as temp:
+        site = Path(temp)
+
+        def write(relative: str, value: str) -> None:
+            path = site / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(value, encoding="utf-8")
+
+        def build(case: str, configs: str) -> Path | None:
+            public = site / case.replace(" ", "-")
+            result = run_hugo_process(
+                [hugo, "--source", str(site), "--themesDir", str(ROOT.parent), "--config", configs,
+                 "--destination", str(public), "--logLevel", "warn"],
+                capture_output=True, text=True, check=False)
+            require(result.returncode == 0, f"{case}: head link fixture failed: {result.stdout}{result.stderr}", errors)
+            return public if result.returncode == 0 else None
+
+        # Taxonomies stay on. Hugo writes their pages, and an llms.txt, for a
+        # role without any content (ghost) and for a language that one edition of
+        # a role lacks (partner in Chinese exists in v1 only).
+        write("hugo.yaml", f"""baseURL: {base}
+theme: {ROOT.name}
+defaultContentVersion: v2
+defaultContentRole: reader
+versions: {{v2: {{weight: 1}}, v1: {{weight: 2}}}}
+languages: {{en: {{weight: 1}}, zh: {{weight: 2}}, fr: {{weight: 3}}}}
+roles: {{reader: {{weight: 1}}, partner: {{weight: 2}}, staff: {{weight: 3}}, ghost: {{weight: 4}}}}
+disableKinds: [RSS]
+outputs: {{home: [HTML, LLMS], section: [HTML, print], page: [HTML, print]}}
+params: {{ui: {{roles: {{staff: {{index: false}}}}}}}}
+module:
+  mounts:
+    - {{source: content/shared, target: content, sites: {{matrix: {{versions: ['**'], roles: [reader, staff]}}}}}}
+    - {{source: content/partner, target: content, sites: {{matrix: {{versions: ['**'], roles: [partner]}}}}}}
+    - {{source: content/partner-zh, target: content, sites: {{matrix: {{versions: [v1], roles: [partner]}}}}}}
+""")
+        # French keeps its home as a link target only, so it publishes no index.
+        for folder, languages in (("shared", ("en", "zh", "fr")), ("partner", ("en", "fr")), ("partner-zh", ("zh",))):
+            for language in languages:
+                policy = "build: {render: link}\n" if language == "fr" else ""
+                write(f"content/{folder}/_index.{language}.md", f"---\ntitle: Home\n{policy}---\n")
+                write(f"content/{folder}/docs/_index.{language}.md", "---\ntitle: Docs\n---\n")
+                write(f"content/{folder}/docs/page.{language}.md", "---\ntitle: Page\ntags: [one]\n---\n")
+        for case, override, publishing, own_domains in cases:
+            write("override.yaml", override)
+            public = build(case, f"{site / 'hugo.yaml'},{site / 'override.yaml'}")
+            for role in ("", "partner/", "staff/", "ghost/") if public else ():
+                for version in ("", "v1/"):
+                    for language in hosts:
+                        empty = role == "ghost/" or (role, version, language) == ("partner/", "", "zh")
+                        prefix = "" if language == "en" else f"{language}/"
+                        root = f"{language}/{role}{version}" if own_domains else f"{role}{version}{prefix}"
+                        url = f"{hosts[language]}{role}{version}" if own_domains else base + root
+                        published = language in publishing
+                        if not empty:
+                            require((public / root / "llms.txt").is_file() == published,
+                                    f"{case}: {root}llms.txt publication changed", errors)
+                        index = f"{root}llms.txt" if published and not empty and role != "staff/" else None
+                        pages = ["tags/index.html", "categories/index.html"]
+                        if language != "fr":
+                            pages.append("index.html")
+                        if not empty:
+                            pages += ["docs/index.html", "docs/page/index.html", "tags/one/index.html"]
+                        for page in pages:
+                            require_head_link(public, root + page, index, f"{url}llms.txt", case, errors)
+                        for page in ["404.html"] + ([] if empty else ["_print/docs/index.html", "_print/docs/page/index.html"]):
+                            require_head_link(public, root + page, None, "", case, errors)
+
+        # The default role may hold nothing but Landing data. Its index stands.
+        write("landing.yaml", f"""baseURL: {base}
+theme: {ROOT.name}
+defaultContentRole: reader
+roles: {{reader: {{weight: 1}}, ghost: {{weight: 2}}}}
+disableKinds: [RSS]
+outputs: {{home: [HTML, LLMS]}}
+module: {{mounts: [{{source: landing, target: data}}]}}
+""")
+        write("landing/home/en.yaml", "sections:\n  - type: markdown\n    data: {body: Landing only}\n")
+        public = build("landing data", str(site / "landing.yaml"))
+        for page in ("index.html", "tags/index.html") if public else ():
+            require_head_link(public, page, "llms.txt", f"{base}llms.txt", "landing data", errors)
+            require_head_link(public, f"ghost/{page}", None, "", "landing data", errors)
 
 
 def validate_against(instance, schema, root_schema, path="$") -> list[str]:
@@ -577,15 +729,17 @@ def main() -> int:
         check_bundle(public, rel_path, spec, errors)
     check_navigation(public, errors)
     check_discovery(public, errors)
+    check_head_link(public, errors)
     if args.public is None:
         check_determinism(args.hugo, public, errors)
         check_explicit_tree(args.hugo, errors)
         check_explicit_boundaries(args.hugo, errors)
         check_navigation_path_keys(args.hugo, errors)
         check_nested_section(args.hugo, errors)
+        check_head_link_boundaries(args.hugo, errors)
     else:
-        print("  (reused build: determinism, explicit-tree, and "
-              "nested-section cases skipped)")
+        print("  (reused build: determinism, explicit-tree, "
+              "nested-section and head-link cases skipped)")
 
     if errors:
         print("Agent index checks failed:")

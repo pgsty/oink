@@ -9,8 +9,30 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
+### Added
+
+- **`llms.txt` discovery.** A site that publishes `llms.txt` names it in the
+  `<head>` of every reading page with `rel="describedby"`, one index per
+  language, version and role. Print, `404.html`, roles with `index: false`, and
+  any language, version or role without content omit the link. Remove an
+  equivalent link from `hooks/head-end.html`. A site that overrides `head.html`
+  has to add the link to its own copy.
+
 ### Fixed
 
+- **Links in page descriptions.** Page leads, section lists and cards, author
+  profiles and Print render a `description` as Markdown. Its `#part` and
+  `peer.md` now resolve from the page that owns it. They previously resolved
+  from the site home. Links to pages prefer HTML, then Print, even when
+  Markdown comes first in `outputs`. Explicit export URLs stay intact.
+  A missing target names its source file. A page with neither HTML nor Print
+  reports `#part` as missing and keeps its text. A description that compensated
+  with a path relative to the home should use a root path such as
+  `/docs/setup/`.
+- **Favicon names.** A file such as `static/favicon-08x08.png` no longer stops
+  the build, and `favicon-010x010.png` no longer links `favicon-8x8.png` twice.
+  Sizes other than plain numbers from 1 to 99999 are ignored. A site that
+  overrides `favicons.html` should correct its own copy.
 - **Local search on Hugo 0.173.1.** Reuse the built-in index across pages
   when a large site evicts cached partials during a build. Concurrent renders
   share one assembly per site. Watched builds pick up edits to page text and

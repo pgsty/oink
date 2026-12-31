@@ -1286,6 +1286,216 @@ def check_plain(temp: Path, hugo: str) -> None:
         raise ValueError("plain site: the published HTML must identify the missing body link")
 
 
+class PlacedLinks(HTMLParser):
+    """Each anchor with its text, address and the classes of its containers."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack = []
+        self.anchors = []
+        self.text = []
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.ids.add(attrs.get("id"))
+        classes = {name for _, names, _ in self.stack for name in names} | set((attrs.get("class") or "").split())
+        anchor = None
+        if tag == "a":
+            anchor = {"classes": classes, "href": attrs.get("href"), "state": attrs.get("data-td-link"), "text": ""}
+            self.anchors.append(anchor)
+        if tag not in VOID:
+            self.stack.append((tag, set((attrs.get("class") or "").split()), anchor))
+
+    def handle_data(self, data):
+        self.text.append(({name for _, names, _ in self.stack for name in names}, data))
+        for _, _, anchor in self.stack:
+            if anchor is not None:
+                anchor["text"] += data
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def within(self, container, prefix):
+        """(text, href, state) of the links in one container, in document order."""
+        return [(a["text"], a["href"], a["state"]) for a in self.anchors
+                if container in a["classes"] and a["text"].startswith(prefix)]
+
+    def text_within(self, container):
+        return "".join(data for classes, data in self.text if container in classes)
+
+
+def check_description_links(temp: Path, hugo: str) -> None:
+    """A description's links belong to its own page, wherever it is shown.
+
+    A description and the body that follows it hold the same destinations under
+    different labels, and each place is read from its own container, so neither
+    can answer for the other.
+    """
+    site = temp / "descriptions"
+    content = site / "content"
+    kinds = ("docs", "book", "blog", "swagger", "expo")
+    prefixes = ("", "zh/", "v1/", "v1/zh/")
+    for prefix in prefixes:
+        for kind in kinds:
+            file = site / f"static/{prefix}{kind}/setup/data.csv"
+            file.parent.mkdir(parents=True)
+            file.write_text("a,b\n")
+    # Pages that a section lists although they publish no document of their own.
+    drafts = {"docs": "build: {render: link}", "book": "build: {render: link}",
+              "swagger": "build: {render: never}", "expo": "", "blog": ""}
+
+    def links(place):
+        return (f"[{place} part](#part) [{place} peer](peer.md) [{place} rooted](/docs/) [{place} data](data.csv) "
+                f"[{place} gone](gone.md) [{place} out](https://example.net/x) [{place} bad](ftp://example.net/x)")
+
+    # The first build publishes no Print, which renders every description again
+    # and could answer for a page that lost its diagnostic.
+    def config(outputs):
+        (site / "hugo.yaml").write_text(f"""baseURL: https://lead.example.org/manual/
+theme: oink
+defaultContentVersion: v2
+versions: {{v2: {{weight: 1}}, v1: {{weight: 2}}}}
+languages: {{en: {{weight: 1}}, zh: {{weight: 2}}}}
+taxonomies: {{author: authors}}
+disableKinds: [RSS, sitemap, '404']
+outputs: {{home: [HTML], section: [{outputs}], page: [{outputs}], term: [HTML]}}
+module: {{mounts: [{{source: content, target: content, sites: {{matrix: {{versions: ['**']}}}}}}]}}
+""")
+
+    for suffix in ("", ".zh"):
+        for kind in kinds:
+            folder = content / kind
+            folder.mkdir(parents=True, exist_ok=True)
+            cards = "section_index: cards\n" if kind == "book" else ""
+            (folder / f"_index{suffix}.md").write_text(f"---\ntitle: {kind}\ntype: {kind}\n{cards}cascade: {{type: {kind}}}\n"
+                                                        "description: '[Index part](#part) [Index peer](peer.md)'\n---\n## Part\n")
+            (folder / f"peer{suffix}.md").write_text("---\ntitle: Peer\ndate: 2026-01-01\n---\n")
+            (folder / f"setup{suffix}.md").write_text(
+                f"---\ntitle: Setup\ndate: 2026-01-02\nauthors: [ann]\ndescription: '{links('Lead')} [Lead lost](lost.md)'\n---\n"
+                f"## Part\n\n{links('Body')}\n")
+            if drafts[kind]:
+                (folder / f"draft{suffix}.md").write_text(
+                    f"---\ntitle: Draft\n{drafts[kind]}\nmanual_link: /{kind}/peer/\n"
+                    "description: '[Draft here](#part) [Draft peer](peer.md)'\n---\n## Part\n")
+        nested = content / "docs/nested"
+        nested.mkdir(exist_ok=True)
+        (nested / f"_index{suffix}.md").write_text(
+            "---\ntitle: Nested\ndescription: '[Nested up](../peer.md) [Nested self](#own)'\n---\n## Own\n")
+        author = content / "authors/ann"
+        author.mkdir(parents=True, exist_ok=True)
+        (author / f"_index{suffix}.md").write_text("---\ntitle: Ann\ndescription: '[Ann bio](#bio)'\n---\n## Bio\n")
+
+    config("HTML")
+    log = build_site(site, temp, hugo)
+
+    def named(link, pages):
+        found = sorted(line.split("WARN", 1)[-1].strip() for line in log.splitlines() if f'link "{link}"' in line)
+        wanted = sorted(f'unresolved site link "{link}" in {kind}/{pages}{suffix}.md [{version} {language}]'
+                        for kind in kinds if pages == "setup" or drafts[kind]
+                        for suffix, language in (("", "en"), (".zh", "zh")) for version in ("v1", "v2"))
+        if found != wanted:
+            raise ValueError(f"descriptions: a dead link must name the page that wrote it: {found}")
+
+    # Only a description holds these links, and only its own page is named.
+    named("lost.md", "setup")
+    named("#part", "draft")
+    if 'unsupported Markdown link scheme "ftp"' not in log:
+        raise ValueError(f"descriptions: an unsupported scheme lost its diagnostic: {log}")
+
+    # Print is not permalinkable. When Markdown comes first, Hugo's default
+    # permalink in a Print render can name index.md even for a page with HTML.
+    formats = {"reader": ["markdown", "HTML"], "mixed": ["markdown", "HTML", "print"],
+               "printed": ["markdown", "print"], "paper": ["print"], "source": ["markdown"]}
+    for suffix in ("", ".zh"):
+        for slug, outputs in formats.items():
+            (content / f"docs/{slug}{suffix}.md").write_text(
+                f"---\ntitle: {slug}\noutputs: {outputs}\n"
+                f"description: '[{slug} self](#part) [{slug} peer](reader.md) [{slug} short](reader) "
+                f"[{slug} print](printed.md) [{slug} export](/docs/reader/index.md)'\n---\n## Part\n")
+    config("HTML, print")
+    build_site(site, temp, hugo)
+    public = site / "public"
+    pages = {}
+
+    def page(path):
+        if path not in pages:
+            pages[path] = PlacedLinks()
+            pages[path].feed((public / path).read_text(encoding="utf-8"))
+        return pages[path]
+
+    def expect(path, container, prefix, wanted):
+        found = page(path).within(container, prefix)
+        if found != wanted:
+            raise ValueError(f"{path}: .{container} must link {wanted}, got {found}")
+        for text, href, state in found:
+            if state or not href.startswith("/manual/"):
+                continue
+            address, _, fragment = href.partition("#")
+            file = address.removeprefix("/manual/") + ("index.html" if address.endswith("/") else "")
+            if not (public / file).is_file() or fragment and fragment not in page(file).ids:
+                raise ValueError(f"{path}: {text} names {href}, which is not published")
+
+    for prefix in prefixes:
+        root = f"/manual/{prefix}"
+        for kind in kinds:
+            home = f"{root}{kind}/setup/"
+
+            lead = [("Lead part", home + "#part", None), ("Lead peer", f"{root}{kind}/peer/", None),
+                    ("Lead rooted", f"{root}docs/", None), ("Lead data", home + "data.csv", None),
+                    ("Lead gone", home + "gone.md", "missing"), ("Lead out", "https://example.net/x", None),
+                    ("Lead lost", home + "lost.md", "missing")]
+            places = {f"{prefix}{kind}/setup/index.html": "lead", f"{prefix}_print/{kind}/setup/index.html": "lead",
+                      f"{prefix}_print/{kind}/index.html": "lead"}
+            if kind in ("docs", "book", "swagger"):
+                places[f"{prefix}{kind}/index.html"] = "td-content-card__description" if kind == "book" else "td-section-index"
+            index = [("Index part", f"{root}{kind}/#part", None), ("Index peer", f"{root}{kind}/peer/", None)]
+            if kind != "blog":  # A blog index shows no lead.
+                expect(f"{prefix}{kind}/index.html", "lead", "Index ", index)
+            # A printed book opens with its cover, then the index as a chapter.
+            expect(f"{prefix}_print/{kind}/index.html", "lead", "Index ", index * (2 if kind == "book" else 1))
+            for place, container in places.items():
+                expect(place, container, "Lead", lead)
+                if "Lead bad" not in page(place).text_within(container) or "Lead bad" in "".join(a["text"] for a in page(place).anchors):
+                    raise ValueError(f"{place}: an unsupported scheme keeps its text and loses its link")
+                if drafts[kind] and container != "lead":
+                    # Its own page does not exist, so "#part" is text; a
+                    # relative destination still starts from that page.
+                    expect(place, container, "Draft ", [("Draft peer", f"{root}{kind}/peer/", None)])
+                    if "Draft here" not in page(place).text_within(container):
+                        raise ValueError(f"{place}: a dead fragment must keep its text")
+        for slug, outputs in formats.items():
+            places = {f"{prefix}docs/index.html": "td-section-index", f"{prefix}_print/docs/index.html": "lead"}
+            if "HTML" in outputs:
+                places[f"{prefix}docs/{slug}/index.html"] = "lead"
+            if "print" in outputs:
+                places[f"{prefix}_print/docs/{slug}/index.html"] = "lead"
+            wanted = []
+            if "HTML" in outputs or "print" in outputs:
+                path = f"docs/{slug}/" if "HTML" in outputs else f"_print/docs/{slug}/"
+                wanted.append((f"{slug} self", root + path + "#part", None))
+            wanted.extend([(f"{slug} peer", root + "docs/reader/", None),
+                           (f"{slug} short", root + "docs/reader/", None),
+                           (f"{slug} print", root + "_print/docs/printed/", None),
+                           (f"{slug} export", root + "docs/reader/index.md", None)])
+            for place, container in places.items():
+                expect(place, container, slug + " ", wanted)
+                if f"{slug} self" not in page(place).text_within(container):
+                    raise ValueError(f"{place}: the self link must keep its text for {slug}")
+        up = [("Nested up", f"{root}docs/peer/", None), ("Nested self", f"{root}docs/nested/#own", None)]
+        expect(f"{prefix}docs/index.html", "td-section-index", "Nested ", up)
+        expect(f"{prefix}docs/nested/index.html", "lead", "Nested ", up)
+        expect(f"{prefix}authors/ann/index.html", "td-author-profile__description", "Ann ",
+               [("Ann bio", f"{root}authors/ann/#bio", None)])
+        # Plain summaries keep the authored text and take no part in this.
+        for listing in ("blog", "expo"):
+            if any(a["text"].startswith("Lead") for a in page(f"{prefix}{listing}/index.html").anchors):
+                raise ValueError(f"{prefix}{listing}: a plain summary must not gain links")
+
+
 def check_static_directories(temp: Path, hugo: str) -> None:
     for aliases in (True, False):
         site = temp / f"static-aliases-{aliases}"
@@ -3748,6 +3958,7 @@ def main() -> int:
             check_directory_links_and_notes(temp, args.hugo)
             check_markdown_only_links(temp, args.hugo)
             check_plain(temp, args.hugo)
+            check_description_links(temp, args.hugo)
             check_reader_home(temp, args.hugo)
             check_static_directories(temp, args.hugo)
             check_default_directories(temp, args.hugo)

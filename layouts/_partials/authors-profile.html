@@ -4,8 +4,8 @@
     {{ partial "authors-avatar.html" (dict "author" $descriptor "size" 96 "class" "td-author-profile__avatar") }}
     <div class="td-author-profile__identity">
       <h1 class="td-author-profile__name">{{ .Title }}</h1>
-      {{- with .Description }}
-      <p class="td-author-profile__description">{{ . | markdownify }}</p>
+      {{- with partial "content/description-html.html" . }}
+      <p class="td-author-profile__description">{{ . }}</p>
       {{- end }}
     </div>
   </div>

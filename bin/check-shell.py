@@ -2564,6 +2564,10 @@ outputs:
         (site / "layouts/_td-content-after-header.html").write_text("<aside>BeforeProbe</aside>")
         (hooks / "content-end.html").write_text(
             '<aside>EndProbe {{ .Language.Lang }} {{ .Title }}</aside>')
+        (site / "content").mkdir()
+        for suffix, kind in (("", "docs"), (".zh", "book")):
+            (site / f"content/_index{suffix}.md").write_text(
+                f"---\ntitle: {kind}-home\ntype: {kind}\n---\n\nBodyProbe.\n")
         for kind in ("docs", "book", "blog", "swagger"):
             section = site / "content" / kind
             section.mkdir(parents=True)
@@ -2578,7 +2582,10 @@ outputs:
             cwd=ROOT, capture_output=True, text=True)
         if result.returncode:
             return ["content-end fixture failed: " + result.stdout + result.stderr]
-        for prefix, lang in (("", "en"), ("zh/", "zh")):
+        for prefix, lang, home_type in (("", "en", "docs"), ("zh/", "zh", "book")):
+            home = (public / prefix / "index.html").read_text()
+            require(home.count(f"EndProbe {lang} {home_type}-home") == 1,
+                    f"{home_type} Home must run the content-end hook once", errors)
             for kind in ("docs", "book", "blog", "swagger"):
                 for leaf in ("", "article/"):
                     rel = f"{prefix}{kind}/{leaf}index.html"

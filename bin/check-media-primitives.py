@@ -49,7 +49,7 @@ def check_outputs(public: Path) -> list[str]:
         # carrying the full-size original
         '<figure class="td-figure">',
         # resource metadata: alt from params.alt, byline inside the figcaption
-        '<span class="td-fig-caption">Alt text and the byline come from the resource metadata.</span>',
+        '<span class="td-fig-caption">Alt text and the byline come from the resource metadata.</span> '
         '<small class="td-figure__byline">OINK fixture byline</small>',
         # plain block image: bare img, advisory title kept, zoom marker
         '<img class="td-image" src="/fixtures/media-primitives/page.png" alt="Blue and gold page-resource test pattern" title="Advisory title" width="64" height="40" data-td-image-zoom loading="lazy" decoding="async">',

@@ -133,7 +133,7 @@
   {{- partial "content/attrs.html" $generic }}>
   {{ if $href }}<a class="td-figure__link" href="{{ $href }}"{{ with $linkAttr }}{{ . }}{{ end }}{{ if $external }} rel="external"{{ end }}>{{ $img | safeHTML }}</a>{{ else }}{{ $img | safeHTML }}{{ end }}
   {{- /* Metadata never promotes a plain image to a figure. */ -}}
-  <figcaption>{{ with $label }}<span class="td-fig-label">{{ . }}</span>{{ end }}{{ with $caption }} <span class="td-fig-caption">{{ . }}</span>{{ end }}{{ with $image.byline }}<small class="td-figure__byline">{{ . }}</small>{{ end }}</figcaption>
+  <figcaption>{{ with $label }}<span class="td-fig-label">{{ . }}</span>{{ end }}{{ with $caption }} <span class="td-fig-caption">{{ . }}</span>{{ end }}{{ with $image.byline }} <small class="td-figure__byline">{{ . }}</small>{{ end }}</figcaption>
 </figure>
 {{- end -}}
 {{- end -}}

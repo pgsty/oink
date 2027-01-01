@@ -323,16 +323,30 @@ a.td-badge--solid:focus-visible {
 
 .td-image-zoom__surface {
   position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   max-inline-size: calc(100vw - 2rem);
   max-block-size: calc(100vh - 2rem);
   max-block-size: calc(100dvh - 2rem);
-  padding: 0.5rem 1rem 1rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--bs-border-color);
   border-radius: var(--bs-border-radius-lg);
   background: var(--bs-body-bg);
   box-shadow: var(--bs-box-shadow-lg);
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* A frame sized by each image would move Next from under the pointer and put
+   the backdrop, which closes the preview, in its place. */
+.td-image-zoom__surface:has(.td-image-zoom__nav:not([hidden])) {
+  inline-size: calc(100vw - 2rem);
+  block-size: calc(100vh - 2rem);
+  block-size: calc(100dvh - 2rem);
+}
+
+.td-image-zoom__surface:has(.td-image-zoom__nav[hidden]) {
+  padding-block: 0.25rem;
 }
 
 .td-image-zoom__bar,
@@ -349,6 +363,11 @@ a.td-badge--solid:focus-visible {
 .td-image-zoom__nav {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.td-image-zoom__nav span {
+  min-inline-size: 7ch;
+  text-align: center;
 }
 
 .td-image-zoom__nav:dir(rtl) i {
@@ -388,6 +407,10 @@ a.td-badge--solid:focus-visible {
 
 .td-image-zoom__figure {
   display: grid;
+  /* Keep the toolbar reachable while a long caption scrolls. */
+  min-block-size: 0;
+  overflow: auto;
+  align-content: safe center;
   justify-items: center;
   gap: 0.75rem;
   margin: 0;
@@ -395,7 +418,7 @@ a.td-badge--solid:focus-visible {
 
 .td-image-zoom__image {
   display: block;
-  max-inline-size: calc(100vw - 4rem - 2px);
+  max-inline-size: min(100%, calc(100vw - 4rem - 2px));
   max-block-size: calc(100vh - 9rem);
   max-block-size: calc(100dvh - 9rem);
   inline-size: auto;
@@ -403,8 +426,13 @@ a.td-badge--solid:focus-visible {
   object-fit: contain;
 }
 
+.td-image-zoom__surface:has(.td-image-zoom__nav[hidden]) .td-image-zoom__image {
+  max-block-size: calc(100vh - 6rem);
+  max-block-size: calc(100dvh - 6rem);
+}
+
 .td-image-zoom__caption {
-  max-inline-size: min(75ch, calc(100vw - 4rem - 2px));
+  max-inline-size: min(100%, 75ch, calc(100vw - 4rem - 2px));
   color: var(--bs-secondary-color);
   text-align: center;
   overflow-wrap: anywhere;

@@ -1010,7 +1010,7 @@
   [data-td-preset='news'] :is(.td-blog-posts-list__thumbnail, .td-featured-banner) img,
   [data-td-preset='news'] :is(.td-featured-wash, .td-filetree, .td-tab-block__title),
   [data-td-preset='news'] .td-feedback :is(button, .td-feedback__result),
-  [data-td-preset='news'] :is(.td-image-zoom__close, .td-image-zoom__surface),
+  [data-td-preset='news'] :is(.td-image-zoom__bar button, .td-image-zoom__surface),
   [data-td-preset='news'] .td-social .td-social__body,
   [data-td-preset='news'] .td-shell-backlinks__more > summary,
   [data-td-preset='news'] .td-landing-component-board > :is(button[aria-pressed], a, span),

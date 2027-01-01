@@ -15,6 +15,7 @@
   const dialogCaption = dialog.querySelector('[data-td-image-zoom-caption]');
   const closeButton = dialog.querySelector('[data-td-image-zoom-close]');
   if (!dialogImage || !dialogCaption || !closeButton) return;
+  const preview = dialogImage.closest('figure');
 
   const nav = dialog.querySelector('[data-td-image-zoom-nav]');
   const status = dialog.querySelector('[data-td-image-zoom-status]');
@@ -41,10 +42,12 @@
     if (item) return item.querySelector(':scope > .td-gallery__description')?.textContent.trim() || '';
     const figure = image.closest('figure');
     if (!figure) return '';
-    const caption = Array.from(figure.children).find(
-      (child) => child.tagName === 'FIGCAPTION'
-    );
-    return caption?.textContent?.trim() || '';
+    // A social post, table or example can itself be a figure. Only borrow
+    // the caption of a photo frame or a figure wrapping the image directly.
+    const parent = image.parentElement.parentElement; // Skip our trigger.
+    if (parent !== figure && !figure.classList.contains('td-figure') &&
+        !(parent.parentElement === figure && parent.matches('p, picture'))) return '';
+    return figure.querySelector(':scope > figcaption')?.textContent.trim() || '';
   };
 
   // `data-td-image-zoom` may carry the URL to open — the full-size original for
@@ -95,6 +98,11 @@
     dialogImage.src = zoomSource(image);
     dialogCaption.textContent = caption;
     dialogCaption.hidden = !caption;
+    if (preview) {
+      preview.scrollTop = 0;
+      // Let keyboard users reach and scroll the caption in every browser.
+      preview.tabIndex = caption ? 0 : -1;
+    }
     if (status) {
       status.textContent = [group.length > 1 && position.textContent, image.alt, caption]
         .filter(Boolean).join(' · ');
@@ -144,7 +152,8 @@
   document.querySelectorAll(contentImages).forEach((image) => {
     if (!isEligible(image)) return;
 
-    const scope = image.closest('.td-gallery') || image.closest('article, #td-main-content');
+    // Everything outside a gallery shares the null key: cards are articles too.
+    const scope = image.closest('.td-gallery');
     if (!groups.has(scope)) groups.set(scope, []);
     const candidates = groups.get(scope);
     candidates.push(image);

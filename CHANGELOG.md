@@ -12,14 +12,15 @@ only fixes. Version 1.9.1 is an exception.
 ### Added
 
 - **Article footer hook.** A site can add HTML after the body on Docs and
-  Book pages and sections, and on Blog posts, with
+  Book articles, sections and home pages, and on Blog posts, with
   `layouts/_partials/hooks/content-end.html`. It receives the current page
   and runs before the child list and page end. Sites that copied an article
   template can move their addition into the hook.
 - **Image navigation.** With `image_zoom` enabled, use the previous and next
   buttons or arrow keys to browse each Gallery separately and the other
-  images in article order. Closing returns to the opening image. Single
-  images keep the simple preview.
+  images in article order. Long captions scroll below the controls. Closing
+  returns to the opening image. Single images keep the simple preview.
+  Expo and Image Zoom now both leave Shift+Arrow to the browser.
 
 - **`llms.txt` discovery.** A site that publishes `llms.txt` names it in the
   `<head>` of every reading page with `rel="describedby"`, one index per
@@ -30,6 +31,9 @@ only fixes. Version 1.9.1 is an exception.
 
 ### Fixed
 
+- **Image captions.** Zoom no longer uses a social post's author or a
+  table's title as an embedded image's caption. A space separates the
+  caption from the photo credit in plain text.
 - **Documentation at the site root.** The setup guide now keeps Home
   renderable so Hugo can publish `llms.txt` and `navigation.json`. It
   covers mounting `content/docs` at the root and retaining existing URLs.

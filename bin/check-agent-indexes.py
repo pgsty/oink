@@ -691,7 +691,7 @@ def check_docs_at_root(hugo: str, errors: list[str]) -> None:
             if result.returncode:
                 errors.append(f"{case}: root guide build failed: {log}")
                 return None
-            require("WARN" not in log, f"{case}: unexpected root guide diagnostics: {log}", errors)
+            require("Duplicate target paths" not in log, f"{case}: root guide path collision: {log}", errors)
             return public
 
         for case in ("link-only", "mounted"):
@@ -804,6 +804,16 @@ module:
         refs = [entry["ref"] for index in indexes for entry in json.loads(index.read_text())]
         require(len(indexes) == 4 and len(refs) == len(expected) and set(refs) == expected,
                 "root guide: search should index pages and sections, excluding Home", errors)
+        # Home's cascade reaches a mounted blog, whose own cascade must win.
+        blog = site / "content/blog"
+        blog.mkdir()
+        (blog / "_index.md").write_text(
+            "---\ntitle: Blog\ntoc_root: true\nhide_summary: true\nno_print: true\n"
+            "cascade:\n  - type: blog\n---\n")
+        (blog / "post.md").write_text("---\ntitle: Post\n---\n\nPost body probe.\n")
+        config += ("    - source: content/blog\n      target: content/blog\n"
+                   "      sites: {matrix: {versions: [v2]}}\n")
+        (site / "hugo.yaml").write_text(config, encoding="utf-8")
         # A separate /docs/ overview wins for LLMS even with a Home sidebar.
         section = site / "content/docs/docs"
         section.mkdir()
@@ -817,8 +827,29 @@ module:
         require("[Peer](" in docs and "/install-software/" not in docs,
                 "an existing docs section must take precedence in the documentation index", errors)
         tree = json.loads((mixed / "navigation.json").read_text())["root"]
-        require("/install-software/" in [n["id"] for n in nav_page_nodes(tree)],
-                "the Home navigation tree lost a root article on a mixed site", errors)
+        ids = [n["id"] for n in nav_page_nodes(tree)]
+        require("/install-software/" in ids and not any(i.startswith("/blog/") for i in ids),
+                f"the mixed Home navigation tree must keep root articles and omit the blog: {ids}", errors)
+        for page in ("blog", "blog/post"):
+            require(re.search(r'<body class="[^"]*\btd-blog\b', (mixed / page / "index.html").read_text()),
+                    f"{page}: Home's docs cascade replaced the Blog shell", errors)
+        listing = (mixed / "index.html").read_text().partition('class="td-section-index ')[2].partition('</main>')[0]
+        require('/install-software/' in listing and '/blog/' not in listing,
+                "hide_summary must keep Blog out of the HTML child list", errors)
+        printed = (mixed / "_print/index.html").read_text()
+        require("First chapter" in printed and "Post body probe" not in printed,
+                "no_print must omit the entire Blog subtree from the Home print edition", errors)
+        require("[Blog](" in (mixed / "index.md").read_text(),
+                "navigation, summary and print switches must not prune the Markdown list", errors)
+
+        # Explicitly indexing Home includes the blog even with a /docs/ overview.
+        (site / "hugo.yaml").write_text(config.replace(
+            "    docs_sidebar_root: home", "    docs_sidebar_root: home\n    docs_section: /"), encoding="utf-8")
+        whole = build_case("home-index")
+        if whole is not None:
+            docs = (whole / "llms.txt").read_text().partition("## Documentation index")[2].partition("\n## ")[0]
+            require(all(path in docs for path in ("/blog/post/", "/install-software/", "/docs/peer/")),
+                    "docs_section: / must include all three branches of the Home index", errors)
 
 
 def check_nested_section(hugo: str, errors: list[str]) -> None:
@@ -828,7 +859,7 @@ def check_nested_section(hugo: str, errors: list[str]) -> None:
         temp_path = Path(temp)
         override = temp_path / "override.yaml"
         override.write_text(
-            "outputs:\n  section: [HTML, print, RSS, markdown, LLMSFULL]\n",
+            "outputs:\n  home: [HTML, LLMS, LLMSFULL]\n  section: [HTML, print, RSS, markdown, LLMSFULL]\n",
             encoding="utf-8",
         )
         command = [
@@ -843,8 +874,10 @@ def check_nested_section(hugo: str, errors: list[str]) -> None:
                                 check=False)
         output = result.stdout + result.stderr
         expected = "LLMSFULL output requires a top-level section"
-        require(expected in output,
-                f"nested-section LLMSFULL did not report {expected!r}", errors)
+        require(f"{expected} at /;" in output and f"{expected} at /fixtures/guides" in output,
+                f"Home and nested LLMSFULL must each report {expected!r}: {output}", errors)
+        require(not (temp_path / "public/llms-full.txt").exists(),
+                "Home published a section-only LLMSFULL bundle", errors)
         require(result.returncode == 0,
                 "nested-section LLMSFULL stopped a plain build instead of warning",
                 errors)

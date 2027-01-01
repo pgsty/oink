@@ -9,6 +9,8 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
+## [1.10.0] — 2027-01-01
+
 ### Added
 
 - **Article footer hook.** A site can add HTML after the body on Docs and
@@ -18,16 +20,20 @@ only fixes. Version 1.9.1 is an exception.
   template can move their addition into the hook.
 - **Image navigation.** With `image_zoom` enabled, use the previous and next
   buttons or arrow keys to browse each Gallery separately and the other
-  images in article order. Long captions scroll below the controls. Closing
-  returns to the opening image. Single images keep the simple preview.
-  Expo and Image Zoom now both leave Shift+Arrow to the browser.
-
+  images in article order, including those in cards. The controls stay in
+  place as images change and long captions scroll. Closing returns focus to
+  the opening image. Single images keep the simple preview.
 - **`llms.txt` discovery.** A site that publishes `llms.txt` names it in the
   `<head>` of every reading page with `rel="describedby"`, one index per
   language, version and role. Print, `404.html`, roles with `index: false`, and
   any language, version or role without content omit the link. Remove an
   equivalent link from `hooks/head-end.html`. A site that overrides `head.html`
   has to add the link to its own copy.
+
+### Changed
+
+- **Expo keyboard navigation.** Unmodified arrow keys still step through
+  fitted images. Expo and Image Zoom leave Shift+Arrow to the browser.
 
 ### Fixed
 
@@ -38,7 +44,6 @@ only fixes. Version 1.9.1 is an exception.
   renderable so Hugo can publish `llms.txt` and `navigation.json`. It
   covers mounting `content/docs` at the root and retaining existing URLs.
   The theme's index selection rules are unchanged.
-
 - **Links in page descriptions.** Page leads, section lists and cards, author
   profiles and Print render a `description` as Markdown. Its `#part` and
   `peer.md` now resolve from the page that owns it. They previously resolved
@@ -3619,6 +3624,7 @@ fail the build with the new name rather than being silently ignored.
   responsive shell rails, improved footer/hero/blog layouts, and accessibility
   repairs.
 
+[1.10.0]: https://github.com/pgsty/oink/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/pgsty/oink/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/pgsty/oink/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/pgsty/oink/compare/v1.8.0...v1.9.0

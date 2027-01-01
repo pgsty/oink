@@ -22,7 +22,10 @@ only fixes. Version 1.9.1 is an exception.
   buttons or arrow keys to browse each Gallery separately and the other
   images in article order, including those in cards. The controls stay in
   place as images change and long captions scroll. Closing returns focus to
-  the opening image. Single images keep the simple preview.
+  the opening image. Single images keep the simple preview. A site that
+  overrides `scripts.html` must add `js/image-navigation.js` ahead of
+  `js/image-zoom.js` and `js/expo.js` in their chunks. Without it, neither
+  viewer opens.
 - **`llms.txt` discovery.** A site that publishes `llms.txt` names it in the
   `<head>` of every reading page with `rel="describedby"`, one index per
   language, version and role. Print, `404.html`, roles with `index: false`, and
@@ -57,10 +60,14 @@ only fixes. Version 1.9.1 is an exception.
   the build, and `favicon-010x010.png` no longer links `favicon-8x8.png` twice.
   Sizes other than plain numbers from 1 to 99999 are ignored. A site that
   overrides `favicons.html` should correct its own copy.
-- **Local search on Hugo 0.173.1.** Reuse the built-in index across pages
-  when a large site evicts cached partials during a build. Concurrent renders
-  share one assembly per site. Watched builds pick up edits to page text and
+- **Local search on Hugo 0.173.1.** Pages that render at the same time share
+  one built-in index per site, so Hugo no longer assembles it again after
+  evicting the cached partial. Watched builds pick up edits to page text and
   search keywords. The index format and custom index assets are unchanged.
+  This does not prevent Hugo's own cache deadlock. With too little memory, a
+  build on Hugo 0.173.1 can still stall or stop with a `deadlock` error. OINK
+  1.9.2 is affected too, and 1.10.0 can trigger it more often. Hugo 0.174.0
+  fixes it.
 - **Multi-version sites on Hugo 0.173.** Collect project content paths once
   across overlapping mounts. Each site resolves a shared path once when
   checking for published pages, including pages with `build.list: never`.

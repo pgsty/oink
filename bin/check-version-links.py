@@ -1362,6 +1362,7 @@ versions: {{v2: {{weight: 1}}, v1: {{weight: 2}}}}
 languages: {{en: {{weight: 1}}, zh: {{weight: 2}}}}
 taxonomies: {{author: authors}}
 disableKinds: [RSS, sitemap, '404']
+security: {{allowContent: ['! ^text/html$']}}
 outputs: {{home: [HTML], section: [{outputs}], page: [{outputs}], term: [HTML]}}
 module: {{mounts: [{{source: content, target: content, sites: {{matrix: {{versions: ['**']}}}}}}]}}
 """)
@@ -1409,13 +1410,18 @@ module: {{mounts: [{{source: content, target: content, sites: {{matrix: {{versio
     # Print is not permalinkable. When Markdown comes first, Hugo's default
     # permalink in a Print render can name index.md even for a page with HTML.
     formats = {"reader": ["markdown", "HTML"], "mixed": ["markdown", "HTML", "print"],
-               "printed": ["markdown", "print"], "paper": ["print"], "source": ["markdown"]}
+               "printed": ["markdown", "print"], "paper": ["print"], "source": ["markdown"],
+               "orgmode": ["HTML", "print"]}
     for suffix in ("", ".zh"):
         for slug, outputs in formats.items():
-            (content / f"docs/{slug}{suffix}.md").write_text(
+            # A description is Markdown even where the body is Org, a format
+            # that a site has to allow in Hugo's security settings.
+            extension, body = (("org", "* Part\n:PROPERTIES:\n:CUSTOM_ID: part\n:END:\n") if slug == "orgmode"
+                               else ("md", "## Part\n"))
+            (content / f"docs/{slug}{suffix}.{extension}").write_text(
                 f"---\ntitle: {slug}\noutputs: {outputs}\n"
                 f"description: '[{slug} self](#part) [{slug} peer](reader.md) [{slug} short](reader) "
-                f"[{slug} print](printed.md) [{slug} export](/docs/reader/index.md)'\n---\n## Part\n")
+                f"[{slug} print](printed.md) [{slug} export](/docs/reader/index.md)'\n---\n{body}")
     config("HTML, print")
     build_site(site, temp, hugo)
     public = site / "public"

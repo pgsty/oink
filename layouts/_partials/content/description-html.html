@@ -1,7 +1,9 @@
 {{- /* A page's description as inline HTML. Its links belong to that page, also
        where a section index or a Print aggregate shows the description at
-       another address. `markdownify` would resolve them from the site home. */ -}}
+       another address. `markdownify` would resolve them from the site home.
+       The text is Markdown on an Org page too, where RenderString alone would
+       parse it as Org. */ -}}
 {{- with .Description -}}
-  {{- return partial "print/resolve-links.html" (dict "page" $ "content" ($.RenderString .)) -}}
+  {{- return partial "print/resolve-links.html" (dict "page" $ "content" ($.RenderString (dict "markup" "markdown") .)) -}}
 {{- end -}}
 {{- return "" -}}

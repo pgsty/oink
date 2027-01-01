@@ -169,11 +169,9 @@
     neighbour.decoding = 'async';
     neighbour.src = sourceOf(index);
   });
-  const show = index => {
-    // A boundary key must not reset the currently viewed image.
-    if (index < 0 || index >= links.length) return;
+  const render = index => {
     endDrag();
-    active = G.clamp(index, 0, links.length - 1);
+    active = index;
     const link = links[active], data = link.dataset;
     dimensions = [Number(items[active].dataset.tdExpoWidth) || 1, Number(items[active].dataset.tdExpoHeight) || 1];
     sizing = 'fit';
@@ -183,14 +181,16 @@
     get('caption').textContent = data.tdExpoCaption;
     get('caption').hidden = !data.tdExpoCaption;
     get('byline').textContent = data.tdExpoByline;
-    get('position').textContent = `${active + 1} / ${links.length}`;
     get('original').href = link.href;
     get('locate').href = data.tdExpoPermalink;
     get('viewer-motion').hidden = data.tdExpoAnimated !== 'true';
-    prev.setAttribute('aria-disabled', String(active === 0));
-    next.setAttribute('aria-disabled', String(active === links.length - 1));
     setSource(); resizeImage(false); stage.scrollTo(0, 0);
   };
+  const show = window.OinkImageNavigation({
+    dialog, prev, next, position: get('position'), render,
+    // Leave horizontal arrows to native scrolling while the image can pan.
+    allowArrows: () => stage.scrollWidth <= stage.clientWidth + 1,
+  });
   image.addEventListener('load', () => {
     if (!dialog.open) return;
     image.style.removeProperty('background-image');
@@ -218,10 +218,8 @@
     // Some overlay/custom scrollbar combinations ignore scrollbar-gutter.
     // Compensate only for space the browser actually removed during locking.
     document.body.style.setProperty('--td-expo-scrollbar-width', `${Math.max(0, document.documentElement.getBoundingClientRect().width - width)}px`);
-    show(index); close.focus({ preventScroll: true });
+    show(index, links.length); close.focus({ preventScroll: true });
   }));
-  prev.addEventListener('click', () => show(active - 1));
-  next.addEventListener('click', () => show(active + 1));
   close.addEventListener('click', () => dialog.close());
   const reset = mode => { endDrag(); sizing = mode; resizeImage(false); stage.scrollTo(0, 0); };
   get('fit').addEventListener('click', () => reset('fit'));
@@ -265,10 +263,7 @@
       trigger.focus({ preventScroll: true });
     });
   });
-  // The album grid mirrors in right-to-left languages, so arrow keys follow
-  // the reading direction: the key toward the start goes to the previous image.
   const rtl = getComputedStyle(dialog).direction === 'rtl';
-  const backKey = rtl ? 'arrowright' : 'arrowleft', forwardKey = rtl ? 'arrowleft' : 'arrowright';
   dialog.addEventListener('keydown', event => {
     if (!dialog.open || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     const key = event.key.toLowerCase();
@@ -277,9 +272,9 @@
       event.preventDefault(); endDrag();
       // Move the image in the named direction, just as a pointer drag does.
       stage.scrollBy({ left: pan[0], top: pan[1], behavior: 'instant' });
-    } else if (['q', 'h'].includes(key) || (key === backKey && stage.scrollWidth <= stage.clientWidth + 1)) {
+    } else if (['q', 'h'].includes(key)) {
       event.preventDefault(); show(active - 1);
-    } else if (['e', 'l'].includes(key) || (key === forwardKey && stage.scrollWidth <= stage.clientWidth + 1)) {
+    } else if (['e', 'l'].includes(key)) {
       event.preventDefault(); show(active + 1);
     } else if (['+', '=', 'k'].includes(key)) { event.preventDefault(); adjust(1.25);
     } else if (['-', 'j'].includes(key)) { event.preventDefault(); adjust(1 / 1.25);

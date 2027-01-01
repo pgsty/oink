@@ -270,7 +270,7 @@
   {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/content-components.js" "members" (slice (resources.Get "js/content-components.js"))) -}}
 {{ end -}}
 {{ if $hasImageZoom -}}
-  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/image-zoom.js" "members" (slice (resources.Get "js/image-zoom.js"))) -}}
+  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/image-zoom.js" "members" (slice (resources.Get "js/image-navigation.js") (resources.Get "js/image-zoom.js"))) -}}
 {{ end -}}
 {{ if $hasMermaid -}}
   {{/* Labels and the site's Mermaid config vary by language, so the target
@@ -299,7 +299,7 @@
 {{ end -}}
 {{ if and $interactiveOutput (.Store.Get "hasExpo") -}}
   {{ partial "expo/viewer.html" . }}
-  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/expo.js" "members" (slice (resources.Get "js/expo-geometry.js") (resources.Get "js/expo.js"))) -}}
+  {{ $jsChunks = $jsChunks | append (dict "target" "js/chunks/expo.js" "members" (slice (resources.Get "js/expo-geometry.js") (resources.Get "js/image-navigation.js") (resources.Get "js/expo.js"))) -}}
 {{ end -}}
 {{ if $hasImageZoom }}{{ partial "content/image-zoom-dialog.html" . }}{{ end -}}
 {{ range $jsChunks -}}

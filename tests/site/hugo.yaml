@@ -54,6 +54,7 @@ params:
   copyright:
     authors: '[OINK](https://oink.pgsty.com)'
     from_year: 2026
+    to_year: 2026  # Keep HTML goldens independent of the build date.
   offline_search: true
   offline_search_index: summary
   offline_search_summary_length: 80

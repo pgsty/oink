@@ -2540,6 +2540,72 @@ params:
     return errors
 
 
+def build_content_end_fixture(hugo: str) -> list[str]:
+    """Site overrides run once, outside the body used by search and static outputs."""
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="oink-content-end-") as tmp:
+        site = Path(tmp)
+        (site / "hugo.yaml").write_text(f"""baseURL: https://example.org/
+title: Hooks
+theme: {ROOT.name}
+languages:
+  en: {{weight: 1}}
+  zh: {{weight: 2}}
+params:
+  offline_search: true
+  offline_search_index: content
+outputs:
+  home: [HTML, LLMS, NAVJSON]
+  section: [HTML, markdown, print, RSS, LLMSFULL]
+  page: [HTML, markdown]
+""")
+        hooks = site / "layouts/_partials/hooks"
+        hooks.mkdir(parents=True)
+        (site / "layouts/_td-content-after-header.html").write_text("<aside>BeforeProbe</aside>")
+        (hooks / "content-end.html").write_text(
+            '<aside>EndProbe {{ .Language.Lang }} {{ .Title }}</aside>')
+        for kind in ("docs", "book", "blog", "swagger"):
+            section = site / "content" / kind
+            section.mkdir(parents=True)
+            for lang in ("", ".zh"):
+                for file in ("_index", "article"):
+                    (section / f"{file}{lang}.md").write_text(
+                        f"---\ntitle: {kind}-{file}\n---\n\nBodyProbe.\n")
+        public = site / "public"
+        result = run_hugo_process(
+            [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+             "--destination", str(public), "--printPathWarnings"],
+            cwd=ROOT, capture_output=True, text=True)
+        if result.returncode:
+            return ["content-end fixture failed: " + result.stdout + result.stderr]
+        for prefix, lang in (("", "en"), ("zh/", "zh")):
+            for kind in ("docs", "book", "blog", "swagger"):
+                for leaf in ("", "article/"):
+                    rel = f"{prefix}{kind}/{leaf}index.html"
+                    html = (public / rel).read_text()
+                    if kind == "swagger" or (kind == "blog" and not leaf):
+                        require("EndProbe" not in html, f"{rel}: unexpected content-end", errors)
+                        continue
+                    title = f"{kind}-" + ("article" if leaf else "_index")
+                    markers = ["BeforeProbe", "BodyProbe", f"EndProbe {lang} {title}"]
+                    if not leaf:
+                        markers.append('class="td-section-index ')
+                    markers.append('class="td-page-end"')
+                    body = html.partition('<div class="td-content">')[2].partition("</main>")[0]
+                    indexes = [body.find(m) for m in markers]
+                    require(html.count("EndProbe") == 1 and body.count("BodyProbe") == 1
+                            and min(indexes) >= 0 and indexes == sorted(indexes),
+                            f"{rel}: expected one body and ordered hooks, got {indexes}", errors)
+        for pattern in ("*.md", "*.xml", "llms*.txt", "navigation.json", "offline-search-index*.json",
+                        "_print/**/index.html"):
+            files = list(public.rglob(pattern))
+            require(bool(files), f"missing content-end isolation sample {pattern}", errors)
+            for file in files:
+                require("EndProbe" not in file.read_text(),
+                        f"content-end leaked into {file.relative_to(public)}", errors)
+    return errors
+
+
 def build_ribbons_fixture(hugo: str) -> list[str]:
     """Top ribbons default off, opt in cleanly, stay above the navbar, and omit from non-HTML."""
     errors: list[str] = []
@@ -2796,7 +2862,8 @@ def main() -> int:
               + build_term_thumbnails(args.hugo) + build_sidebar_branch_cache(args.hugo)
               + build_shell_overrides(args.hugo)
               + build_blog_index_forms(args.hugo) + build_blog_card_fixture(args.hugo)
-              + build_share_fixture(args.hugo) + build_ribbons_fixture(args.hugo))
+              + build_share_fixture(args.hugo) + build_ribbons_fixture(args.hugo)
+              + build_content_end_fixture(args.hugo))
     if errors:
         print("shell and page-end checks failed:")
         for error in errors:

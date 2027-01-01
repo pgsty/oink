@@ -16,6 +16,10 @@
   const closeButton = dialog.querySelector('[data-td-image-zoom-close]');
   if (!dialogImage || !dialogCaption || !closeButton) return;
 
+  const nav = dialog.querySelector('[data-td-image-zoom-nav]');
+  const status = dialog.querySelector('[data-td-image-zoom-status]');
+  const position = dialog.querySelector('[data-td-image-zoom-position]');
+  let group = [];
   let origin = null;
   let backdropPressed = false;
   let suppressRestoreFocus = false;
@@ -33,6 +37,8 @@
   });
 
   const directCaption = (image) => {
+    const item = image.closest('.td-gallery__item');
+    if (item) return item.querySelector(':scope > .td-gallery__description')?.textContent.trim() || '';
     const figure = image.closest('figure');
     if (!figure) return '';
     const caption = Array.from(figure.children).find(
@@ -80,17 +86,48 @@
     );
   };
 
-  const open = (button, image) => {
-    window.OinkSurfaceCoordinator?.closeOthers('image-zoom');
-    const alt = image.getAttribute('alt') || '';
-    const source = zoomSource(image);
+  const render = (index) => {
+    const image = group[index];
     const caption = directCaption(image);
-
-    origin = button;
-    dialogImage.src = source;
-    dialogImage.alt = alt;
+    // Drop the old pixels before assigning the new description, even on a slow load.
+    dialogImage.removeAttribute('src');
+    dialogImage.alt = image.alt;
+    dialogImage.src = zoomSource(image);
     dialogCaption.textContent = caption;
     dialogCaption.hidden = !caption;
+    if (status) {
+      status.textContent = [group.length > 1 && position.textContent, image.alt, caption]
+        .filter(Boolean).join(' · ');
+    }
+  };
+
+  // Sites with an older dialog override retain single-image previews.
+  const show = nav && window.OinkImageNavigation({
+    dialog, position, render,
+    prev: nav.querySelector('[data-td-image-zoom-prev]'),
+    next: nav.querySelector('[data-td-image-zoom-next]'),
+  });
+  // Closed details can still give their descendants layout rectangles.
+  const visible = image =>
+    !image.closest('[hidden], [inert], [aria-hidden="true"], details:not([open]) > :not(summary)') &&
+    (image.checkVisibility
+      ? image.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      : image.getClientRects().length > 0 && getComputedStyle(image).visibility === 'visible');
+
+  const open = (button, image, candidates) => {
+    window.OinkSurfaceCoordinator?.closeOthers('image-zoom');
+    origin = button;
+    // Native dialog restoration follows the focused trigger, including in WebKit.
+    origin.focus({ preventScroll: true });
+    suppressRestoreFocus = false;
+    // Re-evaluate tabs and disclosures at open time. Offscreen lazy images count.
+    group = show ? candidates.filter(item => item === image || visible(item)) : [image];
+    if (show) {
+      nav.hidden = group.length === 1;
+      show(group.indexOf(image), group.length);
+    } else {
+      render(0);
+    }
     dialog.showModal();
     closeButton.focus({ preventScroll: true });
   };
@@ -103,8 +140,14 @@
     '#td-main-content > p > img',
     '#td-main-content > figure > img',
   ].join(', ');
+  const groups = new Map();
   document.querySelectorAll(contentImages).forEach((image) => {
     if (!isEligible(image)) return;
+
+    const scope = image.closest('.td-gallery') || image.closest('article, #td-main-content');
+    if (!groups.has(scope)) groups.set(scope, []);
+    const candidates = groups.get(scope);
+    candidates.push(image);
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -116,7 +159,7 @@
     image.setAttribute('data-td-image-zoom-ready', '');
     image.before(button);
     button.append(image);
-    button.addEventListener('click', () => open(button, image));
+    button.addEventListener('click', () => open(button, image, candidates));
   });
 
   closeButton.addEventListener('click', () => dialog.close());
@@ -131,6 +174,9 @@
     // A queued close event can arrive after another trigger has reopened the dialog.
     if (dialog.open) return;
     dialogImage.removeAttribute('src');
+    group = [];
+    if (status) status.textContent = '';
+    if (nav) nav.hidden = true;
     dialogImage.alt = '';
     dialogCaption.textContent = '';
     dialogCaption.hidden = true;

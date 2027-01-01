@@ -20,6 +20,8 @@ read, one file per language at the language root. This checker owns:
   version and role with rel="describedby", once, in its head, and only one that
   was published for a site with content;
 - determinism: two builds of the same sources produce identical artifacts;
+- documentation at the root: a rendered Home restores both indexes under
+  the old article URLs, while an actual docs section retains precedence;
 - the explicit tree: a site with data/docs_nav.json gets its docs subtree in
   the declared order, manual links included as external nodes;
 - the negative contract: enabling LLMSFULL on a nested section warns, emits
@@ -674,6 +676,151 @@ outputs:
                                 f"{case}/{edition}{lang}: section index ignored declared order: {links}", errors)
 
 
+def check_docs_at_root(hugo: str, errors: list[str]) -> None:
+    """Keep the old public URLs while giving Home its own machine outputs."""
+    with tempfile.TemporaryDirectory(prefix="oink-docs-at-root-") as temp:
+        site = Path(temp)
+        versions = (("v2", "content"), ("v1", "archive/v1"))
+        def build_case(case: str) -> Path | None:
+            public = site / case
+            result = run_hugo_process(
+                [hugo, "--source", str(site), "--themesDir", str(ROOT.parent),
+                 "--destination", str(public), "--printPathWarnings"],
+                capture_output=True, text=True)
+            log = result.stdout + result.stderr
+            if result.returncode:
+                errors.append(f"{case}: root guide build failed: {log}")
+                return None
+            require("WARN" not in log, f"{case}: unexpected root guide diagnostics: {log}", errors)
+            return public
+
+        for case in ("link-only", "mounted"):
+            mounted = case == "mounted"
+            ref = "/install" if mounted else "/docs/install"
+            rules = ("  page:\n    /: /:sections/:slug/\n    part: /:sections/:slug/"
+                     if mounted else
+                     "  page:\n    docs: /:sections[1:]/:slug/\n  section:\n    docs: /:sections[1:]")
+            config = f"""baseURL: https://example.org/guide/
+title: Guide
+theme: {ROOT.name}
+defaultContentVersion: v2
+versions:
+  v2: {{weight: 1}}
+  v1: {{weight: 2}}
+languages:
+  en: {{weight: 1}}
+  zh: {{weight: 2}}
+outputs:
+  home: [HTML, markdown, print, LLMS, NAVJSON]
+  section: [HTML, markdown, print]
+  page: [HTML, markdown]
+params:
+  offline_search: true
+  offline_search_index: summary
+  ui:
+    sidebar_root_enabled: true
+    docs_sidebar_root: home
+menus:
+  main:
+    - {{name: Install menu, pageRef: {ref}}}
+permalinks:
+{rules}
+module:
+  mounts:
+"""
+            for version, folder in versions:
+                source = folder + ("/docs" if mounted else "")
+                config += (f"    - source: {source}\n      target: content\n"
+                           f"      sites: {{matrix: {{versions: [{version}]}}}}\n")
+                guide = site / folder / "docs"
+                (guide / "part").mkdir(parents=True, exist_ok=True)
+                cascade = '\ncascade:\n  - type: docs\n    target:\n      kind: "{page,section}"'
+                for suffix in ("", ".zh"):
+                    def page(name: str, title: str, front: str = "", body: str = "") -> None:
+                        (guide / f"{name}{suffix}.md").write_text(
+                            f"---\ntitle: {title}\n{front}\n---\n\n{body}\n", encoding="utf-8")
+
+                    page("../_index", "Old home", "build: {render: link}")
+                    page("_index", "Guide" + suffix, "type: docs" + (cascade if mounted else ""), "Home body")
+                    # Two title-derived slugs (one nested) and an explicit slug.
+                    page("install", "Install software", "weight: 1", "[next](part/one.md)")
+                    page("part/_index", "Part", "weight: 2")
+                    page("part/one", "First chapter", "slug: first\nweight: 1")
+                    page("part/two", "Second chapter", "weight: 2")
+            (site / "hugo.yaml").write_text(config, encoding="utf-8")
+            public = build_case(case)
+            if public is None:
+                return
+            for name in ("llms.txt", "navigation.json"):
+                require(len(list(public.rglob(name))) == (4 if mounted else 0),
+                        f"{case}: wrong number of {name} files", errors)
+            paths = ("", "install-software/", "part/", "part/first/", "part/second-chapter/")
+            for edition in ("", "v1/"):
+                for language in ("", "zh/"):
+                    prefix = edition + language
+                    label = f"{case}/{prefix}"
+                    out = public / prefix
+                    base = "/guide/" + prefix
+                    absolute = "https://example.org" + base
+                    for path in paths:
+                        for ext in ("html", "md"):
+                            require((out / path / f"index.{ext}").is_file(),
+                                    f"{label}: lost {path}index.{ext}", errors)
+                    for path in ("", "part/"):
+                        require((out / "_print" / path / "index.html").is_file(),
+                                f"{label}: missing Print for {path}", errors)
+                    article = (out / "install-software/index.html").read_text()
+                    require((f'rel="describedby" type="text/plain" href="{absolute}llms.txt"' in article) == mounted,
+                            f"{label}: incorrect LLMS discovery", errors)
+                    if not mounted:
+                        continue
+                    home = (out / "index.html").read_text()
+                    require("Home body" in home and "Old home" not in home,
+                            f"{label}: wrong home page rendered", errors)
+                    nav = json.loads((out / "navigation.json").read_text())
+                    nodes = nav_page_nodes(nav["root"])
+                    require([n["url"] for n in nodes] == [absolute + p for p in paths]
+                            and [n["markdown"] for n in nodes] == [absolute + p + "index.md" for p in paths],
+                            f"{label}: wrong navigation tree or edition", errors)
+                    llms = (out / "llms.txt").read_text()
+                    docs = llms.partition("## Documentation index")[2].partition("\n## ")[0]
+                    require(set(re.findall(r"\]\(([^)]+)\)", docs)) == {absolute + p + "index.md" for p in paths[1:]}
+                            and f"[Install menu]({absolute}install-software/index.md)" in llms
+                            and f"[navigation.json]({absolute}navigation.json)" in llms,
+                            f"{label}: documentation index, menu or discovery mismatch", errors)
+                    for marker in (f'rel="canonical" href="https://example.org/guide/{language}install-software/"',
+                                   f'<a href="{base}part/first/">next</a>',
+                                   f'td-pager__link--prev" href="{base}"',
+                                   f'td-pager__link--next" href="{base}part/"',
+                                   'class="td-breadcrumbs ', 'id="td-section-nav"'):
+                        require(marker in article, f"{label}: missing {marker}", errors)
+                    markdown = (out / "install-software/index.md").read_text()
+                    require(f"[next]({base}part/first/)" in markdown,
+                            f"{label}: Markdown link lost its base", errors)
+
+        indexes = list(public.glob("offline-search-index.*.json"))
+        expected = {"/guide/" + prefix + path for prefix in ("", "zh/", "v1/", "v1/zh/")
+                    for path in paths[1:]}
+        refs = [entry["ref"] for index in indexes for entry in json.loads(index.read_text())]
+        require(len(indexes) == 4 and len(refs) == len(expected) and set(refs) == expected,
+                "root guide: search should index pages and sections, excluding Home", errors)
+        # A separate /docs/ overview wins for LLMS even with a Home sidebar.
+        section = site / "content/docs/docs"
+        section.mkdir()
+        (section / "_index.md").write_text("---\ntitle: Overview\n---\n")
+        (section / "peer.md").write_text("---\ntitle: Peer\n---\n")
+        mixed = build_case("mixed")
+        if mixed is None:
+            return
+        llms = (mixed / "llms.txt").read_text()
+        docs = llms.partition("## Documentation index")[2].partition("\n## ")[0]
+        require("[Peer](" in docs and "/install-software/" not in docs,
+                "an existing docs section must take precedence in the documentation index", errors)
+        tree = json.loads((mixed / "navigation.json").read_text())["root"]
+        require("/install-software/" in [n["id"] for n in nav_page_nodes(tree)],
+                "the Home navigation tree lost a root article on a mixed site", errors)
+
+
 def check_nested_section(hugo: str, errors: list[str]) -> None:
     """Enabling LLMSFULL below the top level warns and blocks publication."""
 
@@ -735,11 +882,12 @@ def main() -> int:
         check_explicit_tree(args.hugo, errors)
         check_explicit_boundaries(args.hugo, errors)
         check_navigation_path_keys(args.hugo, errors)
+        check_docs_at_root(args.hugo, errors)
         check_nested_section(args.hugo, errors)
         check_head_link_boundaries(args.hugo, errors)
     else:
         print("  (reused build: determinism, explicit-tree, "
-              "nested-section and head-link cases skipped)")
+              "root-docs, nested-section and head-link cases skipped)")
 
     if errors:
         print("Agent index checks failed:")

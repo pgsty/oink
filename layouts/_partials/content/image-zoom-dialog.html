@@ -1,14 +1,22 @@
 {{- if not (reflect.IsMap .) -}}
-  {{- partialCached "content/image-zoom-dialog.html" (dict "cached" true) .Site.Language.Lang -}}
+  {{- partialCached "content/image-zoom-dialog.html" (dict "rtl" (eq .Site.Language.Direction "rtl")) .Site.Language.Lang .Site.Language.Direction -}}
 {{- else -}}
 <dialog class="td-image-zoom d-print-none" data-td-image-zoom-dialog
         aria-label="{{ T "ui_image_zoom_dialog" }}"
         data-td-open-label="{{ T "ui_image_zoom_open" }}">
   <div class="td-image-zoom__surface">
-    <button class="td-image-zoom__close" type="button" data-td-image-zoom-close>
-      {{- partialCached "shell/icon.html" "x" "image-zoom-close" -}}
-      <span class="visually-hidden">{{ T "ui_image_zoom_close" }}</span>
-    </button>
+    <div class="td-image-zoom__bar">
+      <div class="td-image-zoom__nav" data-td-image-zoom-nav hidden>
+        <button type="button" data-td-image-zoom-prev aria-label="{{ T "ui_expo_prev" }}" aria-keyshortcuts="{{ cond .rtl "ArrowRight" "ArrowLeft" }}" title="{{ T "ui_expo_prev" }}">{{ partialCached "shell/icon.html" "prev" "image-zoom-prev" }}</button>
+        <span data-td-image-zoom-position dir="ltr"></span>
+        <button type="button" data-td-image-zoom-next aria-label="{{ T "ui_expo_next" }}" aria-keyshortcuts="{{ cond .rtl "ArrowLeft" "ArrowRight" }}" title="{{ T "ui_expo_next" }}">{{ partialCached "shell/icon.html" "next" "image-zoom-next" }}</button>
+      </div>
+      <button class="td-image-zoom__close" type="button" data-td-image-zoom-close aria-keyshortcuts="Escape" autofocus>
+        {{- partialCached "shell/icon.html" "x" "image-zoom-close" -}}
+        <span class="visually-hidden">{{ T "ui_image_zoom_close" }}</span>
+      </button>
+      <span class="visually-hidden" data-td-image-zoom-status role="status" aria-atomic="true"></span>
+    </div>
     <figure class="td-image-zoom__figure">
       <img class="td-image-zoom__image" data-td-image-zoom-image alt="">
       <figcaption class="td-image-zoom__caption" data-td-image-zoom-caption hidden></figcaption>

@@ -9,6 +9,7 @@
 	</header>
 	{{ .Render "_td-content-after-header" -}}
 	{{ partial "content/render.html" . }}
+	{{- if in (slice "docs" "book") .Type }}{{ partial "hooks/content-end.html" . }}{{ end }}
 	{{ partial "page-end.html" . }}
 </div>
 {{/**/ -}}

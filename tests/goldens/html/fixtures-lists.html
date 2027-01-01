@@ -1227,8 +1227,16 @@ data-td-history-status></div>
 aria-label="Image preview"
 data-td-open-label="Open image preview">
 <div class="td-image-zoom__surface">
-<button class="td-image-zoom__close" type="button" data-td-image-zoom-close><i class="td-shell-icon td-shell-icon--x fa-solid fa-xmark" aria-hidden="true"></i><span class="visually-hidden">Close image preview</span>
+<div class="td-image-zoom__bar">
+<div class="td-image-zoom__nav" data-td-image-zoom-nav hidden>
+<button type="button" data-td-image-zoom-prev aria-label="Previous image" aria-keyshortcuts="ArrowLeft" title="Previous image"><i class="td-shell-icon td-shell-icon--prev fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+<span data-td-image-zoom-position dir="ltr"></span>
+<button type="button" data-td-image-zoom-next aria-label="Next image" aria-keyshortcuts="ArrowRight" title="Next image"><i class="td-shell-icon td-shell-icon--next fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+</div>
+<button class="td-image-zoom__close" type="button" data-td-image-zoom-close aria-keyshortcuts="Escape" autofocus><i class="td-shell-icon td-shell-icon--x fa-solid fa-xmark" aria-hidden="true"></i><span class="visually-hidden">Close image preview</span>
 </button>
+<span class="visually-hidden" data-td-image-zoom-status role="status" aria-atomic="true"></span>
+</div>
 <figure class="td-image-zoom__figure">
 <img class="td-image-zoom__image" data-td-image-zoom-image alt="">
 <figcaption class="td-image-zoom__caption" data-td-image-zoom-caption hidden></figcaption>

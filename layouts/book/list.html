@@ -5,6 +5,7 @@
   <header class="td-article-meta">{{ partial "taxonomy-terms-article-wrapper.html" . }}</header>
   {{ .Render "_td-content-after-header" -}}
   {{ partial "content/render.html" . }}
+  {{- partial "hooks/content-end.html" . }}
   {{ partial "section-index.html" . -}}
   {{ partial "page-end.html" . -}}
 </div>

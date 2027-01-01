@@ -72,6 +72,11 @@ def check_outputs(public: Path) -> list[str]:
         "data-td-image-zoom-dialog",
         'aria-label="Image preview"',
         'data-td-open-label="Open image preview"',
+        "data-td-image-zoom-nav hidden",
+        'data-td-image-zoom-prev aria-label="Previous image" aria-keyshortcuts="ArrowLeft"',
+        'data-td-image-zoom-next aria-label="Next image" aria-keyshortcuts="ArrowRight"',
+        "data-td-image-zoom-position",
+        'data-td-image-zoom-status role="status" aria-atomic="true"',
         "data-td-image-zoom-close",
         "data-td-image-zoom-image",
         "data-td-image-zoom-caption",
@@ -90,6 +95,8 @@ def check_outputs(public: Path) -> list[str]:
     if zoom_path and zoom_path.exists():
         zoom_bundle = zoom_path.read_text()
         require("data-td-image-zoom-dialog" in zoom_bundle, "enabled bundle omits Image Zoom", errors)
+        require("OinkImageNavigation" in zoom_bundle and ".td-gallery" in zoom_bundle,
+                "Zoom chunk lacks shared image navigation or gallery grouping", errors)
         require("HTMLDialogElement" in zoom_bundle, "enabled bundle lacks dialog feature detection", errors)
 
     for label, page, path in (
@@ -159,12 +166,18 @@ def build_gate_case(
     site_value: str | None,
     page_value: str | None,
     body: str,
+    language: str = "en",
 ) -> tuple[subprocess.CompletedProcess[str], str]:
     with tempfile.TemporaryDirectory(prefix="oink-image-zoom-gate-") as temp:
         site = Path(temp)
         (site / "content/docs").mkdir(parents=True)
         (site / "static").mkdir()
-        (site / "hugo.yaml").write_text(site_config(site_value))
+        config = site_config(site_value)
+        if language != "en":
+            direction = "rtl" if language == "ar" else "ltr"
+            config += (f"defaultContentLanguage: {language}\n"
+                       f"languages:\n  {language}: {{direction: {direction}}}\n")
+        (site / "hugo.yaml").write_text(config)
         (site / "content/docs/index.md").write_text(page_front_matter(page_value) + body)
         (site / "static/image.svg").write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="40">'
@@ -212,6 +225,17 @@ def check_config_matrix(hugo: str) -> list[str]:
             continue
         actual = "data-td-image-zoom-dialog" in page
         require(actual == expected_zoom, f"Zoom config case {name} resolved to {actual}", errors)
+
+    for language, labels, arrows in (
+        ("zh", ("上一张", "下一张"), ("ArrowLeft", "ArrowRight")),
+        ("ar", ("الصورة السابقة", "الصورة التالية"), ("ArrowRight", "ArrowLeft")),
+    ):
+        result, page = build_gate_case(
+            hugo, site_value="true", page_value=None, body=candidate, language=language)
+        require(result.returncode == 0, f"{language}: {result.stdout}{result.stderr}", errors)
+        for step, label, arrow in zip(("prev", "next"), labels, arrows):
+            require(f'data-td-image-zoom-{step} aria-label="{label}" aria-keyshortcuts="{arrow}"' in page,
+                    f"{language}: incorrect Zoom {step} label or arrow", errors)
 
     invalid = (
         ("site-string", '"true"', None, "params.ui.image_zoom must be true or false"),

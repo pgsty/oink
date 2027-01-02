@@ -9,6 +9,28 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
+### Changed
+
+- **Local browser assets.** Refresh Mermaid to 13.0.0 with the local ELK and
+  math plugins, Markmap to 1.3.0, KaTeX to 0.19.8, ReDoc to 3.5.0,
+  DocSearch to 5.3.0 and Viz.js to 3.32.0. Update the four Fontsource
+  packages to 6.0.x and the theme's Bootstrap CSS to 5.3.9. Mermaid uses
+  `dagre` with `classic` and `classic-dark` by default. For the Neo style,
+  change `look: neo` to `theme: neo`. For colors, replace `themeCSS` with
+  `themeVariables`. Check custom selectors against the new SVG markup.
+  No new build step is required.
+
+### Fixed
+
+- **Mermaid on slow connections.** Allow 20 seconds for the larger local
+  script to load, up from 15. A timeout still restores the diagram source
+  and allows other engines to render.
+- **Mobile Algolia search.** Keep the localized search button clear of the
+  drawer's close button. The search dialog appears above the drawer, keeps
+  keyboard focus and closes first on Escape.
+- **Reading shell.** Keep the mobile drawer and current heading usable when
+  the browser's size or visibility observers are unavailable.
+
 ## [1.10.0] — 2027-01-01
 
 ### Added
@@ -20,7 +42,8 @@ only fixes. Version 1.9.1 is an exception.
   template can move their addition into the hook.
 - **Image navigation.** With `image_zoom` enabled, use the previous and next
   buttons or arrow keys to browse each Gallery separately and the other
-  images in article order, including those in cards. The controls stay in
+  images in article order. Eligible images in card bodies join the sequence.
+  Cover images set with `card image=` stay out. The controls stay in
   place as images change and long captions scroll. Closing returns focus to
   the opening image. Single images keep the simple preview. A site that
   overrides `scripts.html` must add `js/image-navigation.js` ahead of
@@ -31,7 +54,8 @@ only fixes. Version 1.9.1 is an exception.
   language, version and role. Print, `404.html`, roles with `index: false`, and
   any language, version or role without content omit the link. Remove an
   equivalent link from `hooks/head-end.html`. A site that overrides `head.html`
-  has to add the link to its own copy.
+  has to add the link to its own copy. When rendering segments, include
+  the home's LLMS output in the preview or check the assembled directory.
 
 ### Changed
 
@@ -55,14 +79,16 @@ only fixes. Version 1.9.1 is an exception.
   A missing target names its source file. A page with neither HTML nor Print
   reports `#part` as missing and keeps its text. A description that compensated
   with a path relative to the home should use a root path such as
-  `/docs/setup/`.
+  `/docs/setup/`. Relative images can now resolve in the owning page bundle.
+  With `params.links.missing: error`, a link-only page's `#part` can fail
+  the build when a list renders its description.
 - **Favicon names.** A file such as `static/favicon-08x08.png` no longer stops
   the build, and `favicon-010x010.png` no longer links `favicon-8x8.png` twice.
   Sizes other than plain numbers from 1 to 99999 are ignored. A site that
   overrides `favicons.html` should correct its own copy.
-- **Local search on Hugo 0.173.1.** Pages that render at the same time share
-  one built-in index per site, so Hugo no longer assembles it again after
-  evicting the cached partial. Watched builds pick up edits to page text and
+- **Local search on Hugo 0.173.1.** Concurrent renders can reuse the site's
+  built-in index, reducing repeated assembly. Memory pressure can still
+  force a rebuild. Watched builds pick up edits to page text and
   search keywords. The index format and custom index assets are unchanged.
   This does not prevent Hugo's own cache deadlock. With too little memory, a
   build on Hugo 0.173.1 can still stall or stop with a `deadlock` error. OINK

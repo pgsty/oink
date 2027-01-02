@@ -8,10 +8,11 @@ accepted decisions, dated research, and active proposals.
 
 ## Current baseline
 
-The v1.9.1 release is dated 2026-12-12 in `CHANGELOG.md`. The sibling site's
-v1.9.1 Design contracts describe this release. Accumulate subsequent changes
-under `## Unreleased` in `CHANGELOG.md` until the next tag is cut. Check public
-tags, Go proxy resolution and consumer pins independently.
+The published release is v1.9.2 (2026-12-26). The sibling manual and Design
+contracts cover the v1.10.0 candidate. Keep the site's module pin and current
+installation version at v1.9.2 until publication. Accumulate subsequent changes
+under `## Unreleased` in `CHANGELOG.md` and reconcile the release date before
+tagging. Check public tags, Go proxy resolution and consumer pins independently.
 
 ## Repository boundary
 
@@ -122,9 +123,12 @@ python3 -m unittest discover -s tests/migrations -t .
 ## After a theme release
 
 - Include downstream adoption when releasing a new OINK version. Inventory
-  the primary Hugo checkouts under `~/www` and `~/pgsty` with
-  `python3 bin/update-consumers.py <tag>`, then update and validate them with
-  `--write --check`. Read each site's instructions and preserve unrelated work.
+  the primary Hugo checkouts with `python3 bin/update-consumers.py <tag>`.
+  The inventory covers `~/www`, `~/pgsty`, `~/pub` and its existing `pgsql`,
+  `vonng`, `pgsty` and `misc` groups. Review which sites are maintained.
+  `--write` and `--check` default to the first two roots. Use explicit
+  `--roots` for reviewed groups or `--roots --sites <path>...` for only
+  selected checkouts. Read each site's instructions and preserve unrelated work.
 - The inventory skips linked worktrees, non-default branches, hidden copies,
   and nested archives. Review every blocked or skipped result; use `--sites`
   for an explicitly selected checkout. Review vendored changes before using
@@ -162,7 +166,7 @@ python3 -m unittest discover -s tests/migrations -t .
 - A layer is flat CSS that concatenates: no `@import`, no `//` comment, and
   every value written out. A value used in several places, such as the 50px
   navbar height, is repeated; change every occurrence together.
-- `assets/css/td/bootstrap/` is Bootstrap 5.3.8 as built for the theme: it
+- `assets/css/td/bootstrap/` is Bootstrap 5.3.9 as built for the theme: it
   carries the theme's palette, and theme selectors that share a Bootstrap rule
   (`.td-table`, the draw.io buttons, `.h1`–`.h6` beside headings) are written
   into that rule. It is theme source, split by Bootstrap component. Upgrading

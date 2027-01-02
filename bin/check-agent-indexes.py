@@ -246,11 +246,11 @@ def check_head_link_boundaries(hugo: str, errors: list[str]) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(value, encoding="utf-8")
 
-        def build(case: str, configs: str) -> Path | None:
+        def build(case: str, configs: str, *flags: str) -> Path | None:
             public = site / case.replace(" ", "-")
             result = run_hugo_process(
                 [hugo, "--source", str(site), "--themesDir", str(ROOT.parent), "--config", configs,
-                 "--destination", str(public), "--logLevel", "warn"],
+                 "--destination", str(public), "--logLevel", "warn", *flags],
                 capture_output=True, text=True, check=False)
             require(result.returncode == 0, f"{case}: head link fixture failed: {result.stdout}{result.stderr}", errors)
             return public if result.returncode == 0 else None
@@ -305,6 +305,31 @@ module:
                             require_head_link(public, root + page, index, f"{url}llms.txt", case, errors)
                         for page in ["404.html"] + ([] if empty else ["_print/docs/index.html", "_print/docs/page/index.html"]):
                             require_head_link(public, root + page, None, "", case, errors)
+
+        # Hugo still writes taxonomies and an empty LLMS for an automatic home
+        # without content. Hidden pages do count, but only in their own site.
+        write("hugo.yaml", f"""baseURL: {base}
+theme: {ROOT.name}
+defaultContentVersion: v2
+versions: {{v2: {{weight: 1}}, v1: {{weight: 2}}}}
+languages: {{en: {{weight: 1}}, ja: {{weight: 2}}}}
+disableKinds: [RSS]
+outputs: {{home: [HTML, LLMS]}}
+segments: {{preview: {{includes: [{{output: '{{html,markdown,llms}}'}}]}}}}
+module:
+  mounts:
+    - {{source: hidden, target: content, sites: {{matrix: {{versions: [v2]}}}}}}
+""")
+        write("hidden/page.en.md", "---\ntitle: Hidden\nbuild: {list: never}\n---\n")
+        public = build("automatic home", str(site / "hugo.yaml"), "--renderSegments", "preview")
+        for prefix in ("", "ja/", "v1/", "v1/ja/") if public else ():
+            require((public / prefix / "llms.txt").is_file(),
+                    f"preview segment did not include {prefix}llms.txt", errors)
+            for page in ("index.html", "tags/index.html", "categories/index.html"):
+                require_head_link(public, prefix + page, None if prefix else "llms.txt",
+                                  f"{base}llms.txt", "automatic home", errors)
+        if public:
+            require_head_link(public, "page/index.html", "llms.txt", f"{base}llms.txt", "hidden page", errors)
 
         # The default role may hold nothing but Landing data. Its index stands.
         write("landing.yaml", f"""baseURL: {base}
@@ -814,6 +839,13 @@ module:
         config += ("    - source: content/blog\n      target: content/blog\n"
                    "      sites: {matrix: {versions: [v2]}}\n")
         (site / "hugo.yaml").write_text(config, encoding="utf-8")
+        # Without /docs/, an automatic fallback to a docs Home includes the
+        # other branches even when docs_section has not been set explicitly.
+        fallback = build_case("home-fallback")
+        if fallback is not None:
+            docs = (fallback / "llms.txt").read_text().partition("## Documentation index")[2].partition("\n## ")[0]
+            require(all(path in docs for path in ("/blog/post/", "/install-software/")),
+                    "a docs Home fallback must include the mounted blog in llms.txt", errors)
         # A separate /docs/ overview wins for LLMS even with a Home sidebar.
         section = site / "content/docs/docs"
         section.mkdir()

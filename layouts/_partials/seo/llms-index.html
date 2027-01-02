@@ -1,11 +1,18 @@
-{{- /* The llms.txt that covers this site's pages, for `rel="describedby"` in the
-       head. Each language, version and role publishes its own and none stands
-       in for another. A role configured with `index: false` keeps its index
-       unadvertised, and a site without content has nothing to index: Hugo still
-       writes its taxonomies and llms.txt. Hugo lists no output for a home that
-       writes no document. */ -}}
-{{- if partialCached "content/site-empty.html" . .Language.Lang .Version.Name .Role.Name }}{{ return "" }}{{ end -}}
+{{- /* OutputFormats describes the configured home, even when a render
+       segment excludes it. Check the final target in the assembled site. */ -}}
+{{- $index := .Home.OutputFormats.Get "llms" -}}
+{{- if not $index }}{{ return "" }}{{ end -}}
 {{- $roles := partialCached "content/role-index.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
 {{- if not (index $roles.byName .Role.Name).index }}{{ return "" }}{{ end -}}
-{{- with .Home.OutputFormats.Get "llms" }}{{ return .Permalink }}{{ end -}}
-{{- return "" -}}
+{{- /* Hugo generates a home, taxonomies and llms.txt even for an empty
+       edition. Only the default role can have a data-only Landing home.
+       Count list: never pages as well as content in public collections. */ -}}
+{{- if partialCached "content/site-empty.html" . .Language.Lang .Version.Name .Role.Name }}{{ return "" }}{{ end -}}
+{{- if and .Role.IsDefault (not .Home.File) -}}
+  {{- $home := partial "landing/home-data.html" .Home -}}
+  {{- $landing := and (reflect.IsSlice $home.sections) $home.sections -}}
+  {{- if not (or $landing (partialCached "content/role-pages.html" . .Language.Lang .Version.Name .Role.Name)) -}}
+    {{- return "" -}}
+  {{- end -}}
+{{- end -}}
+{{- return $index.Permalink -}}

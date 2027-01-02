@@ -1,23 +1,23 @@
-OINK vendors plantuml.js unchanged from @plantuml/core 1.2026.9:
-https://registry.npmjs.org/@plantuml/core/-/core-1.2026.9.tgz
+OINK vendors plantuml.js unchanged from @plantuml/core 1.2026.10:
+https://registry.npmjs.org/@plantuml/core/-/core-1.2026.10.tgz
 
 plantuml.js: PlantUML MIT browser engine, copyright Arnaud Roques.
 Source and build instructions: https://github.com/plantuml/plantuml
 See LICENSE.
 
-viz-global.js is unchanged from @viz-js/viz 3.31.0:
-https://registry.npmjs.org/@viz-js/viz/-/viz-3.31.0.tgz
+viz-global.js is unchanged from @viz-js/viz 3.32.0:
+https://registry.npmjs.org/@viz-js/viz/-/viz-3.32.0.tgz
 
-Viz.js 3.31.0, copyright Michael Daines (MIT).
+Viz.js 3.32.0, copyright Michael Daines (MIT).
 Source and build instructions: https://github.com/mdaines/viz-js
 See LICENSE.viz. It contains the following software in object code form:
 
-Graphviz 16.1.0 (EPL-2.0, as specified by that version's COPYING).
+Graphviz 16.1.3 (EPL-2.0, as specified by that version's COPYING).
 Source is available under EPL-2.0 from:
-https://gitlab.com/graphviz/graphviz/-/tree/16.1.0
+https://gitlab.com/graphviz/graphviz/-/tree/16.1.3
 See LICENSE.graphviz.
 
-Expat 2.8.5 (MIT): https://libexpat.github.io/
+Expat 2.11.0 (MIT): https://libexpat.github.io/
 Source: https://github.com/libexpat/libexpat
 See LICENSE.expat.
 

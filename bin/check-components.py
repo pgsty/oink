@@ -787,6 +787,12 @@ def check_template_contracts() -> list[str]:
             require(marker in source, f"{name} lacks {marker}", errors)
     runtime = (ROOT / "assets/js/content-components.js").read_text()
     diagram = (ROOT / "assets/js/diagram.js").read_text()
+    mermaid = (ROOT / "assets/js/mermaid.js").read_text()
+    require("OinkMermaidKeys" in mermaid and "mermaidAPI" not in mermaid
+            and "ui_diagram_picture" in mermaid and "aria-labelledby" in mermaid,
+            "Mermaid must adapt the bundled config keys and preserve named diagrams", errors)
+    require("'classic-dark'" in mermaid and "'classic'" in mermaid and "settings.look" not in mermaid,
+            "Mermaid 13 must use the classic themes without the retired look setting", errors)
     diagram_styles = (ROOT / "assets/css/td/diagram.css").read_text()
     require("entry.printOpen" in diagram and "entry.kind === 'mermaid' && entry.theme === 'dark'" in diagram
             and 'data-td-diagram-theme="dark"' in diagram_styles and "color: #111 !important" in diagram_styles,
@@ -838,15 +844,16 @@ def check_dependency_migrations(hugo: str) -> list[str]:
     errors: list[str] = []
     result, destination, temp = build_site(hugo, {
         "docs/map.md": "---\ntitle: Map\noutputs: [HTML, print, markdown, RSS]\n---\n\n"
-        "```markmap\r\n---\r\nmarkmap:\r\n  initialExpandLevel: 2\r\n---\r\n# A > B & C\r\n```\n",
+        "```markmap\r\n---\r\nmarkmap:\r\n  initialExpandLevel: 2\r\n  colorFreezeLevel: 2\r\n---\r\n# A > B & C\r\n```\n",
         "snippets/mindmap.md": "```markmap\n# Included\n- Child\n```\n",
         "docs/host.md": "---\ntitle: Host\n---\n\n{{< include file=\"/snippets/mindmap.md\" >}}\n",
     }, prefix="oink-dependency-migrations-", config="params:\n  markmap: true\n")
     with temp:
         require(result.returncode == 0, "Markmap migration warning stopped the build", errors)
         diag = result.stdout + result.stderr
-        require(diag.count("Markmap 1 renamed initialExpandLevel to foldLevel") == 1,
-                f"legacy Markmap option must warn exactly once across output formats, got {diag.count('Markmap 1 renamed initialExpandLevel to foldLevel')}", errors)
+        for old, new in (("initialExpandLevel", "foldLevel"), ("colorFreezeLevel", "colorDepth")):
+            count = diag.count(f"Markmap 1 renamed {old} to {new}")
+            require(count == 1, f"{old} must warn once across output formats, got {count}", errors)
         if result.returncode == 0:
             html = (destination / "docs/map/index.html").read_text()
             require("# A &gt; B &amp; C" in html and "&amp;gt;" not in html,

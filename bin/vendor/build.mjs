@@ -7,6 +7,17 @@ import path from 'node:path';
 const common = { bundle: true, minify: true, target: 'es2022', legalComments: 'linked', metafile: true };
 await mkdir('out', { recursive: true });
 const builds = [
+  // The plain Mermaid 13 browser bundle omits ELK and math. Keep the
+  // single, fingerprinted script and include the upstream config key tree
+  // so the adapter can recover camelCase names from Hugo's lowercase keys.
+  ['mermaid', {
+    stdin: { contents: `import mermaid from '@mermaid-js/mermaid-max';
+import { KEY_TREE } from '@mermaid-js/core/config';
+import { THEME_VARIABLES } from '@mermaid-js/core/theme';
+window.mermaid = mermaid;
+window.OinkMermaidKeys = { ...KEY_TREE, themeVariables: THEME_VARIABLES };`, resolveDir: process.cwd() },
+    format: 'iife', outfile: 'out/mermaid/mermaid.min.js',
+  }],
   ['markmap', {
     stdin: { contents: `export { parse } from '@markmap/parse';
 export { walkTree, toPlainText } from '@markmap/core';
@@ -34,7 +45,7 @@ for (const [name, options] of builds) {
     const dir = match[1];
     if (packages.has(dir)) continue;
     const pkg = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8'));
-    let files = (await readdir(dir)).filter(file => /^(licen[cs]e|copying|notice)(\.|$)/i.test(file)).sort();
+    let files = (await readdir(dir)).filter(file => /^(licen[cs]e|copying|notice|third_party_notices)(\.|$)/i.test(file)).sort();
     // format publishes its copyright and license reference in the README.
     if (!files.length) files = (await readdir(dir)).filter(file => /^readme(\.|$)/i.test(file));
     if (!files.length && /^@mathjax\/mathjax-.*-font$/.test(pkg.name)) files = ['../src/LICENSE'];

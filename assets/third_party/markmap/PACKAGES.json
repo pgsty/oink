@@ -1,27 +1,27 @@
 [
   {
     "name": "@markmap/core",
-    "version": "1.1.1",
+    "version": "1.3.0",
     "license": "MIT"
   },
   {
     "name": "@markmap/parse",
-    "version": "1.1.1",
+    "version": "1.3.0",
     "license": "MIT"
   },
   {
     "name": "@markmap/plugin-math",
-    "version": "1.1.1",
+    "version": "1.3.0",
     "license": "MIT"
   },
   {
     "name": "@markmap/render",
-    "version": "1.1.1",
+    "version": "1.3.0",
     "license": "MIT"
   },
   {
     "name": "@markmap/view",
-    "version": "1.1.1",
+    "version": "1.3.0",
     "license": "MIT"
   },
   {
@@ -47,6 +47,11 @@
   {
     "name": "bail",
     "version": "2.0.2",
+    "license": "MIT"
+  },
+  {
+    "name": "bidi-js",
+    "version": "1.1.0",
     "license": "MIT"
   },
   {
@@ -186,7 +191,7 @@
   },
   {
     "name": "highlight.js",
-    "version": "11.12.0",
+    "version": "11.13.0",
     "license": "BSD-3-Clause"
   },
   {
@@ -201,7 +206,7 @@
   },
   {
     "name": "katex",
-    "version": "0.19.1",
+    "version": "0.19.8",
     "license": "MIT"
   },
   {

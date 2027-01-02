@@ -40,6 +40,13 @@
   animation: placeholder-wave 2s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .placeholder-glow .placeholder,
+  .placeholder-wave {
+    animation: none;
+  }
+}
+
 @keyframes placeholder-wave {
   100% {
     mask-position: -200% 0%;

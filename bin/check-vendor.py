@@ -215,6 +215,14 @@ def main() -> int:
     if not isinstance(dependencies, list):
         dependencies = []
 
+    # Maintainer bundles ship without node_modules. Verify the versions and
+    # tarballs against the lock used to reproduce them, entirely offline.
+    lock_path = "bin/vendor/package-lock.json"
+    try:
+        locked = json.loads((ROOT / lock_path).read_text(encoding="utf-8"))["packages"]
+    except (OSError, json.JSONDecodeError, KeyError) as error:
+        print(f"Cannot read {lock_path}: {error}", file=sys.stderr)
+        return 1
     names: set[str] = set()
     artifact_hashes: dict[str, str] = {}
     checked_artifacts: set[str] = set()
@@ -247,6 +255,13 @@ def main() -> int:
         if nonempty_string(name):
             require(name not in names, f"duplicate dependency name: {name}", errors)
             names.add(name)
+            if dependency.get("build") == "bin/vendor/build.mjs":
+                require(dependency.get("lockfile") == lock_path,
+                        f"{name} must reference {lock_path}", errors)
+                package = locked.get(f"node_modules/{name}", {})
+                for field, key in (("version", "version"), ("source", "resolved"), ("integrity", "integrity")):
+                    require(bool(package.get(key)) and dependency.get(field) == package[key],
+                            f"{name} {field} differs from {lock_path}", errors)
 
         license_files = dependency.get("licenseFiles")
         require(

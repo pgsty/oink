@@ -1,0 +1,252 @@
+[
+  {
+    "name": "@mermaid-js/core",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-agentflow",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-architecture",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-block",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-c4",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-class",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-cynefin",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-er",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-eventmodeling",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-flowchart",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-gantt",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-gitgraph",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-info",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-ishikawa",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-journey",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-json",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-kanban",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-mindmap",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-packet",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-pie",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-quadrant",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-radar",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-railroad",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-requirement",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-sankey",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-sequence",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-state",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-timeline",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-treemap",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-treeview",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-usecase",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-venn",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-wardley",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-xychart",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/diagram-zenuml",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/layout-elk",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/layout-grid",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/layout-tidy-tree",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/mermaid-base",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/mermaid-max",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/plugin-hand-drawn",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/plugin-html-labels",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/plugin-icons",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/plugin-interactions",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/plugin-math",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "@mermaid-js/shared",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "dompurify",
+    "version": "3.5.0",
+    "license": "(MPL-2.0 OR Apache-2.0)"
+  },
+  {
+    "name": "elkjs",
+    "version": "0.12.0",
+    "license": "EPL-2.0 OR GPL-3.0-or-later"
+  },
+  {
+    "name": "mermaid",
+    "version": "13.0.0",
+    "license": "MIT"
+  },
+  {
+    "name": "roughjs",
+    "version": "4.6.6",
+    "license": "MIT"
+  }
+]

@@ -126,6 +126,18 @@ def inspect(site, explicit=False, refresh_vendor=False, version=None, hugo="hugo
     return item
 
 
+def default_roots(*, inventory):
+    roots = [Path("~/www"), Path("~/pgsty")]
+    if inventory:
+        # Some grouped checkouts are retired migration copies. Discover them
+        # without silently expanding the scope of an existing upgrade command.
+        for group in ("", "pgsql", "vonng", "pgsty", "misc"):
+            root = Path("~/pub") / group
+            if root.expanduser().exists():
+                roots.append(root)
+    return roots
+
+
 def discover(roots, sites, refresh_vendor=False, version=None, hugo="hugo"):
     # Do not recurse into archives, generated output, caches, or theme fixtures.
     candidates = set()
@@ -325,8 +337,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="explicit published tag, e.g. v1.3.2")
     parser.add_argument("--roots", nargs="*", type=Path,
-                        default=[Path("~/www"), Path("~/pgsty")],
-                        help="scan primary projects and their site/ directories (default: ~/www ~/pgsty)")
+                        help="scan projects and their site/ directories (default: ~/www ~/pgsty; "
+                             "inventory also includes ~/pub and its pgsql, vonng, pgsty and misc groups)")
     parser.add_argument("--sites", nargs="*", type=Path, default=[],
                         help="include reviewed sites, including dirty modules or directories without Git")
     parser.add_argument("--write", action="store_true", help="update pins; otherwise inventory only")
@@ -342,6 +354,8 @@ def main():
         parser.error("select an explicit release tag, not a branch or @latest")
     if args.check_appearance and not args.check:
         parser.error("--check-appearance requires --check")
+    if args.roots is None:
+        args.roots = default_roots(inventory=not (args.write or args.check))
     items = discover(args.roots, args.sites, args.refresh_vendor, args.version, args.hugo)
     if not items:
         parser.error("no OINK consumers found")

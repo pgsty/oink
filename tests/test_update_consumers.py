@@ -32,6 +32,18 @@ class ConsumerUpdates(unittest.TestCase):
                         "-c", "user.email=test@example.org", "commit", "-qm", "fixture"], check=True)
         return site
 
+    def test_inventory_includes_existing_public_groups_without_expanding_writes(self):
+        for name in ("www", "pgsty"):
+            (self.root / name).mkdir()
+        sites = [self.site("pub/manual"), self.site("pub/pgsql/guide"), self.site("pub/misc/project/site")]
+        (sites[-1] / "hugo.yaml").write_text("title: Nested site\n")
+        self.site("pub/archive/snapshot")
+        (self.root / "pub/vonng").symlink_to(self.root / "pub/pgsql", target_is_directory=True)
+        with patch.dict(os.environ, {"HOME": str(self.root)}):
+            survey = updater.discover(updater.default_roots(inventory=True), [])
+            self.assertCountEqual([str(s.resolve()) for s in sites], [item["site"] for item in survey])
+            self.assertEqual([], updater.discover(updater.default_roots(inventory=False), []))
+
     def test_discovery_excludes_nested_archives_and_hidden_copies(self):
         site = self.site()
         self.site("site/archive/old")

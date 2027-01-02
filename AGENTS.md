@@ -8,11 +8,11 @@ accepted decisions, dated research, and active proposals.
 
 ## Current baseline
 
-The published release is v1.9.2 (2026-12-26). The sibling manual and Design
-contracts cover the v1.10.0 candidate. Keep the site's module pin and current
-installation version at v1.9.2 until publication. Accumulate subsequent changes
-under `## Unreleased` in `CHANGELOG.md` and reconcile the release date before
-tagging. Check public tags, Go proxy resolution and consumer pins independently.
+The v1.10.0 release is dated 2027-01-02 in `CHANGELOG.md`. The sibling manual
+and Design contracts cover this release. Accumulate subsequent changes under
+`## Unreleased` in `CHANGELOG.md` until the next tag is cut. Keep the site's
+module pin and advertised installation version aligned with the published tag.
+Check public tags, Go proxy resolution and consumer pins independently.
 
 ## Repository boundary
 

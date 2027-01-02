@@ -9,29 +9,7 @@ only fixes. Version 1.9.1 is an exception.
 
 ## Unreleased
 
-### Changed
-
-- **Local browser assets.** Refresh Mermaid to 13.0.0 with the local ELK and
-  math plugins, Markmap to 1.3.0, KaTeX to 0.19.8, ReDoc to 3.5.0,
-  DocSearch to 5.3.0 and Viz.js to 3.32.0. Update the four Fontsource
-  packages to 6.0.x and the theme's Bootstrap CSS to 5.3.9. Mermaid uses
-  `dagre` with `classic` and `classic-dark` by default. For the Neo style,
-  change `look: neo` to `theme: neo`. For colors, replace `themeCSS` with
-  `themeVariables`. Check custom selectors against the new SVG markup.
-  No new build step is required.
-
-### Fixed
-
-- **Mermaid on slow connections.** Allow 20 seconds for the larger local
-  script to load, up from 15. A timeout still restores the diagram source
-  and allows other engines to render.
-- **Mobile Algolia search.** Keep the localized search button clear of the
-  drawer's close button. The search dialog appears above the drawer, keeps
-  keyboard focus and closes first on Escape.
-- **Reading shell.** Keep the mobile drawer and current heading usable when
-  the browser's size or visibility observers are unavailable.
-
-## [1.10.0] — 2027-01-01
+## [1.10.0] — 2027-01-02
 
 ### Added
 
@@ -61,6 +39,19 @@ only fixes. Version 1.9.1 is an exception.
 
 - **Expo keyboard navigation.** Unmodified arrow keys still step through
   fitted images. Expo and Image Zoom leave Shift+Arrow to the browser.
+- **Local browser assets.** Refresh Mermaid to 13.0.0 with the local ELK and
+  math plugins, Markmap to 1.3.0, KaTeX to 0.19.8, ReDoc to 3.5.0,
+  DocSearch to 5.3.0 and Viz.js to 3.32.0. Update the four Fontsource
+  packages to 6.0.x and the theme's Bootstrap CSS to 5.3.9. Mermaid uses
+  `dagre` with `classic` and `classic-dark` by default. For the Neo style,
+  change `look: neo` to `theme: neo`. For colors, replace `themeCSS` with
+  `themeVariables`. Check custom selectors against the new SVG markup.
+  No new build step is required.
+- **Mermaid themes and labels.** In Mermaid 13, `theme: default` selects a new
+  palette with thicker, shadowed outlines. Change an explicit `default` to
+  `classic` to keep the previous look, in site configuration and in diagrams.
+  Labels now show `fa:` icons and tags such as `<span>`, `<img>` and `<ul>`
+  as literal text. `<b>`, `<i>` and `<br>` still work.
 
 ### Fixed
 
@@ -97,6 +88,14 @@ only fixes. Version 1.9.1 is an exception.
 - **Multi-version sites on Hugo 0.173.** Collect project content paths once
   across overlapping mounts. Each site resolves a shared path once when
   checking for published pages, including pages with `build.list: never`.
+- **Mermaid on slow connections.** Allow 20 seconds for the larger local
+  script to load, up from 15. A timeout still restores the diagram source
+  and allows other engines to render.
+- **Mobile Algolia search.** Keep the localized search button clear of the
+  drawer's close button. The search dialog appears above the drawer, keeps
+  keyboard focus and closes first on Escape.
+- **Reading shell.** Keep the mobile drawer and current heading usable when
+  the browser's size or visibility observers are unavailable.
 
 ## [1.9.2] — 2026-12-26
 

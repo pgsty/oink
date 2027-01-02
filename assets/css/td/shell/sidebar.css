@@ -76,8 +76,32 @@
 }
 
 .td-shell-sidebar__header-row .DocSearch-Button {
+  /* The vendor resets box-sizing. Include padding in the row's share. */
+  box-sizing: border-box;
   width: 100%;
   margin: 0;
+}
+
+/* DocSearch mounts on body. Its default layer sits under the mobile drawer. */
+[data-td-shell-drawer='open'] .DocSearch-Container {
+  z-index: 1050;
+}
+
+@media (max-width: 767.98px) {
+  .td-shell-sidebar__header-row .DocSearch-Button {
+    min-block-size: 44px;
+  }
+
+  .td-shell-sidebar__header-row .DocSearch-Button-Container {
+    min-inline-size: 0;
+  }
+
+  .td-shell-sidebar__header-row .DocSearch-Button-Placeholder {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* With the navbar carrying the palette opener, this row is the mobile

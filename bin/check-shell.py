@@ -352,6 +352,13 @@ def check_sources() -> list[str]:
             and "-webkit-backdrop-filter: blur(4px)" in open_scrim
             and "transition-delay: 0s" in open_scrim,
             "the open drawer scrim lost its blur or delays it", errors)
+    require("typeof IntersectionObserver === 'function'" in shell_js
+            and "typeof ResizeObserver === 'function'" in shell_js,
+            "the shell must finish startup when browser observers are unavailable", errors)
+    require("box-sizing: border-box" in css_block(sidebar_styles, ".td-shell-sidebar__header-row .DocSearch-Button {")
+            and "z-index:" in css_block(sidebar_styles, "[data-td-shell-drawer='open'] .DocSearch-Container {")
+            and "DocSearch--active" in shell_js,
+            "DocSearch must fit the sidebar and take focus above its drawer", errors)
     require(not re.search(r"\b(?:width|flex-basis)\s+var\(--td-motion-", toc_styles),
             "responsive TOC widths must not animate and make the article rebound during resizing", errors)
     fixed_toc = "\n".join(re.findall(r"^\s*\.td-shell-toc__panel \{[^{}]*\}", toc_styles, re.M))

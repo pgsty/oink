@@ -85,18 +85,28 @@
     );
   }
 
-  // Keep Tab inside a modal surface. Returns a handler to attach on keydown;
-  // it is inert until `isActive()` reports the surface as open, so the same
-  // listener can stay bound for the life of the page.
-  function tabTrap(container, isActive) {
+  // DocSearch mounts on body above the drawer. WebKit can skip its buttons
+  // and links when tabbing, so step through this modal's controls explicitly.
+  function tabTrap(sidebar) {
     return function (event) {
-      if (event.key !== 'Tab' || !isActive()) return;
+      if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      var search = document.body.classList.contains('DocSearch--active') && document.querySelector('.DocSearch-Container');
+      if (!search && !html.hasAttribute('data-td-shell-drawer')) return;
+      var container = search || sidebar;
       var items = focusable(container);
+      if (search) items = items.filter(function (item) { return item.tabIndex >= 0; });
       if (!items.length) return;
       var first = items[0];
       var last = items[items.length - 1];
       var active = document.activeElement;
-      if (event.shiftKey && (active === first || !container.contains(active))) {
+      if (search) {
+        event.preventDefault();
+        // Do not let the vendor wrap focus a second time at either end.
+        event.stopPropagation();
+        var index = items.indexOf(active);
+        var next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
+        items[next].focus();
+      } else if (event.shiftKey && (active === first || !container.contains(active))) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (active === last || !container.contains(active))) {
@@ -183,7 +193,7 @@
       });
       window.visualViewport.addEventListener('resize', schedule);
     }
-    if ('ResizeObserver' in window) {
+    if (typeof ResizeObserver === 'function') {
       var observer = new ResizeObserver(schedule);
       if (footer) observer.observe(footer);
       if (ribbons) observer.observe(ribbons);
@@ -307,18 +317,16 @@
           close(true);
         });
       });
+    // DocSearch opens above the drawer and restores focus to its button.
+    // Escape can remove the search container before this listener runs.
+    function drawerIsTopmost() {
+      return html.hasAttribute('data-td-shell-drawer') && !document.body.classList.contains('DocSearch--active');
+    }
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !e.defaultPrevented && html.hasAttribute('data-td-shell-drawer'))
+      if (e.key === 'Escape' && !e.defaultPrevented && drawerIsTopmost() && !e.target.closest?.('.DocSearch-Container'))
         close(true);
     });
-    // The drawer is modal; keep keyboard focus out of the obscured document.
-    document.addEventListener(
-      'keydown',
-      tabTrap(sidebar, function () {
-        return html.hasAttribute('data-td-shell-drawer');
-      }),
-      true,
-    );
+    document.addEventListener('keydown', tabTrap(sidebar), true);
     // Clear drawer state across the md breakpoint to avoid a stale scroll lock.
     window.matchMedia(MD).addEventListener('change', function (mq) {
       close(false);
@@ -608,7 +616,7 @@
 
     update();
     window.addEventListener('resize', schedule);
-    if ('ResizeObserver' in window) {
+    if (typeof ResizeObserver === 'function') {
       var article = layout.querySelector('.td-shell-article');
       if (article) new ResizeObserver(schedule).observe(article);
     }
@@ -1032,19 +1040,22 @@
     trackCursor();
     build();
 
-    var observer = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) visible.add(entry.target);
-          else visible.delete(entry.target);
-        });
-        paint();
-      },
-      { rootMargin: '-80px 0px -25% 0px' },
-    );
-    targets.forEach(function (t) {
-      observer.observe(t.el);
-    });
+    // Without visibility observations, paint just the scroll position.
+    if (typeof IntersectionObserver === 'function') {
+      var observer = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) visible.add(entry.target);
+            else visible.delete(entry.target);
+          });
+          paint();
+        },
+        { rootMargin: '-80px 0px -25% 0px' },
+      );
+      targets.forEach(function (t) {
+        observer.observe(t.el);
+      });
+    }
 
     // The range comes from the observer, but the cursor and the direction are
     // positional, so they need the scroll itself. One rAF per burst, and a
@@ -1077,7 +1088,7 @@
       });
     }, { passive: true });
 
-    if ('ResizeObserver' in window) {
+    if (typeof ResizeObserver === 'function') {
       var tocResize = new ResizeObserver(function () {
         var w = body.clientWidth;
         var h = tocNav.offsetHeight;

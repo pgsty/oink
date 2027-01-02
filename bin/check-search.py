@@ -854,6 +854,8 @@ def main() -> int:
             rendered = "\n".join(path.read_text() for path in valid_output.rglob("*.html"))
             require(re.search(r'indices:\s*\["docs-index"\]', rendered) is not None,
                     "DocSearch 5 did not receive the configured index through indices")
+            require("buttonAriaLabel:" in rendered and "buttonText:" in rendered
+                    and "placeholder:" in rendered, "DocSearch lost its localized trigger and prompt")
         palette = (ROOT / "assets" / "js" / "command-palette.js").read_text(encoding="utf-8")
         require(
             "searchApi.group(results)" in palette

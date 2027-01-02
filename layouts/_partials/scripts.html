@@ -324,6 +324,11 @@ if (!window.OinkComparePane && document.getElementById('td-docsearch')) {
     appId: {{ .appId | jsonify | safeJS }},
     apiKey: {{ .apiKey | jsonify | safeJS }},
     indices: [{{ .indexName | jsonify | safeJS }}],
+    placeholder: {{ T "ui_search" | jsonify | safeJS }},
+    translations: { button: {
+      buttonText: {{ T "ui_search" | jsonify | safeJS }},
+      buttonAriaLabel: {{ T "ui_search" | jsonify | safeJS }}
+    } },
   });
 }
 </script>

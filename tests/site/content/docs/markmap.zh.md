@@ -177,14 +177,14 @@ Markmap 运行时带了一份本地 KaTeX，节点里的 `$…$` 会被渲染成
 
 ## 控制初始展开层数 {#options}
 
-围栏正文最前面可以写一段 Markmap 自己的 YAML 头，它不是 Hugo front matter。`initialExpandLevel` 只展开前几层，其余分支由读者点开。`colorFreezeLevel` 指定从第几层起同一分支使用同一种颜色。
+围栏正文开头可以写一段 Markmap 的 YAML 配置。`foldLevel: 1` 显示根节点和第一级分支，其余分支由读者点开。`colorDepth` 指定从第几层起同一分支使用同一种颜色。
 
 ````markdown {title="源码"}
 ```markmap
 ---
 markmap:
-  initialExpandLevel: 2
-  colorFreezeLevel: 2
+  foldLevel: 1
+  colorDepth: 2
 ---
 
 # 主题仓库的检查脚本
@@ -206,8 +206,8 @@ markmap:
 ```markmap
 ---
 markmap:
-  initialExpandLevel: 2
-  colorFreezeLevel: 2
+  foldLevel: 1
+  colorDepth: 2
 ---
 
 # 主题仓库的检查脚本
@@ -272,7 +272,7 @@ markmap:
 | 输出 | 呈现 |
 | --- | --- |
 | HTML | 先输出 `<pre><code class="language-markmap">`，运行时把它换成 `<div class="markmap">` 并画出 SVG |
-| 打印 | 与 HTML 相同：打印视图同样加载运行时 |
+| 打印 | 只展示大纲源码，不加载运行时 |
 | Markdown | 原样保留 `markmap` 围栏与它的大纲源码 |
 | RSS | 只有大纲源码，订阅端看到的是一段可读的提纲 |
 
@@ -289,15 +289,15 @@ markmap:
 | `params.markmap` | bool | `false` | 关闭时围栏保持为代码块，不加载任何运行时 |
 {.fields meta="type default"}
 
-键的完整定义见[配置总览](https://oink.pgsty.com/zh/docs/customize/config/)。每张图的行为写在围栏正文最前面的 `markmap:` YAML 头里（`initialExpandLevel`、`colorFreezeLevel`、`maxWidth` 等），属于 Markmap 语法，可用键以 [Markmap 文档](https://markmap.js.org/docs/json-options)为准。
+键的完整定义见[配置总览](https://oink.pgsty.com/zh/docs/customize/config/)。每张图的行为写在围栏正文最前面的 `markmap:` YAML 头里（`foldLevel`、`colorDepth`、`wrapWidth` 等），属于 Markmap 语法，可用键以 [Markmap 文档](https://markmap.js.org/docs/options)为准。
 
 ## 限制与常见问题 {#limits}
 
-- 输出是固定 300px 高的内联 SVG：高度由一条 `.markmap > svg` 规则统一，围栏改不了，层级太多时用 `initialExpandLevel` 收起或拆成两张图；内联 SVG 也不适用 `{#id num=}` 编号与图片缩放。
+- 输出是固定 300px 高的内联 SVG：高度由一条 `.markmap > svg` 规则统一，围栏改不了，层级太多时用 `foldLevel` 收起或拆成两张图；内联 SVG 也不适用 `{#id num=}` 编号与图片缩放。
 - 不跟随深浅色：连线颜色由 Markmap 自己的调色板决定，两种模式下都需要检查对比度。
 - 没开 `params.markmap` 就只是代码块：不用这个组件的站点不加载任何运行时。
 - 右下角工具栏里的「下载 SVG」是浏览器行为，导出的是当前展开状态的快照。
-- 大纲里避开 `<`、`>`、`&`、`"`：当前主题版本的 `markmap` 围栏会把这几个字符二次转义，节点上会出现 `&gt;`、`&#34;` 这样的字面文本；写链接用 `[文字](URL)`，不要用尖括号自动链接。
+- `>`、`&` 和引号等字符按原样显示。
 
 ## 相关 {#related}
 

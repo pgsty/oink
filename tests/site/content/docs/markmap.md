@@ -186,17 +186,16 @@ formula.
 
 ## Controlling the initial depth {#options}
 
-The top of a fence body may carry Markmap's own YAML header — not Hugo front
-matter. `initialExpandLevel` expands only the first few levels and leaves the
-rest for the reader; `colorFreezeLevel` says from which level a branch keeps one
-colour.
+A Markmap fence can start with a YAML header. With `foldLevel: 1`, readers
+see the root and its direct branches and can expand the rest. `colorDepth`
+sets the depth at which a branch keeps one colour.
 
 ````markdown {title="Source"}
 ```markmap
 ---
 markmap:
-  initialExpandLevel: 2
-  colorFreezeLevel: 2
+  foldLevel: 1
+  colorDepth: 2
 ---
 
 # Check scripts in the theme repository
@@ -218,8 +217,8 @@ markmap:
 ```markmap
 ---
 markmap:
-  initialExpandLevel: 2
-  colorFreezeLevel: 2
+  foldLevel: 1
+  colorDepth: 2
 ---
 
 # Check scripts in the theme repository
@@ -286,7 +285,7 @@ inside the disclosure starts with `>`, fences included.
 | Output | Shape |
 | --- | --- |
 | HTML | `<pre><code class="language-markmap">` first; the runtime replaces it with `<div class="markmap">` and draws the SVG |
-| Print | Same as HTML: the print view loads the runtime too |
+| Print | The outline source, without a runtime |
 | Markdown | The `markmap` fence and its outline, kept as written |
 | RSS | The outline source only — a readable outline for subscribers |
 
@@ -309,15 +308,15 @@ Site parameters (`hugo.yaml`):
 The key is defined in
 [Configuration](https://oink.pgsty.com/docs/customize/config/). Per-map
 behaviour goes in the `markmap:` YAML header at the top of the fence body
-(`initialExpandLevel`, `colorFreezeLevel`, `maxWidth` …), which is Markmap
+(`foldLevel`, `colorDepth`, `wrapWidth` …), which is Markmap
 syntax; the accepted keys are in the
-[Markmap documentation](https://markmap.js.org/docs/json-options).
+[Markmap documentation](https://markmap.js.org/docs/options).
 
 ## Limits {#limits}
 
 - The output is an inline SVG fixed at 300px tall: one `.markmap > svg` rule
   decides it and the fence cannot change it. When a map has too many levels, use
-  `initialExpandLevel` or split it in two. Inline SVG also means `{#id num=}`
+  `foldLevel` or split it in two. Inline SVG also means `{#id num=}`
   numbering and image zoom do not apply.
 - No colour-scheme awareness: link colours come from Markmap's own palette, so
   check contrast in both modes.
@@ -325,9 +324,7 @@ syntax; the accepted keys are in the
   component load no runtime.
 - "Download SVG" in the toolbar is a browser action and exports a snapshot of
   the current expansion state.
-- Avoid `<`, `>`, `&` and `"` in the outline: the current theme version
-  double-escapes them and nodes show literal `&gt;` or `&#34;`. Write links as
-  `[text](URL)` rather than as autolinks in angle brackets.
+- Characters such as `>`, `&` and quotes display as written.
 
 ## Related {#related}
 

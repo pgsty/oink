@@ -1407,6 +1407,14 @@ module: {{mounts: [{{source: content, target: content, sites: {{matrix: {{versio
     if 'unsupported Markdown link scheme "ftp"' not in log:
         raise ValueError(f"descriptions: an unsupported scheme lost its diagnostic: {log}")
 
+    # A link-only placeholder has no document for its own fragment. Strict
+    # resolution catches this even when the description is rendered on a list.
+    with (site / "hugo.yaml").open("a") as settings:
+        settings.write("params: {links: {missing: error}}\n")
+    strict = build_site(site, temp, hugo, expect_error=True)
+    if 'unresolved site link "#part" in docs/draft.md' not in strict:
+        raise ValueError(f"descriptions: missing strict placeholder diagnostic: {strict}")
+
     # Print is not permalinkable. When Markdown comes first, Hugo's default
     # permalink in a Print render can name index.md even for a page with HTML.
     formats = {"reader": ["markdown", "HTML"], "mixed": ["markdown", "HTML", "print"],
